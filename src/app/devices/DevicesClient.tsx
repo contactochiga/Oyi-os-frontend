@@ -1946,7 +1946,8 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     if (/relationship|what controls|where.*belong|scene|automation|dependencies/.test(lower)) return "relationships";
     if (/activity|history|what happened|recent/.test(lower)) return "activity_history";
     if (/last command|did that work|command/.test(lower)) return "command_outcome";
-    if (/working|health|healthy|status|online|offline/.test(lower)) return "health_check";
+    if (/working|health|healthy|online|offline|battery/.test(lower)) return "health_check";
+    if (/status|current state/.test(lower)) return "current_state";
     if (/what can|capabilit|help/.test(lower)) return "capability";
     return "current_state";
   }
@@ -2252,10 +2253,11 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
           limit: 24,
         });
         if (cancelled) return;
-        const match = (threads.threads || []).find((thread) => threadMatchesDevice(thread, device));
+        const match = (threads.threads || []).find((thread) => threadMatchesDevice(thread, device) && String(thread.home_id || "") === String(homeId || "") && String(thread.estate_id || "") === String(estateId || ""));
         if (!match?.id) return;
         const messages = await oyiService.getThreadMessages(match.id);
         if (cancelled) return;
+        if (messages.ok === false || messages.thread?.id !== match.id) return;
         setConversationThreadId(match.id);
         setConversationLines(messageLinesFromThread(messages.messages || []));
       } catch {
@@ -2271,7 +2273,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     return () => {
       cancelled = true;
     };
-  }, [activeContext.contextKey, device, user?.estate_id, user?.home_id]);
+  }, [activeContext.contextKey, deviceContextId, user?.id]);
 
   function setSuggestedFollowUps(message: string) {
     const normalized = message.toLowerCase();
@@ -2449,11 +2451,11 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
         const next = [...current];
         for (let i = next.length - 1; i >= 0; i -= 1) {
           if (next[i]?.role === "assistant") {
-            next[i] = { role: "assistant", content: String(response.reply || "Done.") };
+            next[i] = { role: "assistant", content: String(response.reply || "No response received.") };
             return next;
           }
         }
-        next.push({ role: "assistant", content: String(response.reply || "Done.") });
+        next.push({ role: "assistant", content: String(response.reply || "No response received.") });
         return next;
       });
       setConversationState(response.intent === "error" ? "error" : "done");
