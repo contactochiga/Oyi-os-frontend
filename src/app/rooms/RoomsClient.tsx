@@ -363,7 +363,7 @@ export default function RoomsClient() {
 
   return (
     <LayoutWrapper>
-      <PhysicalWorkspaceChrome view="Spaces" sidebar={<div className="oyi-physical-room-list"><h3>Rooms</h3>{chips.map(({id,label}) => <button type="button" key={id} aria-pressed={selectedId === id} onClick={() => focusSpace(id)}>{label}</button>)}</div>}>
+      <PhysicalWorkspaceChrome view="Spaces" switchDisabled={Boolean(busyId || detailsOpen || createOpen)} sidebar={<div className="oyi-physical-room-list"><h3>Rooms</h3>{chips.map(({id,label}) => <button type="button" key={id} aria-pressed={selectedId === id} onClick={() => focusSpace(id)}>{label}</button>)}</div>}>
       <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[#02060b] text-white md:left-[108px]">
         <div className="oyi-ambient-bg" />
         <div className="oyi-physical-legacy-header fixed inset-x-0 z-[80] px-4 md:left-[108px]" style={{ top: "calc(8px + var(--sat))" }}>
