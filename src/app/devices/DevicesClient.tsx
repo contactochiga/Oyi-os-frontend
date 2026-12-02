@@ -12,7 +12,6 @@ import {
   Sofa,
   CookingPot,
   DoorOpen,
-  ArrowUp,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -21,7 +20,6 @@ import {
   Fan,
   Flame,
   Home,
-  Mic,
   Minus,
   Moon,
   Play,
@@ -30,7 +28,6 @@ import {
   Search,
   SlidersHorizontal,
   Snowflake,
-  Square,
   Star,
   Thermometer,
   VolumeX,
@@ -42,7 +39,7 @@ import LayoutWrapper from "@/app/components/LayoutWrapper";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import BottomNav from "@/app/components/BottomNav";
-import OyiComposerRow from "@/app/components/OyiComposerRow";
+import { OyiComposer } from "oyi-interaction";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import { deviceService, type IrProfileOption } from "@/services/deviceService";
@@ -650,25 +647,6 @@ function buildDeviceTimelineEntries(device: AnyDevice, executionHistory: Array<R
       tone: "normal" as const,
     },
   ];
-}
-
-function ComposerWaveform({ active, levels }: { active: boolean; levels?: number[] }) {
-  const bars = levels?.length ? levels : Array.from({ length: 18 }).map((_, index) => 0.18 + (((index * 5) % 18) / 24));
-  return (
-    <div className="flex h-7 items-center gap-[3px] overflow-hidden" aria-hidden="true">
-      {bars.slice(-18).map((level, index) => (
-        <span
-          key={index}
-          className="w-[2px] rounded-full bg-sky-200/80 shadow-[0_0_8px_rgba(56,189,248,0.32)]"
-          style={{
-            height: `${Math.max(5, Math.min(18, 4 + level * 20))}px`,
-            opacity: active ? 0.82 : 0.32,
-            transition: "height 90ms ease, opacity 120ms ease",
-          }}
-        />
-      ))}
-    </div>
-  );
 }
 
 function splitConversationResponse(value: string, fallbackHeadline: string, fallbackBody: string) {
@@ -1902,7 +1880,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
   const [contextualActions, setContextualActions] = useState<Array<{ label: string; action: () => void }>>([]);
   const [voiceMode, setVoiceMode] = useState<"idle" | "recording">("idle");
   const [voiceSeconds, setVoiceSeconds] = useState(0);
-  const [voiceLevels, setVoiceLevels] = useState<number[]>([]);
+  const voiceDraftBeforeCapture = useRef("");
   const [voiceHint, setVoiceHint] = useState("");
   const recognitionRef = useRef<any>(null);
   const timerRef = useRef<number | null>(null);
@@ -2235,6 +2213,13 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     setVoiceMode("idle");
   }
 
+  function cancelDeviceVoice() {
+    const recognition = recognitionRef.current;
+    if (recognition) { recognition.onresult = null; recognition.onend = null; recognition.onerror = null; try { recognition.abort(); } catch {} }
+    stopVoiceCapture();
+    setComposerValue(voiceDraftBeforeCapture.current);
+  }
+
   function startVoiceCapture() {
     if (voiceMode === "recording") {
       stopVoiceCapture();
@@ -2242,7 +2227,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     }
     if (typeof window === "undefined") return;
     setVoiceHint("");
-    setVoiceLevels(Array.from({ length: 18 }).map((_, index) => 0.22 + (((index * 7) % 14) / 28)));
+    voiceDraftBeforeCapture.current = composerValue;
     setVoiceSeconds(0);
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
@@ -2273,7 +2258,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
       setVoiceMode("recording");
       timerRef.current = window.setInterval(() => {
         setVoiceSeconds((current) => current + 1);
-        setVoiceLevels((current) => [...current.slice(-17), 0.18 + Math.random() * 0.72]);
+
       }, 1000);
       recognition.start();
     } catch {
@@ -2380,7 +2365,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
 
   async function submitDeviceConversation(prompt: string) {
     const message = String(prompt || "").trim();
-    if (!message || busy) return;
+    if (!message || busy || conversationState === "thinking" || conversationRestoring || voiceMode === "recording") return;
     const targetContract = drawerConversationTarget.canonical_id ? drawerConversationTarget : {
       object_type: "device" as const,
       canonical_id: String(pickDbId(device) || "").trim(),
@@ -2555,7 +2540,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
             </div>
           </div>
           <div className="oyi-device-detail-body min-h-0 flex-1 overflow-y-auto px-4 pb-4" style={{ WebkitOverflowScrolling: "touch" }}>
-            <section className="oyi-device-detail-awareness pb-4">
+            <section className="oyi-device-detail-awareness pb-4" data-has-response={Boolean(latestAssistantLine)}>
               <p className="text-[17px] font-semibold tracking-[-0.04em] text-white">
                 {latestAssistantLine ? responseSurface.headline : awarenessMessage.headline}
               </p>
@@ -2596,34 +2581,27 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
                 </button>
               ))}
             </div>
-            <div className="oyi-device-detail-composer mt-3">
-              <OyiComposerRow
-                value={composerValue}
-                onChange={setComposerValue}
-                onSend={() => void submitDeviceConversation(composerValue)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    if (composerValue.trim() && conversationState !== "thinking") void submitDeviceConversation(composerValue);
-                  }
-                }}
-                onMicClick={startVoiceCapture}
-                micActive={voiceMode === "recording"}
-                micDisabled={conversationState === "thinking"}
-                micIcon={voiceMode === "recording" ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                sendIcon={<ArrowUp className="h-4 w-4" />}
-                disabled={conversationState === "thinking"}
-                placeholder="Ask Oyi about this device…"
-              />
-              {voiceMode === "recording" ? (
-                <div className="mt-2 flex items-center gap-2 px-1">
-                  <ComposerWaveform active levels={voiceLevels} />
-                  <span className="shrink-0 text-[11px] text-sky-100/74">{voiceSeconds}s</span>
-                </div>
-              ) : null}
-              {voiceHint ? <p className="mt-2 text-[11px] text-white/42">{voiceHint}</p> : null}
-            </div>
           </div>
+          <footer className="oyi-device-detail-composer">
+            <OyiComposer
+              controlsLayout="expanded"
+              capabilitySlot={<span title="Attachments are not supported in Oyi conversations yet."><button type="button" className="oyi-icon-button" disabled aria-label="Attachments unavailable"><Plus size={20}/></button></span>}
+              value={composerValue}
+              onChange={setComposerValue}
+              onSubmit={(value) => { void submitDeviceConversation(value); }}
+              inputLabel="Message Oyi about this device"
+              turnInFlight={conversationState === "thinking"}
+              disabled={busy || conversationRestoring}
+              voiceAvailable={true}
+              voiceActive={voiceMode === "recording"}
+              voiceElapsedSeconds={voiceSeconds}
+              voiceInterim={composerValue}
+              onStartVoice={startVoiceCapture}
+              onStopVoice={stopVoiceCapture}
+              onCancelVoice={cancelDeviceVoice}
+            />
+            {voiceHint ? <p className="mt-2 text-[11px] text-white/60" role="status">{voiceHint}</p> : null}
+          </footer>
         </section>
       </div>
     </div>
