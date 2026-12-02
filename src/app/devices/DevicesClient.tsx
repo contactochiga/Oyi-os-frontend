@@ -649,17 +649,6 @@ function buildDeviceTimelineEntries(device: AnyDevice, executionHistory: Array<R
   ];
 }
 
-function splitConversationResponse(value: string, fallbackHeadline: string, fallbackBody: string) {
-  const text = String(value || "").trim();
-  if (!text) return { headline: fallbackHeadline, body: fallbackBody };
-  const parts = text.split(/(?<=[.!?])\s+/).filter(Boolean);
-  if (parts.length === 1) return { headline: parts[0], body: fallbackBody };
-  return {
-    headline: parts[0],
-    body: parts.slice(1).join(" "),
-  };
-}
-
 function threadMatchesDevice(thread: Record<string, any> | null | undefined, device: AnyDevice) {
   const metadata = thread?.metadata && typeof thread.metadata === "object" ? thread.metadata : {};
   const objectId = String((metadata as any)?.object_id || (metadata as any)?.device_id || "").trim();
@@ -1891,9 +1880,8 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
   const isLockRenderer = renderer === "lock";
   const needsIrProfile = baseRenderer === "ir" && !activeIrProfile;
   const awarenessMessage = deriveAwarenessMessage(device, state, runtime, awareness, recommendation);
-  const latestAssistantLine = [...conversationLines].reverse().find((line) => line.role === "assistant")?.content || "";
-  const latestUserLine = [...conversationLines].reverse().find((line) => line.role === "user")?.content || "";
-  const responseSurface = splitConversationResponse(latestAssistantLine, awarenessMessage.headline, awarenessMessage.body);
+  const headerState = displayState(device, state, runtime);
+  const awarenessLines = Array.from(new Set([awarenessMessage.headline, awarenessMessage.body, awarenessMessage.support].map(v => String(v || "").trim()).filter(Boolean))).filter(v => ![pickName(device), headerState, `${pickName(device)} • ${headerState}`].some(duplicate => duplicate.toLowerCase() === v.toLowerCase()));
   const intelligenceContext = normalizeRuntimeContract(device, runtime);
   const timerCode = commandCodeFor(device, [/countdown/, /timer/]);
   const deviceContextId = `ctx_consumer_device_${String(pickDbId(device) || "").trim()}`;
@@ -2540,17 +2528,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
             </div>
           </div>
           <div className="oyi-device-detail-body min-h-0 flex-1 overflow-y-auto px-4 pb-4" style={{ WebkitOverflowScrolling: "touch" }}>
-            <section className="oyi-device-detail-awareness pb-4" data-has-response={Boolean(latestAssistantLine)}>
-              <p className="text-[17px] font-semibold tracking-[-0.04em] text-white">
-                {latestAssistantLine ? responseSurface.headline : awarenessMessage.headline}
-              </p>
-              <p className="mt-1.5 text-sm leading-6 text-white/74">
-                {latestAssistantLine ? responseSurface.body || awarenessMessage.body : awarenessMessage.body}
-              </p>
-              <p className="mt-2 text-xs leading-5 text-white/46">
-                {latestAssistantLine ? `Device · ${pickName(device)}${latestUserLine ? ` · ${latestUserLine}` : ""}` : awarenessMessage.support}
-              </p>
-            </section>
+            {awarenessLines.length ? <section className="oyi-device-detail-awareness pb-4" aria-label="Device information">{awarenessLines.map((line, index) => <p key={line} className={index === 0 ? "text-sm leading-6 text-white/80" : "mt-1 text-xs leading-5 text-white/60"}>{line}</p>)}</section> : null}
             {needsIrProfile ? <IRProfilePicker options={irOptions} onSelect={(profile) => { setSelectedIrProfile(profile); onBindIrAppliance(device, profile); }} /> : null}
             {renderer === "tv" ? <TVRenderer device={device} runtime={runtime} busy={busy} onPower={onPower} onCommand={onCommand} /> : null}
             {renderer === "ac" ? <ACRenderer device={device} state={state} runtime={runtime} busy={busy} onCommand={onCommand} /> : null}
@@ -2559,7 +2537,8 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
             {renderer === "lock" ? <DoorPanel deviceId={String(pickDbId(device) || "")} lastUpdated={runtimeLastUpdatedAt(runtime) || undefined} onInteraction={() => {}} /> : null}
             {renderer === "switch" ? <SwitchRenderer device={device} state={state} runtime={runtime} caps={caps} gangCount={gangCount} values={values} switchCommands={switchCommands} busy={busy} onToggleGang={handleToggleGang} /> : null}
             {renderer === "unsupported" ? <UnsupportedDeviceRenderer device={device} runtime={runtime} /> : null}
-            {conversationRestoring ? <p className="mt-3 text-xs text-white/40">Restoring recent device conversation…</p> : null}
+            {conversationRestoring ? <p className="mt-3 text-xs text-white/60" role="status">Loading conversation…</p> : null}
+            {conversationLines.length ? <section className="oyi-device-conversation" aria-label="Device conversation" aria-live="polite">{conversationLines.map((line, index) => <div key={index} data-role={line.role} className="oyi-device-conversation-turn"><span className="sr-only">{line.role === "user" ? "You" : "Oyi"}</span><p>{line.content}</p></div>)}</section> : null}
             <div className="oyi-device-detail-actions mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {(contextualActions.length ? contextualActions : isLockRenderer ? [
                 { label: "Show activity", action: () => void submitDeviceConversation("Show activity for this selected lock.") },
@@ -2576,7 +2555,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
                 { label: "Check connection", action: () => void submitDeviceConversation("Diagnose this selected device.") },
                 { label: "View relationships", action: () => void submitDeviceConversation("View relationships for this selected device.") },
               ]).map((item) => (
-                <button key={item.label} type="button" onClick={item.action} className="shrink-0 rounded-full border border-sky-200/15 bg-sky-400/[0.07] px-3 py-1.5 text-[11px] font-medium text-sky-100/84 transition active:scale-95">
+                <button key={item.label} type="button" disabled={busy || conversationRestoring || conversationState === "thinking" || voiceMode === "recording"} onClick={item.action} className="shrink-0 rounded-full border border-sky-200/15 bg-sky-400/[0.07] px-3 py-1.5 text-[11px] font-medium text-sky-100/84 transition active:scale-95">
                   {item.label}
                 </button>
               ))}
@@ -2592,7 +2571,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
               inputLabel="Message Oyi about this device"
               turnInFlight={conversationState === "thinking"}
               disabled={busy || conversationRestoring}
-              voiceAvailable={true}
+              voiceAvailable={typeof window !== "undefined" && Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)}
               voiceActive={voiceMode === "recording"}
               voiceElapsedSeconds={voiceSeconds}
               voiceInterim={composerValue}
@@ -2687,7 +2666,7 @@ function SwitchRenderer({ device, state, runtime, caps, gangCount, values, switc
             {changingCount ? `${confirmedOnCount} confirmed on · ${changingCount} changing` : `${values.slice(0, safeGangCount).filter((value) => value === true).length} of ${safeGangCount} confirmed on`}
           </div>
         </div>
-        {caps.canSwitch ? <GangRingSwitch gangCount={safeGangCount} online={isOnline(device, runtime)} values={values} desiredValues={desiredValues} pendingKeys={pendingKeys} busy={busy} onToggleGang={(gangIndex, next) => onToggleGang(device, gangIndex, next)} size={safeGangCount === 1 ? 88 : 70} /> : null}
+        {caps.canSwitch ? <GangRingSwitch gangCount={safeGangCount} online={isOnline(device, runtime)} values={values} desiredValues={desiredValues} pendingKeys={pendingKeys} busy={busy} onToggleGang={(gangIndex, next) => onToggleGang(device, gangIndex, next)} size={safeGangCount === 1 ? 88 : 70} showLabels /> : null}
         {changingCount ? <p className="mt-3 text-xs text-amber-100/75">Changing… {pendingOnCount ? `${pendingOnCount} pending on` : ""}{pendingOnCount && pendingOffCount ? " · " : ""}{pendingOffCount ? `${pendingOffCount} pending off` : ""}. Waiting for provider/state confirmation.</p> : null}
         {issues.length ? (
           <div className="mt-3 rounded-2xl border border-rose-300/20 bg-rose-500/10 px-3 py-2 text-xs leading-5 text-rose-100/85">
