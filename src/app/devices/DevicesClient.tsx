@@ -718,6 +718,8 @@ export default function DeviceClient() {
   const [category, setCategory] = useState<CategoryKey>("all");
   const [desktopRoom, setDesktopRoom] = useState<string | null>(null);
   const [desktopView, setDesktopView] = useState<"grid" | "list">("grid");
+  const [attentionExpanded, setAttentionExpanded] = useState(false);
+  useEffect(() => setAttentionExpanded(false), [homeId, estateId]);
   useEffect(() => { const media = window.matchMedia("(min-width: 1024px)"); const reset = () => { if (!media.matches) setDesktopRoom(null); }; media.addEventListener("change", reset); return () => media.removeEventListener("change", reset); }, []);
   useEffect(() => { setDesktopRoom(null); }, [homeId, estateId]);
   const [stateMap, setStateMap] = useState<Record<string, any>>({});
@@ -1250,7 +1252,7 @@ export default function DeviceClient() {
 
   const attentionItems = useMemo(() => {
     return residentItems
-      .map((device) => ({ device, reason: attentionReason(device, stateMap[String(pickDbId(device))] || {}, runtimeMap[String(pickDbId(device))] || null) }))
+      .map((device) => { const state = stateMap[String(pickDbId(device))] || {}; const runtime = runtimeMap[String(pickDbId(device))] || null; const contract = normalizeRuntimeContract(device, { ...(runtime || {}), state }); const reason = attentionReason(device, state, runtime); return { device, reason, critical: Boolean(contract.canonical_state?.alerts?.some(a => a.severity === "critical")) || /critical/i.test(String(reason || "")) }; })
       .filter((item) => Boolean(item.reason));
   }, [residentItems, stateMap, runtimeMap]);
 
@@ -1722,10 +1724,10 @@ export default function DeviceClient() {
             </section>
 
             {attentionItems.length ? (
-              <section className="oyi-device-attention mt-5">
-                <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-white">Attention Needed <span className="oyi-device-warning-count">{attentionItems.length}</span></h2>
-                <div className="oyi-device-attention-list mt-3 space-y-2">
-                  {attentionItems.map(({ device, reason }) => <AttentionRow key={String(pickDbId(device) || pickExternalId(device) || pickName(device))} device={device} runtime={runtimeMap[String(pickDbId(device))] || null} reason={String(reason)} />)}
+              <section className="oyi-device-attention mt-5" data-attention-expanded={attentionExpanded}>
+                <h2 className="oyi-attention-mobile-title text-[17px] font-semibold tracking-[-0.04em] text-white">Attention Needed</h2><button type="button" className="oyi-attention-toggle" aria-expanded={attentionExpanded} aria-controls="device-attention-list" onClick={() => setAttentionExpanded(v => !v)}><AlertTriangle size={17}/><span>{attentionItems.length} {attentionItems.length === 1 ? "device needs" : "devices need"} attention</span>{attentionExpanded ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}</button>
+                <div id="device-attention-list" className="oyi-device-attention-list mt-3 space-y-2">
+                  {attentionItems.map(({ device, reason, critical }) => <div className="oyi-attention-entry" data-critical={critical} key={String(pickDbId(device) || pickExternalId(device) || pickName(device))}><AttentionRow key={String(pickDbId(device) || pickExternalId(device) || pickName(device))} device={device} runtime={runtimeMap[String(pickDbId(device))] || null} reason={String(reason)} /></div>)}
                 </div>
               </section>
             ) : null}
@@ -1825,11 +1827,11 @@ function DeviceRow({ device, state, runtime, busy, bordered, editingFavorites, o
         <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full border", iconTone(device, runtime))}><Icon className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14px] font-semibold tracking-[-0.025em] text-white">{pickName(device)}</span>
-          <span className="mt-0.5 block truncate text-xs text-white/44">{secondary}</span>
+          <span className="oyi-device-secondary mt-0.5 block truncate text-xs text-white/44">{secondary}</span><span className="oyi-device-location mt-0.5 truncate text-xs text-white/44">{pickRoomName(device, contract) || "Unassigned"}</span>
         </span>
       </button>
       <span className="oyi-device-state shrink-0 text-right text-[13px] font-medium text-white/72">{stateText}</span>
-      {editingFavorites && device?.home_id ? <button type="button" onClick={() => void onFavorite(device)} className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full border transition", isFavoriteDevice(device) ? "border-amber-300/35 bg-amber-300/12 text-amber-200" : "border-white/10 bg-white/[0.05] text-white/38")} aria-label={isFavoriteDevice(device) ? "Remove favorite" : "Add favorite"}><Star className={cn("h-4 w-4", isFavoriteDevice(device) && "fill-current")} /></button> : simple ? <button type="button" disabled={busy} onClick={() => void onPower(device)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.05] text-white/60" aria-label={`Toggle ${pickName(device)}`}><ChevronRight className="h-4 w-4" /></button> : <ChevronRight className="h-4 w-4 shrink-0 text-white/32" />}
+      {editingFavorites && device?.home_id ? <button type="button" onClick={() => void onFavorite(device)} className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full border transition", isFavoriteDevice(device) ? "border-amber-300/35 bg-amber-300/12 text-amber-200" : "border-white/10 bg-white/[0.05] text-white/38")} aria-label={isFavoriteDevice(device) ? "Remove favorite" : "Add favorite"}><Star className={cn("h-4 w-4", isFavoriteDevice(device) && "fill-current")} /></button> : simple ? <button type="button" disabled={busy} onClick={() => void onPower(device)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.05] text-white/60" aria-label={`Toggle ${pickName(device)}`}><Power className="h-4 w-4" /></button> : <ChevronRight className="h-4 w-4 shrink-0 text-white/32" />}
     </div>
   );
 }
