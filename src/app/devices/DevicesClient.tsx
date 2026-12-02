@@ -2712,21 +2712,22 @@ function ACRenderer({ device, state, runtime, busy, onCommand }: { device: AnyDe
   );
 }
 
-function TVRenderer({ device, runtime, onPower, onCommand }: { device: AnyDevice; runtime?: Partial<DeviceRuntimeContract> | null; busy: boolean; onPower: (device: AnyDevice) => void; onCommand: (device: AnyDevice, command: Record<string, any>, optimisticPatch?: Record<string, any>) => Promise<void> | void }) {
+function TVRenderer({ device, runtime, busy, onPower, onCommand }: { device: AnyDevice; runtime?: Partial<DeviceRuntimeContract> | null; busy: boolean; onPower: (device: AnyDevice) => void; onCommand: (device: AnyDevice, command: Record<string, any>, optimisticPatch?: Record<string, any>) => Promise<void> | void }) {
   const caps = uiCapabilities(device, runtime);
   const providerButtons = tvRemoteButtonMap(device);
   const exposedKeys = new Set(caps.tv);
   const supports = (...keys: string[]) => {
     if (providerButtons.size) return keys.some((key) => providerButtons.has(key));
-    return !exposedKeys.size || keys.some((key) => exposedKeys.has(key));
+    return keys.some((key) => exposedKeys.has(key));
   };
   const switchPower = canSwitchDevice(device, runtime);
   const canShow = (key: string, ...aliases: string[]) => supports(key, ...aliases);
-  const canSend = (key: string, ...aliases: string[]) => supports(key, ...aliases);
+  const canSend = (key: string, ...aliases: string[]) => !busy && remoteStatus !== "sending" && isOnline(device,runtime) !== false && supports(key, ...aliases);
   const [remoteStatus, setRemoteStatus] = useState<"idle" | "sending" | "acknowledged" | "rejected">("idle");
   const [remoteError, setRemoteError] = useState<string | null>(null);
   const sendKey = async (key: string) => {
-    const definition = providerButtons.get(key);
+    if (busy || remoteStatus === "sending" || isOnline(device,runtime) === false) return;
+    const definition = providerButtons.get(key) || [...providerButtons.values()].find(v => v.providerKey === key);
     setRemoteStatus("sending");
     setRemoteError(null);
     try {
@@ -2747,7 +2748,7 @@ function TVRenderer({ device, runtime, onPower, onCommand }: { device: AnyDevice
     }
   };
   const canPower = switchPower || canShow("power");
-  const canSendPower = switchPower || canSend("power");
+  const canSendPower = !busy && remoteStatus !== "sending" && (switchPower || canSend("power"));
   const hasNavigation = canShow("up") || canShow("down") || canShow("left") || canShow("right") || canShow("ok", "enter", "select");
   const hasSystem = canShow("home") || canShow("back", "return") || canShow("menu") || canShow("source", "input");
   const hasVolume = canShow("volume_up", "vol_up") || canShow("volume_down", "vol_down");
@@ -2758,9 +2759,9 @@ function TVRenderer({ device, runtime, onPower, onCommand }: { device: AnyDevice
     else void sendKey("power");
   };
   return (
-    <div className="space-y-2">
+    <div className="oyi-tv-remote space-y-2">
       <div className="flex items-center justify-between rounded-full border border-white/[0.06] bg-white/[0.025] px-3 py-2">
-        <span className="text-[11px] text-white/42">IR dispatch</span>
+        <span className="text-[11px] text-white/42">Remote connection</span>
         <span className={cn(
           "inline-flex items-center gap-1.5 text-[11px] font-medium",
           remoteStatus === "sending" && "text-amber-200",
@@ -2775,7 +2776,7 @@ function TVRenderer({ device, runtime, onPower, onCommand }: { device: AnyDevice
             remoteStatus === "rejected" && "bg-red-300",
             remoteStatus === "idle" && "bg-white/28",
           )} />
-          {remoteStatus === "sending" ? "Sending" : remoteStatus === "acknowledged" ? "Provider acknowledged" : remoteStatus === "rejected" ? "Unavailable" : "Idle"}
+          {remoteStatus === "sending" ? "Sending" : remoteStatus === "acknowledged" ? "Command acknowledged" : remoteStatus === "rejected" ? "Unavailable" : "Idle"}
         </span>
       </div>
       {remoteError ? <p className="rounded-[18px] border border-red-300/16 bg-red-400/[0.08] px-3 py-2 text-xs leading-5 text-red-100/86">{remoteError}</p> : null}
@@ -2838,7 +2839,7 @@ function TvRemoteKey({ icon: Icon, label, enabled, busy, large, primary, onClick
     try {
       void Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
       onClick();
-      setFeedback("success");
+      setFeedback("idle");
     } catch {
       setFeedback("failure");
     } finally {
