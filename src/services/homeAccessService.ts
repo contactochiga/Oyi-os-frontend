@@ -6,6 +6,8 @@ export type HomeAccessMember = {
   role?: string | null;
   status?: string | null;
   permissions?: Record<string, any> | null;
+  effective_permissions?: Record<string, "allowed" | "restricted" | "unavailable">;
+  editable_permissions?: string[];
   created_at?: string | null;
   users?: {
     id: string;
