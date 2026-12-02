@@ -25,6 +25,7 @@ import {
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
+import CommunityParticipation from "@/app/components/community/CommunityParticipation";
 import LiveBroadcastComposer from "@/app/components/community/LiveBroadcastComposer";
 import LiveSessionPlayer from "@/app/components/community/LiveSessionPlayer";
 import useAuth from "@/hooks/useAuth";
@@ -526,7 +527,7 @@ export default function CommunityPage() {
                 <button type="button" onClick={() => void load()} className="text-[11px] font-medium text-sky-300/76">Refresh</button>
               </div>
 
-              {tab==="neighbours"?<EmptyState title="Resident directory unavailable" body="A privacy-controlled resident directory is not connected yet."/>:!contextReady ? (
+              {contextReady&&(tab==="events"||tab==="neighbours")?<CommunityParticipation key={scopeKey+":"+tab} estateId={estateId} mode={tab}/>:!contextReady ? (
                 <EmptyState title="Community unavailable" body="Join an estate to receive updates, alerts and community notices." />
               ) : loading ? (
                 <div className="rounded-[20px] border border-white/[0.065] bg-white/[0.03] p-4 text-[12px] text-white/54">Loading community updates...</div>
