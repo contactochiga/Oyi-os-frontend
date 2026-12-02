@@ -187,3 +187,30 @@
  .oyi-tv-remote button:focus-visible { outline:2px solid #9bcaff; outline-offset:2px; }
  .oyi-tv-remote > div:has(> div.grid.max-w-\[228px\]) { border-radius:20px; }
 }
+
+/* Keep device identity and composer outside the independently scrolling workspace. */
+@media (min-width:1024px) {
+  .oyi-device-detail-position { inset:68px 0 0 var(--physical-left); min-height:0; }
+  .oyi-device-detail-panel { min-height:0; height:100%; max-height:100%; }
+  .oyi-device-detail-header { flex:0 0 auto; width:100%; padding:12px 24px; border-bottom:1px solid rgba(255,255,255,.07); background:#0b1420; }
+  .oyi-device-detail-header h2 { font-size:18px; line-height:1.4; }
+  .oyi-device-detail-body { min-height:0; flex:1 1 0%; }
+  .oyi-device-detail-composer { flex:0 0 auto; }
+  .oyi-device-detail-actions { gap:4px 8px; }
+  .oyi-device-detail-actions button { font-weight:400; font-size:11px; padding:5px 8px; border-color:transparent; color:#a7bcd3; }
+  .oyi-device-detail-actions button:hover:not(:disabled) { background:#17283b; color:#e1ecfa; }
+  .oyi-tv-remote { width:100%; max-width:360px; gap:8px; }
+  .oyi-tv-remote > div { padding:8px 10px; }
+  .oyi-tv-remote .oyi-tv-navigation { width:156px; height:156px; max-width:100%; margin-inline:auto; gap:0; padding:6px; border:1px solid #3a5068; border-radius:50%; background:#192a3e; }
+  .oyi-tv-remote .oyi-tv-navigation button { min-height:0; min-width:0; padding:0; display:flex; flex-direction:column; align-items:center; justify-content:center; border:0; border-radius:50%; background:transparent; color:#c2d5eb; box-shadow:none; }
+  .oyi-tv-remote .oyi-tv-navigation button[aria-label="OK"] { background:#2c4663; border:1px solid #496782; color:#e6f0fc; }
+  .oyi-tv-remote .oyi-tv-navigation button:hover:not(:disabled) { background:#304a65; }
+  .oyi-tv-remote .oyi-tv-navigation button:disabled { opacity:.4; }
+  .oyi-tv-remote .oyi-tv-navigation button span { margin-top:1px; font-size:9px; }
+  .oyi-tv-remote button:not(.oyi-tv-navigation button) { min-height:34px; padding:4px 6px; border-radius:10px; background:#17283b; border-color:#2d4259; color:#bbd1e9; }
+  .oyi-ac-remote { max-width:420px; margin-inline:auto; }
+  .oyi-ac-remote > div { border-radius:14px; box-shadow:none; background:#142335; border-color:#2a3c50; padding:12px; }
+  .oyi-ac-remote button { box-shadow:none; }
+  .oyi-ac-remote button:disabled { opacity:.45; }
+  .oyi-ac-remote button:focus-visible { outline:2px solid #9bcaff; outline-offset:2px; }
+}
