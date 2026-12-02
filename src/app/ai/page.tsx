@@ -491,7 +491,7 @@ function ReviewCard({ workflow }: { workflow?: Record<string, any> | null }) {
   return (
     <div className="mt-3 rounded-[20px] border border-cyan-200/12 bg-cyan-300/[0.055] p-3.5">
       <div className="text-[11px] uppercase tracking-[0.18em] text-cyan-100/58">Review</div>
-      <div className="mt-1.5 text-sm font-semibold text-white">{target.label || workflow.capability_key || "Review this request"}</div>
+      <div className="mt-1.5 text-sm font-semibold text-white">{target.label && !containsInternalConversationText(target.label) && target.label !== workflow.capability_key ? target.label : "Review this request"}</div>
       {proposed.command || proposed.desired_state !== undefined ? (
         <div className="mt-2 text-xs leading-5 text-white/60">
           {proposed.command ? <div>Action: {String(proposed.command).replace(/_/g, " ")}</div> : null}
@@ -537,7 +537,7 @@ function ActionLifecycleCard({ execution, hasConfirmationPrompt = false }: { exe
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-[11px] uppercase tracking-[0.18em] opacity-70">{terminal ? (verified ? "Verified" : "Action ended · not verified") : "Action pending"}</div>
-          <div className="mt-1 text-sm font-semibold text-white/90">{target.label || action?.requested_operation || workflow?.capability_key || "Oyi action"}</div>
+          <div className="mt-1 text-sm font-semibold text-white/90">{target.label && !containsInternalConversationText(target.label) && target.label !== workflow?.capability_key ? target.label : "Requested action"}</div>
         </div>
         <div className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.08]">
           {terminal && /failed|rejected|timed_out/.test(status) ? <X className="h-4 w-4" /> : terminal && verified ? <Check className="h-4 w-4" /> : terminal ? <CircleDashed className="h-4 w-4" /> : <Clock3 className="h-4 w-4" />}
@@ -1422,7 +1422,7 @@ function OyiAiCommandCenterContent() {
                           {shouldRenderSupport(message.display_mode) ? <>
                             <StructuredCards cards={message.cards} onTarget={openTarget} />
                             <OperatingStatus execution={message.execution} />
-                            <ReviewCard workflow={message.execution?.workflow as Record<string, any> | undefined} />
+                            {!message.confirmations?.length ? <ReviewCard workflow={message.execution?.workflow as Record<string, any> | undefined} /> : null}
                             <ActionLifecycleCard execution={message.execution} hasConfirmationPrompt={Boolean(message.confirmations?.length)} />
                             <ExecutionAccountability
                               executionSummary={message.executionSummary}
