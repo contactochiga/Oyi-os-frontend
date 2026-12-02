@@ -94,3 +94,21 @@
   .oyi-physical-chrome .oyi-desktop-rail { gap:4px; padding-block:8px; }
   .oyi-physical-chrome .oyi-desktop-primary { gap:2px; }
 }
+
+@media(min-width:1024px) {
+  .oyi-physical-home-switcher { position:relative; justify-self:center; }
+  .oyi-physical-home-switcher > summary { display:flex; align-items:center; gap:6px; padding:6px 10px; border-radius:8px; cursor:pointer; list-style:none; font-size:12px; }
+  .oyi-physical-home-switcher > summary::-webkit-details-marker { display:none; }
+  .oyi-physical-home-switcher > summary:hover { background:#ffffff0d; }
+  .oyi-physical-home-menu { position:absolute; z-index:10; top:calc(100% + 8px); left:50%; transform:translateX(-50%); width:min(290px,60vw); max-height:55vh; overflow:auto; padding:10px; border:1px solid var(--oyi-border); border-radius:14px; background:#101b29; box-shadow:0 16px 40px #0007; }
+  .oyi-physical-home-menu h3,.oyi-physical-home-menu p { padding:8px; font-size:12px; color:var(--oyi-text-muted); }
+  .oyi-physical-home-menu > button { display:flex; width:100%; align-items:center; gap:10px; padding:10px; border-radius:8px; text-align:left; color:var(--oyi-text); }
+  .oyi-physical-home-menu > button:not(:disabled):hover { background:#ffffff0d; }
+  .oyi-physical-home-menu > button:disabled { opacity:.65; }
+  .oyi-physical-home-menu button span { flex:1; min-width:0; }
+  .oyi-physical-home-menu strong,.oyi-physical-home-menu small { position:static; display:block; background:none; padding:0; color:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+  .oyi-physical-home-menu small { color:var(--oyi-text-muted); font-size:11px; }
+}
+.oyi-physical-switch-overlay { position:fixed; inset:0; z-index:9999; display:grid; place-items:center; background:#08111cec; color:#e0eaf6; padding:24px; }
+.oyi-physical-switch-overlay > div { max-width:360px; text-align:center; }
+.oyi-physical-switch-overlay button { display:block; margin:16px auto 0; padding:8px 18px; border:1px solid #526b87; border-radius:8px; }
