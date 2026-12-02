@@ -20,13 +20,18 @@ check("reference mounts shared presentation, never shadow primitives", () => {
 check("navigation is registry-derived; canvas never gets old rail or footer", () => {
   assert.match(page, /const navigation = surfaceAdapter\.navigation\(\)/);
   assert.match(page, /navigation\.map/);
+  assert.match(page, /primaryLinks\.map/);
+  assert.match(page, /moreLinks\.map/);
+  assert.match(page, /topRail=\{!desktop/);
+  assert.match(css, /data-has-conversation="true"[^}]+justify-content: flex-start/);
   assert.doesNotMatch(page, /md:left-\[108px\]|<BottomNav|Living intelligence|How can I help\?/);
 });
 check("hero is not a second microphone; captions are real response content", () => {
-  assert.equal((page.match(/<OyiOrb size="identity" state="idle" \/>/g) || []).length, 2);
+  assert.equal((page.match(/<OyiOrb size="identity" state="idle" \/>/g) || []).length, 3);
   assert.doesNotMatch(page, /<OyiOrb size="icon" state="idle" \/><span>Oyi<\/span>/);
   assert.match(page, /<OyiOrb size="large" state=\{orbState\} \/>/);
-  assert.match(page, /text: message\.content/);
+  assert.match(page, /text: displayContent/);
+  assert.match(page, /: message\.content;/);
   assert.match(page, /onStartVoice=\{liveOpen \? undefined : startVoiceCapture\}/);
   assert.match(page, /mainCanvas=\{!chatMode && !liveOpen/);
   assert.match(page, /voiceHub=\{liveOpen \? <OyiLiveVoiceHub/);

@@ -6,7 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import {
   AlertTriangle,
-  ArrowUp,
+  LayoutGrid,
+  List,
+  BedDouble,
+  Sofa,
+  CookingPot,
+  DoorOpen,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -15,7 +20,6 @@ import {
   Fan,
   Flame,
   Home,
-  Mic,
   Minus,
   Moon,
   Play,
@@ -24,7 +28,6 @@ import {
   Search,
   SlidersHorizontal,
   Snowflake,
-  Square,
   Star,
   Thermometer,
   VolumeX,
@@ -33,15 +36,18 @@ import {
 } from "lucide-react";
 
 import LayoutWrapper from "@/app/components/LayoutWrapper";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import BottomNav from "@/app/components/BottomNav";
-import OyiComposerRow from "@/app/components/OyiComposerRow";
+import { OyiConfirmation, confirmationProposal, OyiComposer, createOyiLiveVoiceSession, OyiLiveVoiceHub, type OyiLiveVoiceSnapshot, type OyiVoiceAdapter } from "oyi-interaction";
+import { createConsumerVoiceAdapter } from "@/oyi/consumerVoiceAdapter";
+import { createConsumerSpeechOutput } from "@/oyi/consumerSpeechOutput";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import { deviceService, type IrProfileOption } from "@/services/deviceService";
 import { aiService } from "@/services/aiService";
 import { loadOyiCoreExecutionHistory } from "@/services/oyiCoreRuntimeService";
-import { oyiService } from "@/services/oyiService";
+import { oyiService, normalizeOyiActiveWorkflow, isTerminalOyiWorkflowStatus, type OyiActiveWorkflow } from "@/services/oyiService";
 import { sceneService } from "@/services/sceneService";
 import { getSocket } from "@/services/socket";
 import { useRuntimeIntelligenceStore } from "@/store/useRuntimeIntelligenceStore";
@@ -645,36 +651,6 @@ function buildDeviceTimelineEntries(device: AnyDevice, executionHistory: Array<R
   ];
 }
 
-function ComposerWaveform({ active, levels }: { active: boolean; levels?: number[] }) {
-  const bars = levels?.length ? levels : Array.from({ length: 18 }).map((_, index) => 0.18 + (((index * 5) % 18) / 24));
-  return (
-    <div className="flex h-7 items-center gap-[3px] overflow-hidden" aria-hidden="true">
-      {bars.slice(-18).map((level, index) => (
-        <span
-          key={index}
-          className="w-[2px] rounded-full bg-sky-200/80 shadow-[0_0_8px_rgba(56,189,248,0.32)]"
-          style={{
-            height: `${Math.max(5, Math.min(18, 4 + level * 20))}px`,
-            opacity: active ? 0.82 : 0.32,
-            transition: "height 90ms ease, opacity 120ms ease",
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function splitConversationResponse(value: string, fallbackHeadline: string, fallbackBody: string) {
-  const text = String(value || "").trim();
-  if (!text) return { headline: fallbackHeadline, body: fallbackBody };
-  const parts = text.split(/(?<=[.!?])\s+/).filter(Boolean);
-  if (parts.length === 1) return { headline: parts[0], body: fallbackBody };
-  return {
-    headline: parts[0],
-    body: parts.slice(1).join(" "),
-  };
-}
-
 function threadMatchesDevice(thread: Record<string, any> | null | undefined, device: AnyDevice) {
   const metadata = thread?.metadata && typeof thread.metadata === "object" ? thread.metadata : {};
   const objectId = String((metadata as any)?.object_id || (metadata as any)?.device_id || "").trim();
@@ -709,6 +685,12 @@ export default function DeviceClient() {
   const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState<CategoryKey>("all");
+  const [desktopRoom, setDesktopRoom] = useState<string | null>(null);
+  const [desktopView, setDesktopView] = useState<"grid" | "list">("grid");
+  const [attentionExpanded, setAttentionExpanded] = useState(false);
+  useEffect(() => setAttentionExpanded(false), [homeId, estateId]);
+  useEffect(() => { const media = window.matchMedia("(min-width: 1024px)"); const reset = () => { if (!media.matches) setDesktopRoom(null); }; media.addEventListener("change", reset); return () => media.removeEventListener("change", reset); }, []);
+  useEffect(() => { setDesktopRoom(null); }, [homeId, estateId]);
   const [stateMap, setStateMap] = useState<Record<string, any>>({});
   const [runtimeMap, setRuntimeMap] = useState<Record<string, DeviceRuntimeContract>>({});
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -1227,6 +1209,7 @@ export default function DeviceClient() {
             ? isFavoriteDevice(d)
             : deviceCategory === category || (category === "lights" && family === "switch");
       if (!categoryMatch) return false;
+      if (desktopRoom && String(pickRoomId(d) || pickRoomName(d, runtimeMap[String(pickDbId(d))]) || "") !== desktopRoom) return false;
       if (!term) return true;
       return [pickName(d), pickRoomName(d), displayState(d, stateMap[String(pickDbId(d))] || {}, runtimeMap[String(pickDbId(d))] || null)]
         .filter(Boolean)
@@ -1234,11 +1217,11 @@ export default function DeviceClient() {
         .toLowerCase()
         .includes(term);
     });
-  }, [residentItems, q, category, stateMap, runtimeMap]);
+  }, [residentItems, q, category, stateMap, runtimeMap, desktopRoom]);
 
   const attentionItems = useMemo(() => {
     return residentItems
-      .map((device) => ({ device, reason: attentionReason(device, stateMap[String(pickDbId(device))] || {}, runtimeMap[String(pickDbId(device))] || null) }))
+      .map((device) => { const state = stateMap[String(pickDbId(device))] || {}; const runtime = runtimeMap[String(pickDbId(device))] || null; const contract = normalizeRuntimeContract(device, { ...(runtime || {}), state }); const reason = attentionReason(device, state, runtime); return { device, reason, critical: Boolean(contract.canonical_state?.alerts?.some((a: { severity?: string }) => a.severity === "critical")) || /critical/i.test(String(reason || "")) }; })
       .filter((item) => Boolean(item.reason));
   }, [residentItems, stateMap, runtimeMap]);
 
@@ -1670,15 +1653,18 @@ export default function DeviceClient() {
     }
   }
 
+  const desktopRooms = Array.from(new Map(residentItems.flatMap(d => { const name = pickRoomName(d, runtimeMap[String(pickDbId(d))]); const id = String(pickRoomId(d) || name || ""); return id && name ? [[id, String(name)] as const] : []; })).entries());
+  const selectedRoomName = desktopRooms.find(([id]) => id === desktopRoom)?.[1];
   const listTitle = category === "all" ? "All Devices" : CATEGORIES.find((item) => item.key === category)?.label || "All Devices";
 
   return (
     <LayoutWrapper>
-      <main className="fixed inset-0 overflow-hidden bg-[#02060b] text-white md:left-[108px]">
+      <PhysicalWorkspaceChrome view="Devices" switchDisabled={Boolean(busyId || sheetOpen || stateOpen || addDeviceOpen || discovering || binding || assignDevice || tool)} sidebar={<div className="oyi-physical-room-list"><h3>Rooms</h3><button type="button" aria-pressed={!desktopRoom} onClick={() => setDesktopRoom(null)}><LayoutGrid size={15}/>All rooms</button>{desktopRooms.map(([id, name]) => { const Icon = /bed/i.test(name) ? BedDouble : /living|lounge/i.test(name) ? Sofa : /kitchen/i.test(name) ? CookingPot : DoorOpen; return <button type="button" key={id} aria-pressed={desktopRoom === id} onClick={() => setDesktopRoom(id)}><Icon size={15}/>{name}</button>; })}</div>}>
+      <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[#02060b] text-white md:left-[108px]">
         <div className="oyi-ambient-bg" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_76%_12%,rgba(0,132,255,0.16),transparent_30%),radial-gradient(circle_at_18%_38%,rgba(14,165,233,0.08),transparent_34%),linear-gradient(180deg,rgba(4,12,22,0.18),rgba(0,0,0,0.93))]" />
 
-        <div className="fixed inset-x-0 z-[80] px-5 md:left-[108px]" style={{ top: "calc(8px + var(--sat))" }}>
+        <div className="oyi-physical-legacy-header fixed inset-x-0 z-[80] px-5 md:left-[108px]" style={{ top: "calc(8px + var(--sat))" }}>
           <div className="mx-auto flex max-w-[430px] items-center justify-between gap-3 md:max-w-[860px] lg:max-w-[1180px] xl:max-w-[1400px]">
             <div className="flex min-w-0 items-center gap-2.5">
               <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-white">Devices</h1>
@@ -1689,11 +1675,12 @@ export default function DeviceClient() {
           </div>
         </div>
 
-        <div className="absolute inset-x-0 overflow-y-auto px-5" style={{ top: "calc(68px + var(--sat))", bottom: "calc(78px + var(--sab))", WebkitOverflowScrolling: "touch" }}>
+        <div className="oyi-physical-scroll absolute inset-x-0 overflow-y-auto px-5" style={{ top: "calc(68px + var(--sat))", bottom: "calc(78px + var(--sab))", WebkitOverflowScrolling: "touch" }}>
           <div className="mx-auto max-w-[430px] pb-6 md:max-w-[860px] lg:max-w-[1180px] xl:max-w-[1400px]">
             {err ? <div className="mt-4 rounded-[18px] border border-red-300/16 bg-red-500/10 px-3.5 py-3 text-xs text-red-100">{err}</div> : null}
 
-            <section className="mt-5 flex items-center gap-2" aria-label="Device categories">
+            <div className="oyi-device-desktop-title"><div><h1>{selectedRoomName || "Devices"}</h1><p>{filtered.length} {filtered.length === 1 ? "device" : "devices"} shown</p></div><div className="oyi-device-view-toggle" aria-label="Device layout"><button type="button" aria-label="Grid view" aria-pressed={desktopView === "grid"} onClick={() => setDesktopView("grid")}><LayoutGrid size={17}/></button><button type="button" aria-label="List view" aria-pressed={desktopView === "list"} onClick={() => setDesktopView("list")}><List size={17}/></button></div></div>
+            <section className="oyi-device-categories mt-5 flex items-center gap-2" aria-label="Device categories">
               <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {CATEGORIES.map((item) => {
                   const active = category === item.key;
@@ -1706,27 +1693,27 @@ export default function DeviceClient() {
             </section>
 
             {attentionItems.length ? (
-              <section className="mt-5">
-                <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-white">Attention Needed</h2>
-                <div className="mt-3 space-y-2">
-                  {attentionItems.map(({ device, reason }) => <AttentionRow key={String(pickDbId(device) || pickExternalId(device) || pickName(device))} device={device} runtime={runtimeMap[String(pickDbId(device))] || null} reason={String(reason)} />)}
+              <section className="oyi-device-attention mt-5" data-attention-expanded={attentionExpanded}>
+                <h2 className="oyi-attention-mobile-title text-[17px] font-semibold tracking-[-0.04em] text-white">Attention Needed</h2><button type="button" className="oyi-attention-toggle" aria-expanded={attentionExpanded} aria-controls="device-attention-list" onClick={() => setAttentionExpanded(v => !v)}><AlertTriangle size={17}/><span>{attentionItems.length} {attentionItems.length === 1 ? "device needs" : "devices need"} attention</span>{attentionExpanded ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}</button>
+                <div id="device-attention-list" className="oyi-device-attention-list mt-3 space-y-2">
+                  {attentionItems.map(({ device, reason, critical }) => <div className="oyi-attention-entry" data-critical={critical} key={String(pickDbId(device) || pickExternalId(device) || pickName(device))}><AttentionRow key={String(pickDbId(device) || pickExternalId(device) || pickName(device))} device={device} runtime={runtimeMap[String(pickDbId(device))] || null} reason={String(reason)} /></div>)}
                 </div>
               </section>
             ) : null}
 
-            <section className="mt-5">
+            <section className="oyi-device-catalogue mt-5">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-white">{listTitle}</h2>
                 {category === "favorites" ? (
                   <button type="button" onClick={() => setEditingFavorites((current) => !current)} className="text-xs text-sky-200/76">{editingFavorites ? "Done" : "Edit favorites"}</button>
                 ) : null}
               </div>
-              <label className="flex h-11 items-center gap-2 rounded-full border border-white/[0.075] bg-white/[0.035] px-4 text-white/70 shadow-[0_12px_34px_rgba(0,0,0,0.24)] backdrop-blur-2xl focus-within:border-sky-300/25 focus-within:bg-sky-400/[0.045]">
+              <label className="oyi-device-search flex h-11 items-center gap-2 rounded-full border border-white/[0.075] bg-white/[0.035] px-4 text-white/70 shadow-[0_12px_34px_rgba(0,0,0,0.24)] backdrop-blur-2xl focus-within:border-sky-300/25 focus-within:bg-sky-400/[0.045]">
                 <Search className="h-4 w-4 text-white/36" />
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search devices" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/34" />
               </label>
 
-              <div className="mt-3 overflow-hidden rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl">
+              <div data-device-view={desktopView} className="oyi-device-list mt-3 overflow-hidden rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl">
                 {loading && !filtered.length ? <div className="px-4 py-5 text-sm text-white/50">Loading devices…</div> : null}
                 {!loading && !filtered.length ? <div className="px-4 py-5 text-sm text-white/50">{category === "favorites" ? "No favorite devices yet." : "No devices available."}</div> : null}
                 {filtered.map((device, index) => <DeviceRow key={String(pickDbId(device) || pickExternalId(device) || pickName(device))} device={device} state={stateMap[String(pickDbId(device))] || {}} runtime={runtimeMap[String(pickDbId(device))] || null} busy={busyId === String(pickDbId(device))} bordered={index > 0} editingFavorites={editingFavorites} onOpen={openDevice} onPower={toggleMasterPower} onFavorite={toggleFavorite} />)}
@@ -1737,7 +1724,7 @@ export default function DeviceClient() {
 
         {addDeviceOpen ? <AddDeviceSheet tab={addDeviceTab} setTab={setAddDeviceTab} discovering={discovering} binding={binding} discovered={discovered} providerDevices={providerDevices} selectedDiscover={selectedDiscover} selectedCount={selectedDiscoveryIds.length} bindRoom={bindRoom} setBindRoom={setBindRoom} setSelectedDiscover={setSelectedDiscover} onClose={() => setAddDeviceOpen(false)} onScan={refreshDiscovery} onBind={bindSelectedDevices} /> : null}
         {assignDevice ? <UnassignedDeviceSheet device={assignDevice} room={assignRoom} setRoom={setAssignRoom} binding={binding} onClose={() => setAssignDevice(null)} onAssign={assignListedDevice} /> : null}
-        {sheetOpen && sheetDevice ? <DeviceModalRouter device={sheetDevice} state={stateMap[String(pickDbId(sheetDevice))] || {}} runtime={runtimeMap[String(pickDbId(sheetDevice))] || null} switchCommands={switchCommands} busy={busyId === String(pickDbId(sheetDevice))} awareness={latestAwareness} recommendation={latestRecommendations[0] || null} onClose={() => setSheetOpen(false)} onToggleGang={toggleGang} onPower={toggleMasterPower} onCommand={sendDeviceCommand} onTool={(kind, device) => setTool({ kind, device })} onCreateScene={(device) => router.push(`/scenes?create=scene&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onCreateAutomation={(device) => router.push(`/scenes?tab=automations&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onBindIrAppliance={bindIrAppliance} /> : null}
+        {sheetOpen && sheetDevice ? <DeviceModalRouter key={`${estateId}:${homeId}:${pickDbId(sheetDevice)}`} device={sheetDevice} state={stateMap[String(pickDbId(sheetDevice))] || {}} runtime={runtimeMap[String(pickDbId(sheetDevice))] || null} switchCommands={switchCommands} busy={busyId === String(pickDbId(sheetDevice))} awareness={latestAwareness} recommendation={latestRecommendations[0] || null} onClose={() => setSheetOpen(false)} onToggleGang={toggleGang} onPower={toggleMasterPower} onCommand={sendDeviceCommand} onTool={(kind, device) => setTool({ kind, device })} onCreateScene={(device) => router.push(`/scenes?create=scene&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onCreateAutomation={(device) => router.push(`/scenes?tab=automations&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onBindIrAppliance={bindIrAppliance} /> : null}
         {tool ? <DeviceToolSheet kind={tool.kind} device={tool.device} runtime={runtimeMap[String(pickDbId(tool.device))] || null} executionHistory={deviceExecutions} busy={busyId === String(pickDbId(tool.device))} onClose={() => setTool(null)} onTimer={(command, patch) => sendDeviceCommand(tool.device, command, patch)} onSchedule={(input) => saveDeviceSchedule(tool.device, input)} onSettings={async ({ favorite, room }) => {
           const id = String(pickDbId(tool.device) || "");
           if (!id) return;
@@ -1755,8 +1742,9 @@ export default function DeviceClient() {
           }
         }} /> : null}
         {stateOpen ? <DetailsModal title={stateTitle} meta={stateMeta} loading={stateLoading} onClose={() => setStateOpen(false)} /> : null}
-        <BottomNav />
+        <div className="oyi-physical-legacy-nav"><BottomNav /></div>
       </main>
+      </PhysicalWorkspaceChrome>
     </LayoutWrapper>
   );
 }
@@ -1803,16 +1791,16 @@ function DeviceRow({ device, state, runtime, busy, bordered, editingFavorites, o
   const contract = normalizeRuntimeContract(device, { ...(runtime || {}), state });
   const secondary = runtimeActivitySummary(device, contract, contract.canonical_state?.secondaryState?.label || pickRoomName(device, contract) || "Unassigned");
   return (
-    <div className={cn("flex w-full items-center gap-3 px-3.5 py-3 transition hover:bg-white/[0.035]", bordered && "border-t border-white/[0.055]")}>
-      <button type="button" onClick={() => onOpen(device)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+    <div className={cn("oyi-device-row flex w-full items-center gap-3 px-3.5 py-3 transition hover:bg-white/[0.035]", bordered && "border-t border-white/[0.055]")}>
+      <button type="button" onClick={() => onOpen(device)} className="oyi-device-open flex min-w-0 flex-1 items-center gap-3 text-left">
         <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full border", iconTone(device, runtime))}><Icon className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14px] font-semibold tracking-[-0.025em] text-white">{pickName(device)}</span>
-          <span className="mt-0.5 block truncate text-xs text-white/44">{secondary}</span>
+          <span className="oyi-device-secondary mt-0.5 block truncate text-xs text-white/44">{secondary}</span><span className="oyi-device-location mt-0.5 truncate text-xs text-white/44">{pickRoomName(device, contract) || "Unassigned"}</span>
         </span>
       </button>
-      <span className="shrink-0 text-right text-[13px] font-medium text-white/72">{stateText}</span>
-      {editingFavorites && device?.home_id ? <button type="button" onClick={() => void onFavorite(device)} className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full border transition", isFavoriteDevice(device) ? "border-amber-300/35 bg-amber-300/12 text-amber-200" : "border-white/10 bg-white/[0.05] text-white/38")} aria-label={isFavoriteDevice(device) ? "Remove favorite" : "Add favorite"}><Star className={cn("h-4 w-4", isFavoriteDevice(device) && "fill-current")} /></button> : simple ? <button type="button" onClick={() => void onPower(device)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.05] text-white/60" aria-label={`Toggle ${pickName(device)}`}><ChevronRight className="h-4 w-4" /></button> : <ChevronRight className="h-4 w-4 shrink-0 text-white/32" />}
+      <span className="oyi-device-state shrink-0 text-right text-[13px] font-medium text-white/72">{stateText}</span>
+      {editingFavorites && device?.home_id ? <button type="button" onClick={() => void onFavorite(device)} className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full border transition", isFavoriteDevice(device) ? "border-amber-300/35 bg-amber-300/12 text-amber-200" : "border-white/10 bg-white/[0.05] text-white/38")} aria-label={isFavoriteDevice(device) ? "Remove favorite" : "Add favorite"}><Star className={cn("h-4 w-4", isFavoriteDevice(device) && "fill-current")} /></button> : simple ? <button type="button" disabled={busy} onClick={() => void onPower(device)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.05] text-white/60" aria-label={`Toggle ${pickName(device)}`}><Power className="h-4 w-4" /></button> : <ChevronRight className="h-4 w-4 shrink-0 text-white/32" />}
     </div>
   );
 }
@@ -1879,13 +1867,24 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
   const [conversationState, setConversationState] = useState<"idle" | "thinking" | "done" | "error">("idle");
   const [conversationLines, setConversationLines] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [conversationThreadId, setConversationThreadId] = useState<string | null>(null);
+  const [pendingProposal, setPendingProposal] = useState<{ confirmation: Record<string, any>; workflow: OyiActiveWorkflow; threadId: string; target: DrawerConversationTarget } | null>(null);
+  const [confirmationBlocked, setConfirmationBlocked] = useState(false);
+  const pendingProposalRef = useRef<typeof pendingProposal>(null);
   const [conversationRestoring, setConversationRestoring] = useState(false);
   const [contextualActions, setContextualActions] = useState<Array<{ label: string; action: () => void }>>([]);
   const [voiceMode, setVoiceMode] = useState<"idle" | "recording">("idle");
   const [voiceSeconds, setVoiceSeconds] = useState(0);
-  const [voiceLevels, setVoiceLevels] = useState<number[]>([]);
+  const voiceDraftBeforeCapture = useRef("");
   const [voiceHint, setVoiceHint] = useState("");
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<OyiVoiceAdapter | null>(null);
+  const [voiceAvailable, setVoiceAvailable] = useState(false);
+  const [voiceInterim, setVoiceInterim] = useState("");
+  const [voiceStopping, setVoiceStopping] = useState(false);
+  const [liveVoice, setLiveVoice] = useState<OyiLiveVoiceSnapshot>({phase:"closed",caption:"",requestPending:false});
+  const liveSessionRef = useRef<ReturnType<typeof createOyiLiveVoiceSession> | null>(null);
+  const liveSubmitRef = useRef<(text:string)=>Promise<string>>(async()=>{throw new Error("Conversation unavailable");});
+  const submittingRef = useRef(false);
+  const liveOpen = liveVoice.phase !== "closed";
   const timerRef = useRef<number | null>(null);
   const baseRenderer = deviceRendererKind(device, runtime);
   const learnedProfile = learnedIrTemplate(device);
@@ -1894,9 +1893,8 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
   const isLockRenderer = renderer === "lock";
   const needsIrProfile = baseRenderer === "ir" && !activeIrProfile;
   const awarenessMessage = deriveAwarenessMessage(device, state, runtime, awareness, recommendation);
-  const latestAssistantLine = [...conversationLines].reverse().find((line) => line.role === "assistant")?.content || "";
-  const latestUserLine = [...conversationLines].reverse().find((line) => line.role === "user")?.content || "";
-  const responseSurface = splitConversationResponse(latestAssistantLine, awarenessMessage.headline, awarenessMessage.body);
+  const headerState = displayState(device, state, runtime);
+  const awarenessLines = Array.from(new Set([awarenessMessage.headline, awarenessMessage.body, awarenessMessage.support].map(v => String(v || "").trim()).filter(Boolean))).filter(v => ![pickName(device), headerState, `${pickName(device)} • ${headerState}`].some(duplicate => duplicate.toLowerCase() === v.toLowerCase()));
   const intelligenceContext = normalizeRuntimeContract(device, runtime);
   const timerCode = commandCodeFor(device, [/countdown/, /timer/]);
   const deviceContextId = `ctx_consumer_device_${String(pickDbId(device) || "").trim()}`;
@@ -1951,7 +1949,8 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     if (/relationship|what controls|where.*belong|scene|automation|dependencies/.test(lower)) return "relationships";
     if (/activity|history|what happened|recent/.test(lower)) return "activity_history";
     if (/last command|did that work|command/.test(lower)) return "command_outcome";
-    if (/working|health|healthy|status|online|offline/.test(lower)) return "health_check";
+    if (/working|health|healthy|online|offline|battery/.test(lower)) return "health_check";
+    if (/status|current state/.test(lower)) return "current_state";
     if (/what can|capabilit|help/.test(lower)) return "capability";
     return "current_state";
   }
@@ -2203,66 +2202,42 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     onToggleGang(device, gangIndex, next);
   }
 
-  useEffect(() => () => {
-    if (timerRef.current) window.clearInterval(timerRef.current);
-    try { recognitionRef.current?.stop?.(); } catch {}
-  }, []);
-
-  function stopVoiceCapture() {
-    try { recognitionRef.current?.stop?.(); } catch {}
-    recognitionRef.current = null;
-    if (timerRef.current) window.clearInterval(timerRef.current);
-    timerRef.current = null;
-    setVoiceMode("idle");
-  }
-
+  useEffect(() => {
+    const adapter = createConsumerVoiceAdapter(window);
+    recognitionRef.current = adapter;
+    setVoiceAvailable(adapter.getSnapshot().available);
+    let previous = adapter.getSnapshot();
+    const unsub = adapter.subscribe(next => {
+      const recording = next.permissionState === "prompt" || next.status === "listening" || next.status === "transcribing";
+      setVoiceMode(recording ? "recording" : "idle");
+      setVoiceStopping(next.status === "transcribing" || next.permissionState === "prompt");
+      setVoiceInterim([next.finalTranscript,next.interimTranscript].filter(Boolean).join(" "));
+      setVoiceHint(next.error || "");
+      if (next.status === "listening" && previous.status !== "listening") { setVoiceSeconds(0); timerRef.current = window.setInterval(()=>setVoiceSeconds(v=>v+1),1000); }
+      if (next.status !== "listening" && timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
+      if (next.status === "idle" && next.finalTranscript && previous.status !== "idle") setComposerValue([voiceDraftBeforeCapture.current,next.finalTranscript].filter(Boolean).join(" "));
+      previous = next;
+    });
+    const session = createOyiLiveVoiceSession({input:createConsumerVoiceAdapter(window,{singleUtterance:true}),output:createConsumerSpeechOutput(window),submit:text=>liveSubmitRef.current(text)});
+    liveSessionRef.current = session;
+    const unsubLive = session.subscribe(setLiveVoice);
+    const hidden = () => { if(document.hidden) { session.mute("Live Voice paused while the app is hidden."); adapter.cancelListening(); } };
+    const offline = () => { session.mute("You’re offline. Reconnect before resuming."); adapter.cancelListening(); };
+    document.addEventListener("visibilitychange",hidden); window.addEventListener("offline",offline);
+    return () => { unsub(); unsubLive(); adapter.cancelListening(); session.dispose(); recognitionRef.current=null; liveSessionRef.current=null; if(timerRef.current) window.clearInterval(timerRef.current); document.removeEventListener("visibilitychange",hidden); window.removeEventListener("offline",offline); };
+  }, [activeContext.contextKey, deviceContextId, user?.id]);
+  function stopVoiceCapture() { recognitionRef.current?.stopListening(); }
+  function cancelDeviceVoice() { recognitionRef.current?.cancelListening(); setComposerValue(voiceDraftBeforeCapture.current); }
   function startVoiceCapture() {
-    if (voiceMode === "recording") {
-      stopVoiceCapture();
-      return;
-    }
-    if (typeof window === "undefined") return;
-    setVoiceHint("");
-    setVoiceLevels(Array.from({ length: 18 }).map((_, index) => 0.22 + (((index * 7) % 14) / 28)));
-    setVoiceSeconds(0);
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setVoiceHint("Voice capture is not available here yet. Type your device request.");
-      return;
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognitionRef.current = recognition;
-      recognition.lang = "en-US";
-      recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
-      recognition.onresult = (event: any) => {
-        const text = Array.from(event?.results || [])
-          .map((result: any) => String(result?.[0]?.transcript || ""))
-          .join(" ")
-          .trim();
-        setComposerValue(text);
-      };
-      recognition.onerror = () => {
-        setVoiceHint("I could not hear clearly. Try again or type your request.");
-        stopVoiceCapture();
-      };
-      recognition.onend = () => {
-        stopVoiceCapture();
-      };
-      setVoiceMode("recording");
-      timerRef.current = window.setInterval(() => {
-        setVoiceSeconds((current) => current + 1);
-        setVoiceLevels((current) => [...current.slice(-17), 0.18 + Math.random() * 0.72]);
-      }, 1000);
-      recognition.start();
-    } catch {
-      setVoiceHint("Voice capture could not start. Type your device request instead.");
-      stopVoiceCapture();
-    }
+    if (busy || submittingRef.current || conversationRestoring || liveOpen || !navigator.onLine) return;
+    voiceDraftBeforeCapture.current = composerValue;
+    recognitionRef.current?.startListening();
   }
-
+  useEffect(() => { liveSubmitRef.current = async text => {
+    const reply = await submitDeviceConversation(text);
+    if (!reply) throw new Error("Conversation unavailable");
+    return reply;
+  }; });
   useEffect(() => {
     let cancelled = false;
     async function restoreDeviceConversation() {
@@ -2281,10 +2256,13 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
           limit: 24,
         });
         if (cancelled) return;
-        const match = (threads.threads || []).find((thread) => threadMatchesDevice(thread, device));
+        const match = (threads.threads || []).find((thread) => threadMatchesDevice(thread, device) && String(thread.home_id || "") === String(homeId || "") && String(thread.estate_id || "") === String(estateId || ""));
         if (!match?.id) return;
         const messages = await oyiService.getThreadMessages(match.id);
         if (cancelled) return;
+        if (messages.ok === false || messages.thread?.id !== match.id) return;
+        const restored = normalizeOyiActiveWorkflow(messages.thread?.active_workflow || match.active_workflow);
+        if (restored && !isTerminalOyiWorkflowStatus(restored.status)) { setConfirmationBlocked(true); setVoiceHint("An earlier action needs review. Open its conversation in Home before continuing."); }
         setConversationThreadId(match.id);
         setConversationLines(messageLinesFromThread(messages.messages || []));
       } catch {
@@ -2300,7 +2278,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     return () => {
       cancelled = true;
     };
-  }, [activeContext.contextKey, device, user?.estate_id, user?.home_id]);
+  }, [activeContext.contextKey, deviceContextId, user?.id]);
 
   function setSuggestedFollowUps(message: string) {
     const normalized = message.toLowerCase();
@@ -2359,10 +2337,16 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     }
   }
 
-  async function submitDeviceConversation(prompt: string) {
+  async function submitDeviceConversation(prompt: string, decision?: "confirm" | "cancel") {
     const message = String(prompt || "").trim();
-    if (!message || busy) return;
-    const targetContract = drawerConversationTarget.canonical_id ? drawerConversationTarget : {
+    const proposal = pendingProposalRef.current;
+    if (confirmationBlocked || (proposal && !decision) || (decision && !proposal)) return;
+    if (!message || busy || submittingRef.current || conversationState === "thinking" || conversationRestoring || voiceMode === "recording" || !navigator.onLine || !activeContext.ready) return;
+    submittingRef.current = true;
+    const explicitChannel = /\bchannel\s+(\d+)\b/i.exec(message);
+    const channelIndex = explicitChannel ? Number(explicitChannel[1])-1 : -1;
+    if (explicitChannel && (channelIndex < 0 || channelIndex >= gangCount || !switchCommandCodes(device,state,runtime)[channelIndex])) { submittingRef.current=false; setVoiceHint("That channel is not available on this device."); return; }
+    const targetContract = decision && proposal ? proposal.target : explicitChannel ? drawerTargetForChannel(channelIndex) : {
       object_type: "device" as const,
       canonical_id: String(pickDbId(device) || "").trim(),
       parent_device_id: null,
@@ -2373,7 +2357,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
       context_version: 1,
     };
     const activeDrawerContext = makeDrawerIntelligenceContext(targetContract);
-    const intentHint = intentHintForPrompt(message);
+    const intentHint = decision || /\b(turn|switch|power|set|dim|lock|unlock|open|close)\b/i.test(message) ? undefined : intentHintForPrompt(message);
     const submittedTarget = {
       target_type: targetContract.object_type,
       target_id: targetContract.canonical_id,
@@ -2433,13 +2417,13 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
       const response = await aiService.chat(message, {
         surface: "consumer",
         module: "device_drawer",
-        thread_id: conversationThreadId || undefined,
+        thread_id: decision && proposal ? proposal.threadId : conversationThreadId || undefined,
+        ...(decision && proposal ? { workflow_id: proposal.workflow.workflow_id, active_workflow: proposal.workflow } : {}),
         estate_id: activeContext.estate_id || user?.estate_id || null,
         home_id: activeContext.home_id || user?.home_id || null,
         operational_object: submittedObject,
         target: submittedTarget,
         intent_hint: intentHint,
-        operation_class_hint: "read",
         scope_mode_hint: "exact_target",
         active_intelligence_context: activeDrawerContext,
         device_id: targetContract.parent_device_id || pickDbId(device),
@@ -2466,26 +2450,39 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
           visible_state: activeDrawerContext.visible_state,
           immutable_drawer_target: targetContract,
           intent_hint: intentHint,
-          operation_class_hint: "read",
-          scope_mode_hint: "exact_target",
+            scope_mode_hint: "exact_target",
         },
       });
       stageTimers.forEach((timer) => window.clearTimeout(timer));
       if (response.thread_id) setConversationThreadId(String(response.thread_id));
+      const workflow = normalizeOyiActiveWorkflow(response.active_workflow);
+      const confirmation = response.confirmations?.[0];
+      const requiresApproval = response.requiresConfirmation || Boolean(confirmation) || workflow?.status === "awaiting_confirmation";
+      if (requiresApproval) {
+        liveSessionRef.current?.end();
+        const threadId = response.thread_id || conversationThreadId;
+        if (workflow && threadId && confirmation && response.confirmations?.length === 1 && !decision && workflow.target_id && [targetContract.canonical_id, targetContract.parent_device_id].includes(workflow.target_id) && (!targetContract.channel_code || workflow.target_channel_code === targetContract.channel_code)) {
+          const nextProposal = { confirmation, workflow, threadId, target: targetContract };
+          pendingProposalRef.current = nextProposal; setPendingProposal(nextProposal);
+        } else { pendingProposalRef.current = null; setPendingProposal(null); setConfirmationBlocked(true); setVoiceHint("This action needs review in Home. No additional approval will be sent here."); }
+      } else if (decision) { pendingProposalRef.current = null; setPendingProposal(null); if (!workflow || !isTerminalOyiWorkflowStatus(workflow.status)) { setConfirmationBlocked(true); setVoiceHint("Action outcome needs review in Home before continuing."); } }
+      else if (workflow && !isTerminalOyiWorkflowStatus(workflow.status)) { liveSessionRef.current?.end(); setConfirmationBlocked(true); setVoiceHint("Continue this action in Home."); }
       setConversationLines((current) => {
         const next = [...current];
         for (let i = next.length - 1; i >= 0; i -= 1) {
           if (next[i]?.role === "assistant") {
-            next[i] = { role: "assistant", content: String(response.reply || "Done.") };
+            next[i] = { role: "assistant", content: String(response.reply || "No response received.") };
             return next;
           }
         }
-        next.push({ role: "assistant", content: String(response.reply || "Done.") });
+        next.push({ role: "assistant", content: String(response.reply || "No response received.") });
         return next;
       });
       setConversationState(response.intent === "error" ? "error" : "done");
       setSuggestedFollowUps(message);
+      return response.reply;
     } catch {
+      if (decision) { pendingProposalRef.current = null; setPendingProposal(null); setConfirmationBlocked(true); setVoiceHint("Approval outcome could not be verified. Review in Home."); }
       stageTimers.forEach((timer) => window.clearTimeout(timer));
       setConversationLines((current) => {
         const next = [...current];
@@ -2499,7 +2496,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
         return next;
       });
       setConversationState("error");
-    }
+    } finally { submittingRef.current = false; }
   }
 
   useEffect(() => {
@@ -2520,12 +2517,12 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     };
   }, [baseRenderer, device]);
   return (
-    <div className="fixed inset-0 z-[120]">
+    <div className="oyi-device-detail-overlay fixed inset-0 z-[120]">
       <div className="absolute inset-0 bg-black/65 backdrop-blur-md" onClick={onClose} />
-      <div className="absolute inset-x-0 bottom-0 px-4 pb-[calc(10px+var(--sab))]">
-        <section className="mx-auto flex max-h-[min(88dvh,720px)] max-w-[430px] flex-col overflow-hidden rounded-[30px] border border-white/[0.08] bg-[#050a12]/96 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
-          <div className="flex shrink-0 justify-center pt-3"><div className="h-1 w-10 rounded-full bg-white/18" /></div>
-          <div className="flex shrink-0 items-start justify-between gap-3 px-4 py-3">
+      <div className="oyi-device-detail-position absolute inset-x-0 bottom-0 px-4 pb-[calc(10px+var(--sab))]">
+        <section className="oyi-device-detail-panel mx-auto flex max-h-[min(88dvh,720px)] max-w-[430px] flex-col overflow-hidden rounded-[30px] border border-white/[0.08] bg-[#050a12]/96 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
+          <div className="oyi-device-detail-handle flex shrink-0 justify-center pt-3"><div className="h-1 w-10 rounded-full bg-white/18" /></div>
+          <div className="oyi-device-detail-header flex shrink-0 items-start justify-between gap-3 px-4 py-3">
             <div className="min-w-0">
               <h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-white">{pickName(device)}</h2>
               <p className="mt-1 truncate text-xs text-white/46">{pickRoomName(device) || "Unassigned"} • {displayState(device, state, runtime)}</p>
@@ -2535,18 +2532,8 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
               <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.06] text-white/60" aria-label="Close device controls"><X className="h-4 w-4" /></button>
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4" style={{ WebkitOverflowScrolling: "touch" }}>
-            <section className="pb-4">
-              <p className="text-[17px] font-semibold tracking-[-0.04em] text-white">
-                {latestAssistantLine ? responseSurface.headline : awarenessMessage.headline}
-              </p>
-              <p className="mt-1.5 text-sm leading-6 text-white/74">
-                {latestAssistantLine ? responseSurface.body || awarenessMessage.body : awarenessMessage.body}
-              </p>
-              <p className="mt-2 text-xs leading-5 text-white/46">
-                {latestAssistantLine ? `Device · ${pickName(device)}${latestUserLine ? ` · ${latestUserLine}` : ""}` : awarenessMessage.support}
-              </p>
-            </section>
+          <div className="oyi-device-detail-body min-h-0 flex-1 overflow-y-auto px-4 pb-4" style={{ WebkitOverflowScrolling: "touch" }}>
+            {awarenessLines.length ? <section className="oyi-device-detail-awareness pb-4" aria-label="Device information">{awarenessLines.map((line, index) => <p key={line} className={index === 0 ? "text-sm leading-6 text-white/80" : "mt-1 text-xs leading-5 text-white/60"}>{line}</p>)}</section> : null}
             {needsIrProfile ? <IRProfilePicker options={irOptions} onSelect={(profile) => { setSelectedIrProfile(profile); onBindIrAppliance(device, profile); }} /> : null}
             {renderer === "tv" ? <TVRenderer device={device} runtime={runtime} busy={busy} onPower={onPower} onCommand={onCommand} /> : null}
             {renderer === "ac" ? <ACRenderer device={device} state={state} runtime={runtime} busy={busy} onCommand={onCommand} /> : null}
@@ -2555,8 +2542,9 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
             {renderer === "lock" ? <DoorPanel deviceId={String(pickDbId(device) || "")} lastUpdated={runtimeLastUpdatedAt(runtime) || undefined} onInteraction={() => {}} /> : null}
             {renderer === "switch" ? <SwitchRenderer device={device} state={state} runtime={runtime} caps={caps} gangCount={gangCount} values={values} switchCommands={switchCommands} busy={busy} onToggleGang={handleToggleGang} /> : null}
             {renderer === "unsupported" ? <UnsupportedDeviceRenderer device={device} runtime={runtime} /> : null}
-            {conversationRestoring ? <p className="mt-3 text-xs text-white/40">Restoring recent device conversation…</p> : null}
-            <div className="mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {conversationRestoring ? <p className="mt-3 text-xs text-white/60" role="status">Loading conversation…</p> : null}
+            {conversationLines.length ? <section className="oyi-device-conversation" aria-label="Device conversation" aria-live="polite">{conversationLines.map((line, index) => <div key={index} data-role={line.role} className="oyi-device-conversation-turn"><span className="sr-only">{line.role === "user" ? "You" : "Oyi"}</span><p>{line.content}</p></div>)}</section> : null}
+            <div className="oyi-device-detail-actions mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {(contextualActions.length ? contextualActions : isLockRenderer ? [
                 { label: "Show activity", action: () => void submitDeviceConversation("Show activity for this selected lock.") },
                 { label: "Check lock health", action: () => void submitDeviceConversation("Check this lock health and battery.") },
@@ -2572,39 +2560,38 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
                 { label: "Check connection", action: () => void submitDeviceConversation("Diagnose this selected device.") },
                 { label: "View relationships", action: () => void submitDeviceConversation("View relationships for this selected device.") },
               ]).map((item) => (
-                <button key={item.label} type="button" onClick={item.action} className="shrink-0 rounded-full border border-sky-200/15 bg-sky-400/[0.07] px-3 py-1.5 text-[11px] font-medium text-sky-100/84 transition active:scale-95">
+                <button key={item.label} type="button" disabled={busy || conversationRestoring || conversationState === "thinking" || voiceMode === "recording"} onClick={item.action} className="shrink-0 rounded-full border border-sky-200/15 bg-sky-400/[0.07] px-3 py-1.5 text-[11px] font-medium text-sky-100/84 transition active:scale-95">
                   {item.label}
                 </button>
               ))}
             </div>
-            <div className="mt-3">
-              <OyiComposerRow
-                value={composerValue}
-                onChange={setComposerValue}
-                onSend={() => void submitDeviceConversation(composerValue)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    if (composerValue.trim() && conversationState !== "thinking") void submitDeviceConversation(composerValue);
-                  }
-                }}
-                onMicClick={startVoiceCapture}
-                micActive={voiceMode === "recording"}
-                micDisabled={conversationState === "thinking"}
-                micIcon={voiceMode === "recording" ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                sendIcon={<ArrowUp className="h-4 w-4" />}
-                disabled={conversationState === "thinking"}
-                placeholder="Ask Oyi about this device…"
-              />
-              {voiceMode === "recording" ? (
-                <div className="mt-2 flex items-center gap-2 px-1">
-                  <ComposerWaveform active levels={voiceLevels} />
-                  <span className="shrink-0 text-[11px] text-sky-100/74">{voiceSeconds}s</span>
-                </div>
-              ) : null}
-              {voiceHint ? <p className="mt-2 text-[11px] text-white/42">{voiceHint}</p> : null}
-            </div>
           </div>
+          {liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={()=>liveSessionRef.current?.end()} onResume={()=>{if(navigator.onLine && !submittingRef.current) liveSessionRef.current?.resume();}}/> : null}
+          {pendingProposal ? <div className="px-4 pb-2"><OyiConfirmation {...confirmationProposal(pendingProposal.confirmation)} disabled={busy || conversationState === "thinking" || !activeContext.ready} onConfirm={() => void submitDeviceConversation("Confirm", "confirm")} onCancel={() => void submitDeviceConversation("Cancel", "cancel")}/></div> : null}
+          <footer className="oyi-device-detail-composer">
+            <OyiComposer
+              controlsLayout="expanded"
+              capabilitySlot={<span title="Attachments are not supported in Oyi conversations yet."><button type="button" className="oyi-icon-button" disabled aria-label="Attachments unavailable"><Plus size={20}/></button></span>}
+              value={composerValue}
+              onChange={setComposerValue}
+              onSubmit={(value) => { void submitDeviceConversation(value); }}
+              inputLabel="Message Oyi about this device"
+              turnInFlight={conversationState === "thinking"}
+              disabled={busy || conversationRestoring || Boolean(pendingProposal) || confirmationBlocked}
+              voiceAvailable={voiceAvailable}
+              voiceActive={voiceMode === "recording"}
+              voiceElapsedSeconds={voiceSeconds}
+              voiceInterim={voiceInterim}
+              voiceStopping={voiceStopping}
+              liveVoiceActive={liveOpen}
+              onStartLiveVoice={voiceAvailable ? () => { if (!busy && !submittingRef.current && !conversationRestoring && !pendingProposalRef.current && !confirmationBlocked && voiceMode !== "recording" && navigator.onLine) liveSessionRef.current?.start(); } : undefined}
+              onEndLiveVoice={() => liveSessionRef.current?.end()}
+              onStartVoice={startVoiceCapture}
+              onStopVoice={stopVoiceCapture}
+              onCancelVoice={cancelDeviceVoice}
+            />
+            {voiceHint ? <p className="mt-2 text-[11px] text-white/60" role="status">{voiceHint}</p> : null}
+          </footer>
         </section>
       </div>
     </div>
@@ -2690,7 +2677,7 @@ function SwitchRenderer({ device, state, runtime, caps, gangCount, values, switc
             {changingCount ? `${confirmedOnCount} confirmed on · ${changingCount} changing` : `${values.slice(0, safeGangCount).filter((value) => value === true).length} of ${safeGangCount} confirmed on`}
           </div>
         </div>
-        {caps.canSwitch ? <GangRingSwitch gangCount={safeGangCount} online={isOnline(device, runtime)} values={values} desiredValues={desiredValues} pendingKeys={pendingKeys} busy={busy} onToggleGang={(gangIndex, next) => onToggleGang(device, gangIndex, next)} size={safeGangCount === 1 ? 88 : 70} /> : null}
+        {caps.canSwitch ? <GangRingSwitch gangCount={safeGangCount} online={isOnline(device, runtime)} values={values} desiredValues={desiredValues} pendingKeys={pendingKeys} busy={busy} onToggleGang={(gangIndex, next) => onToggleGang(device, gangIndex, next)} size={safeGangCount === 1 ? 88 : 70} showLabels /> : null}
         {changingCount ? <p className="mt-3 text-xs text-amber-100/75">Changing… {pendingOnCount ? `${pendingOnCount} pending on` : ""}{pendingOnCount && pendingOffCount ? " · " : ""}{pendingOffCount ? `${pendingOffCount} pending off` : ""}. Waiting for provider/state confirmation.</p> : null}
         {issues.length ? (
           <div className="mt-3 rounded-2xl border border-rose-300/20 bg-rose-500/10 px-3 py-2 text-xs leading-5 text-rose-100/85">
@@ -2717,14 +2704,17 @@ function ACRenderer({ device, state, runtime, busy, onCommand }: { device: AnyDe
   const swingCode = commandCodeFor(device, [/swing/, /shake/, /oscillat/]);
   const modes = [["cool", "Cool", Snowflake], ["heat", "Heat", Flame], ["dry", "Dry", Moon], ["fan", "Fan", Fan], ["auto", "Auto", Thermometer]] as const;
   const fanSpeeds = ["low", "medium", "high", "auto"] as const;
-  const currentTemp = Number(String(temp || "").replace(/[^\d]/g, "")) || 24;
+  const parsedTemp = Number.parseFloat(String(temp ?? ""));
+  const currentTemp = Number.isFinite(parsedTemp) && parsedTemp >= 16 && parsedTemp <= 30 ? parsedTemp : null;
+  const controlsAvailable = !busy && isOnline(device, runtime) !== false;
   const currentPower = readPowerState(state, runtime);
   const nextPower = currentPower === null ? true : !currentPower;
   const sendAc = (command: Record<string, any>, patch?: Record<string, any>) => {
+    if (!controlsAvailable) return;
     void Promise.resolve(onCommand(device, command, patch)).catch(() => undefined);
   };
   return (
-    <div className="space-y-3">
+    <div className="oyi-ac-remote space-y-3">
       <div className="rounded-[28px] border border-sky-300/12 bg-[radial-gradient(circle_at_top,#0f3550_0%,rgba(6,12,22,0.74)_48%,rgba(255,255,255,0.035)_100%)] p-4">
         <div className="flex items-center justify-between">
           <div>
@@ -2736,34 +2726,35 @@ function ACRenderer({ device, state, runtime, busy, onCommand }: { device: AnyDe
             <Power className="h-5 w-5" />
           </button> : null}
         </div>
-        {tempCode ? <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <RemoteKey icon={Minus} label="Temp -" enabled onClick={() => sendAc({ type: "ac_remote", temperature: Math.max(16, currentTemp - 1) }, { [tempCode]: Math.max(16, currentTemp - 1), temperature: Math.max(16, currentTemp - 1) })} />
+        {tempCode && currentTemp !== null ? <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <RemoteKey icon={Minus} label="Temp -" enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", temperature: Math.max(16, currentTemp - 1) }, { [tempCode]: Math.max(16, currentTemp - 1), temperature: Math.max(16, currentTemp - 1) })} />
           <div className="rounded-full border border-white/[0.06] bg-black/20 px-3 py-2 text-center text-[11px] text-white/46">16°C – 30°C</div>
-          <RemoteKey icon={Plus} label="Temp +" enabled onClick={() => sendAc({ type: "ac_remote", temperature: Math.min(30, currentTemp + 1) }, { [tempCode]: Math.min(30, currentTemp + 1), temperature: Math.min(30, currentTemp + 1) })} />
+          <RemoteKey icon={Plus} label="Temp +" enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", temperature: Math.min(30, currentTemp + 1) }, { [tempCode]: Math.min(30, currentTemp + 1), temperature: Math.min(30, currentTemp + 1) })} />
         </div> : null}
       </div>
-      {modeCode ? <ControlGroup title="Mode">{modes.map(([key, label, Icon]) => <RemoteKey key={key} icon={Icon} label={label} enabled onClick={() => sendAc({ type: "ac_remote", mode: key }, { [modeCode]: key })} />)}</ControlGroup> : null}
-      {fanCode ? <ControlGroup title="Fan">{fanSpeeds.map((speed) => <RemoteKey key={speed} icon={Wind} label={speed[0].toUpperCase() + speed.slice(1)} enabled onClick={() => sendAc({ type: "ac_remote", fan_speed: speed }, { [fanCode]: speed, fan_speed: speed })} />)}</ControlGroup> : null}
-      {swingCode ? <ControlGroup title="Swing"><RemoteKey icon={ChevronUp} label="Swing" enabled onClick={() => sendAc({ type: "ac_remote", swing: true }, { [swingCode]: true, swing: true })} /></ControlGroup> : null}
+      {modeCode ? <ControlGroup title="Mode">{modes.map(([key, label, Icon]) => <RemoteKey key={key} icon={Icon} label={label} enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", mode: key }, { [modeCode]: key })} />)}</ControlGroup> : null}
+      {fanCode ? <ControlGroup title="Fan">{fanSpeeds.map((speed) => <RemoteKey key={speed} icon={Wind} label={speed[0].toUpperCase() + speed.slice(1)} enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", fan_speed: speed }, { [fanCode]: speed, fan_speed: speed })} />)}</ControlGroup> : null}
+      {swingCode ? <ControlGroup title="Swing"><RemoteKey icon={ChevronUp} label="Swing" enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", swing: true }, { [swingCode]: true, swing: true })} /></ControlGroup> : null}
     </div>
   );
 }
 
-function TVRenderer({ device, runtime, onPower, onCommand }: { device: AnyDevice; runtime?: Partial<DeviceRuntimeContract> | null; busy: boolean; onPower: (device: AnyDevice) => void; onCommand: (device: AnyDevice, command: Record<string, any>, optimisticPatch?: Record<string, any>) => Promise<void> | void }) {
+function TVRenderer({ device, runtime, busy, onPower, onCommand }: { device: AnyDevice; runtime?: Partial<DeviceRuntimeContract> | null; busy: boolean; onPower: (device: AnyDevice) => void; onCommand: (device: AnyDevice, command: Record<string, any>, optimisticPatch?: Record<string, any>) => Promise<void> | void }) {
   const caps = uiCapabilities(device, runtime);
   const providerButtons = tvRemoteButtonMap(device);
   const exposedKeys = new Set(caps.tv);
   const supports = (...keys: string[]) => {
     if (providerButtons.size) return keys.some((key) => providerButtons.has(key));
-    return !exposedKeys.size || keys.some((key) => exposedKeys.has(key));
+    return keys.some((key) => exposedKeys.has(key));
   };
   const switchPower = canSwitchDevice(device, runtime);
   const canShow = (key: string, ...aliases: string[]) => supports(key, ...aliases);
-  const canSend = (key: string, ...aliases: string[]) => supports(key, ...aliases);
+  const canSend = (key: string, ...aliases: string[]) => !busy && remoteStatus !== "sending" && isOnline(device,runtime) !== false && supports(key, ...aliases);
   const [remoteStatus, setRemoteStatus] = useState<"idle" | "sending" | "acknowledged" | "rejected">("idle");
   const [remoteError, setRemoteError] = useState<string | null>(null);
   const sendKey = async (key: string) => {
-    const definition = providerButtons.get(key);
+    if (busy || remoteStatus === "sending" || isOnline(device,runtime) === false) return;
+    const definition = providerButtons.get(key) || [...providerButtons.values()].find(v => v.providerKey === key);
     setRemoteStatus("sending");
     setRemoteError(null);
     try {
@@ -2784,7 +2775,7 @@ function TVRenderer({ device, runtime, onPower, onCommand }: { device: AnyDevice
     }
   };
   const canPower = switchPower || canShow("power");
-  const canSendPower = switchPower || canSend("power");
+  const canSendPower = !busy && remoteStatus !== "sending" && (switchPower || canSend("power"));
   const hasNavigation = canShow("up") || canShow("down") || canShow("left") || canShow("right") || canShow("ok", "enter", "select");
   const hasSystem = canShow("home") || canShow("back", "return") || canShow("menu") || canShow("source", "input");
   const hasVolume = canShow("volume_up", "vol_up") || canShow("volume_down", "vol_down");
@@ -2795,7 +2786,7 @@ function TVRenderer({ device, runtime, onPower, onCommand }: { device: AnyDevice
     else void sendKey("power");
   };
   return (
-    <div className="space-y-2">
+    <div className="oyi-tv-remote space-y-2">
       <div className="flex items-center justify-between rounded-full border border-white/[0.06] bg-white/[0.025] px-3 py-2">
         <span className="text-[11px] text-white/42">IR dispatch</span>
         <span className={cn(
@@ -2812,7 +2803,7 @@ function TVRenderer({ device, runtime, onPower, onCommand }: { device: AnyDevice
             remoteStatus === "rejected" && "bg-red-300",
             remoteStatus === "idle" && "bg-white/28",
           )} />
-          {remoteStatus === "sending" ? "Sending" : remoteStatus === "acknowledged" ? "Provider acknowledged" : remoteStatus === "rejected" ? "Unavailable" : "Idle"}
+          {remoteStatus === "sending" ? "Sending" : remoteStatus === "acknowledged" ? "Command acknowledged" : remoteStatus === "rejected" ? "Unavailable" : "Idle"}
         </span>
       </div>
       {remoteError ? <p className="rounded-[18px] border border-red-300/16 bg-red-400/[0.08] px-3 py-2 text-xs leading-5 text-red-100/86">{remoteError}</p> : null}
@@ -2822,7 +2813,7 @@ function TVRenderer({ device, runtime, onPower, onCommand }: { device: AnyDevice
       </div>
       {hasNavigation ? <div className="rounded-[24px] border border-white/[0.07] bg-white/[0.035] p-3">
         <div className="mb-2 text-center text-[11px] uppercase tracking-[0.2em] text-white/34">Navigation</div>
-        <div className="mx-auto grid max-w-[228px] grid-cols-3 gap-2">
+        <div className="oyi-tv-navigation mx-auto grid max-w-[228px] grid-cols-3 gap-2">
           <span />
           {canShow("up") ? <TvRemoteKey large icon={ChevronUp} label="Up" enabled={canSend("up")} onClick={() => void sendKey("up")} /> : <span />}
           <span />
@@ -2875,7 +2866,7 @@ function TvRemoteKey({ icon: Icon, label, enabled, busy, large, primary, onClick
     try {
       void Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
       onClick();
-      setFeedback("success");
+      setFeedback("idle");
     } catch {
       setFeedback("failure");
     } finally {
