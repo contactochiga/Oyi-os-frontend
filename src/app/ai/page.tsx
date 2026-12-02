@@ -6,6 +6,7 @@ import { Check, CircleDashed, Clock3, Copy, History, Menu, Plus, Search, ThumbsU
 
 import useAuth from "@/hooks/useAuth";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
+import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
 import { hasPermission } from "@/lib/oyiFoundation";
 import useActiveContext from "@/hooks/useActiveContext";
 import { aiService, type AiChatResponse } from "@/services/aiService";
@@ -656,6 +657,8 @@ function OyiAiCommandCenterContent() {
   const searchParams = useSearchParams();
   const { user } = useAuth() as any;
   const activeContext = useActiveContext();
+  const notificationScope = contextScopeKey({ userId: user?.id || null, estateId: activeContext.estate_id, homeId: activeContext.home_id });
+  const unreadNotifications = useNotificationStore((state) => state.scopeKey === notificationScope ? state.unreadCount : 0);
   const clearActiveIntelligenceContext = useActiveIntelligenceContextStore((state) => state.clearContext);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1411,6 +1414,18 @@ function OyiAiCommandCenterContent() {
   ].filter((item) => item.href);
   const historyView = oyiHistoryView({ threads: historyThreads, loading: historyLoading, error: historyError, activeThreadId: canonicalActiveThreadId });
   const controlsBusy = busy || Boolean(restoringThreadId);
+  const welcomeLayout = desktop && !chatMode && !liveOpen && !recording && !restoringThreadId;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const week = new Date(today); week.setDate(week.getDate() - 6);
+  const historyGroups = [
+    { label: "Today", threads: historyThreads.filter((thread) => thread.updatedAt && new Date(thread.updatedAt) >= today) },
+    { label: "Previous 7 days", threads: historyThreads.filter((thread) => thread.updatedAt && new Date(thread.updatedAt) >= week && new Date(thread.updatedAt) < today) },
+    { label: "Earlier", threads: historyThreads.filter((thread) => !thread.updatedAt || new Date(thread.updatedAt) < week) },
+  ];
+  const selectHistory = (thread: (typeof historyThreads)[number]) => {
+    const conversation = conversations.find((item) => (item.backendThreadId || item.id) === thread.id);
+    if (conversation && !controlsBusy) void restoreConversation(conversation);
+  };
   const endLiveVoice = () => {
     liveSessionRef.current?.end();
     window.requestAnimationFrame(() => (document.querySelector('.oyi-composer textarea') as HTMLTextAreaElement | null)?.focus());
@@ -1426,10 +1441,7 @@ function OyiAiCommandCenterContent() {
       <label className="oyi-reference-search"><Search size={16} aria-hidden="true" /><input aria-label="Search conversations" placeholder="Search conversations" value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} /></label>
       {historyQuery && !historyThreads.length && !historyLoading && !historyError ? <p className="oyi-reference-hint">No matching conversations.</p> : null}
       <div inert={controlsBusy}>
-        <OyiHistory view={historyView} restoringThreadId={restoringThreadId} onRetry={() => setHistoryReload((value) => value + 1)} onSelect={(thread) => {
-          const conversation = conversations.find((item) => (item.backendThreadId || item.id) === thread.id);
-          if (conversation && !controlsBusy) void restoreConversation(conversation);
-        }} />
+        {desktop && historyView.status === "ready" ? <div className="oyi-desktop-history-groups">{historyGroups.filter((group) => group.threads.length).map((group) => <section key={group.label} aria-label={group.label}><h3>{group.label}</h3><OyiHistory view={{ ...historyView, threads: group.threads }} restoringThreadId={restoringThreadId} onSelect={selectHistory} /></section>)}</div> : <OyiHistory view={historyView} restoringThreadId={restoringThreadId} onRetry={() => setHistoryReload((value) => value + 1)} onSelect={selectHistory} />}
       </div>
     </div>
   );
@@ -1484,7 +1496,7 @@ function OyiAiCommandCenterContent() {
                 };
 
   return (
-    <div className="oyi-reference" data-has-conversation={chatMode} data-consumer-desktop={desktop}>
+    <div className="oyi-reference" data-has-conversation={chatMode} data-consumer-desktop={desktop} data-welcome-layout={welcomeLayout}>
       {desktop ? <nav className="oyi-desktop-rail" aria-label="Primary navigation">
         <span className="oyi-reference-identity"><OyiOrb size="identity" state="idle" /></span>
         <button type="button" className="oyi-icon-button" title="Toggle conversations" aria-label="Toggle conversations" aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed((value) => !value)}><Menu size={20} /></button>
@@ -1507,6 +1519,7 @@ function OyiAiCommandCenterContent() {
         historyOpen={historyOpen}
         onDismissSidebar={() => setSidebarOpen(false)}
         onDismissHistory={() => setHistoryOpen(false)}
+        contextSelector={desktop && surfaceAdapter.context().scopeLabel ? <a href="/profile" className="oyi-desktop-home-context" title="Manage home access">{surfaceAdapter.context().scopeLabel}</a> : null}
         topRail={!desktop ? <>
           <button type="button" className="oyi-icon-button" aria-label="Open navigation" aria-expanded={sidebarOpen} onClick={() => {
             setHistoryOpen(false);
@@ -1516,9 +1529,9 @@ function OyiAiCommandCenterContent() {
         </> : null}
         topRailEnd={<>
           {desktop && moduleLink("messages") ? <div className="oyi-desktop-global"><MessagesInboxButton /></div> : null}
-          {desktop && moduleLink("activity") ? <a className="oyi-desktop-global" href="/activity" title="Notifications and activity" aria-label="Notifications and activity"><Bell size={19} /></a> : null}
+          {desktop && moduleLink("activity") ? <a className="oyi-desktop-global" href="/activity" title="Notifications and activity" aria-label="Notifications and activity"><Bell size={19} />{unreadNotifications > 0 ? <span className="oyi-desktop-unread" aria-label={`${unreadNotifications} unread notifications`}>{unreadNotifications > 99 ? "99+" : unreadNotifications}</span> : null}</a> : null}
           <button type="button" className="oyi-icon-button oyi-reference-mobile-only" aria-label="Conversation history" aria-expanded={historyOpen} onClick={() => { setSidebarOpen(false); setHistoryOpen((value) => !value); }}><History size={20} /></button>
-          <button type="button" className="oyi-icon-button" aria-label="New conversation" disabled={controlsBusy} onClick={newConversation}><Plus size={20} /></button>
+          {!desktop || sidebarCollapsed ? <button type="button" className="oyi-icon-button" aria-label="New conversation" disabled={controlsBusy} onClick={newConversation}><Plus size={20} /></button> : null}
         </>}
         surfaceNavigation={!desktop ? <>
           <div className="oyi-reference-sidebar-heading">
@@ -1550,7 +1563,7 @@ function OyiAiCommandCenterContent() {
             <div ref={bottomRef} aria-hidden="true" />
           </div>
         </>}
-        suggestions={!chatMode && !recording && !liveOpen ? <OyiSuggestions items={normalizeOyiSuggestions(suggestions.slice(0, 3), { source: "seed" })} onSelect={(item) => { if (!controlsBusy && interaction.online) submitSuggestion({ label: item.label, prompt: item.prompt || undefined, href: item.href || undefined }); }} /> : null}
+        suggestions={!chatMode && !recording && !liveOpen && !restoringThreadId ? <OyiSuggestions items={normalizeOyiSuggestions(suggestions.slice(0, 3), { source: "seed" })} onSelect={(item) => { if (!controlsBusy && interaction.online) submitSuggestion({ label: item.label, prompt: item.prompt || undefined, href: item.href || undefined }); }} /> : null}
         voiceHub={liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={endLiveVoice} onResume={() => { if (navigator.onLine && !controlsBusy) liveSessionRef.current?.resume(); }} /> : null}
         composer={<OyiComposer
           controlsLayout="expanded"
