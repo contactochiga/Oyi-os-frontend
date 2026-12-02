@@ -26,6 +26,7 @@ import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
 import CommunityParticipation from "@/app/components/community/CommunityParticipation";
+import CommunityAttachment from "@/app/components/community/CommunityAttachment";
 import LiveBroadcastComposer from "@/app/components/community/LiveBroadcastComposer";
 import LiveSessionPlayer from "@/app/components/community/LiveSessionPlayer";
 import useAuth from "@/hooks/useAuth";
@@ -36,7 +37,7 @@ import { useRuntimeIntelligenceStore } from "@/store/useRuntimeIntelligenceStore
 
 const BODY_META_PREFIX = "__OYI_POST_V1__:";
 type TabKey = "all" | "announcements" | "urgent" | "discussions" | "media" | "questions" | "events" | "live" | "neighbours";
-type PostAttachment = { id: string; type: "image" | "video"; url: string; name?: string | null };
+type PostAttachment = { id: string; type: "image" | "video"; url: string; previewUrl?: string; name?: string | null };
 
 const TABS: Array<{ key: TabKey; label: string; icon: any }> = [
   { key: "all", label: "Overview", icon: Users },
@@ -337,9 +338,9 @@ export default function CommunityPage() {
       const next: PostAttachment[] = [];
       for (const file of Array.from(files).slice(0, 3)) {
         const dataUrl = await toDataUrl(file);
-        const res: any = await communityService.uploadMedia({ base64: dataUrl, mime: file.type, filename: file.name, mediaType: kind });
+        const res: any = await communityService.uploadMedia({ base64: dataUrl, mime: file.type, filename: file.name, mediaType: kind, estateId });
         if (res?.error || !res?.url) throw new Error(res?.error || "Media upload failed");
-        next.push({ id: `${Date.now()}-${file.name}`, type: kind, url: String(res.url), name: file.name });
+        next.push({ id: `${Date.now()}-${file.name}`, type: kind, url: String(res.url), previewUrl: String(res.preview_url || res.url), name: file.name });
       }
       if(scopeRef.current===expectedScope)setAttachments((prev) => [...prev, ...next].slice(0, 4));
     } catch (error: any) {
@@ -359,7 +360,7 @@ export default function CommunityPage() {
     setErr(null);
     try {
       const title = content ? content.slice(0, 72) : "Community media update";
-      const res: any = await communityService.createPost({ estateId, title, content, media: attachments, category: createCategoryForTab(tab) });
+      const res: any = await communityService.createPost({ estateId, title, content, media: attachments.map(({previewUrl,...item})=>item), category: createCategoryForTab(tab) });
       if (res?.error) throw new Error(res.error);
       if(scopeRef.current!==expectedScope)return;
       if(String(res?.estate_id||"")!==estateId)throw new Error("Post scope could not be verified");
@@ -475,7 +476,7 @@ export default function CommunityPage() {
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {attachments.map((item) => (
                       <div key={item.id} className="relative overflow-hidden rounded-[16px] border border-white/[0.08] bg-black/30">
-                        {item.type === "video" ? <video src={item.url} className="h-20 w-full object-cover" muted playsInline /> : <img src={item.url} alt={item.name || "community media"} className="h-20 w-full object-cover" />}
+                        {item.type === "video" ? <video src={item.previewUrl||item.url} className="h-20 w-full object-cover" muted playsInline /> : <img src={item.previewUrl||item.url} alt={item.name || "community media"} className="h-20 w-full object-cover" />}
                         <button type="button" onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== item.id))} className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[9px] text-white/80">Remove</button>
                       </div>
                     ))}
@@ -627,11 +628,11 @@ function CommunityCard({ data, featured, open, comments, commentDraft, onComment
         <div className={cn("mx-[-16px] mt-4 grid overflow-hidden border-y border-white/[0.08] bg-black/30", attachments.length === 1 ? "grid-cols-1" : "grid-cols-2 gap-px")}>
           {attachments.slice(0, 4).map((item: PostAttachment, index: number) => item.type === "video" ? (
             <div key={item.id} className="relative">
-              <video src={item.url} controls className={cn("w-full bg-black object-cover", attachments.length === 1 ? "max-h-[390px] min-h-[230px]" : "h-40", index === 0 && attachments.length === 3 && "row-span-2 h-full")} />
+              <CommunityAttachment postId={id} index={index} type="video" name={item.name} className={cn("w-full bg-black object-cover", attachments.length === 1 ? "max-h-[390px] min-h-[230px]" : "h-40", index === 0 && attachments.length === 3 && "row-span-2 h-full")} />
               <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-2 py-1 text-[10px] font-medium text-white/80 backdrop-blur"><Video className="h-3 w-3" /> Video</span>
             </div>
           ) : (
-            <img key={item.id} src={item.url} alt={item.name || "community media"} className={cn("w-full object-cover", attachments.length === 1 ? "max-h-[390px] min-h-[230px]" : "h-40", index === 0 && attachments.length === 3 && "row-span-2 h-full")} />
+            <CommunityAttachment key={item.id} postId={id} index={index} type="image" name={item.name} className={cn("w-full object-cover", attachments.length === 1 ? "max-h-[390px] min-h-[230px]" : "h-40", index === 0 && attachments.length === 3 && "row-span-2 h-full")} />
           ))}
         </div>
       ) : null}
