@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 
 import LayoutWrapper from "@/app/components/LayoutWrapper";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import BottomNav from "@/app/components/BottomNav";
 import useActiveContext from "@/hooks/useActiveContext";
@@ -362,9 +363,10 @@ export default function RoomsClient() {
 
   return (
     <LayoutWrapper>
-      <main className="fixed inset-0 overflow-hidden bg-[#02060b] text-white md:left-[108px]">
+      <PhysicalWorkspaceChrome view="Spaces" sidebar={<div className="oyi-physical-room-list"><h3>Rooms</h3>{chips.map(({id,label}) => <button type="button" key={id} aria-pressed={selectedId === id} onClick={() => focusSpace(id)}>{label}</button>)}</div>}>
+      <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[#02060b] text-white md:left-[108px]">
         <div className="oyi-ambient-bg" />
-        <div className="fixed inset-x-0 z-[80] px-4 md:left-[108px]" style={{ top: "calc(8px + var(--sat))" }}>
+        <div className="oyi-physical-legacy-header fixed inset-x-0 z-[80] px-4 md:left-[108px]" style={{ top: "calc(8px + var(--sat))" }}>
           <div className="mx-auto flex w-full max-w-[860px] items-center justify-between gap-3 lg:max-w-[1180px] xl:max-w-[1400px]">
             <div className="flex min-w-0 items-center gap-2.5">
               <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-white">Spaces</h1>
@@ -377,7 +379,7 @@ export default function RoomsClient() {
             </div>
           </div>
         </div>
-        <div className="relative z-10 h-full overflow-y-auto px-4 pb-[calc(118px+var(--sab))]" style={{ paddingTop: "calc(68px + var(--sat))" }}>
+        <div className="oyi-physical-scroll relative z-10 h-full overflow-y-auto px-4 pb-[calc(118px+var(--sab))]" style={{ paddingTop: "calc(68px + var(--sat))" }}>
           <div className="mx-auto w-full max-w-[860px] space-y-3.5 lg:max-w-[1180px] xl:max-w-[1400px]">
             <div className="flex gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {chips.map(({ id, label, Icon }) => {
@@ -504,7 +506,7 @@ export default function RoomsClient() {
             </section>
           </div>
         </div>
-        <BottomNav />
+        <div className="oyi-physical-legacy-nav"><BottomNav /></div>
         {detailsOpen ? <RoomDetailsSheet roomName={selectedLabel} summary={summary} onClose={() => setDetailsOpen(false)} /> : null}
         {createOpen ? (
           <CreateSpaceSheet
@@ -516,6 +518,7 @@ export default function RoomsClient() {
           />
         ) : null}
       </main>
+      </PhysicalWorkspaceChrome>
     </LayoutWrapper>
   );
 }
