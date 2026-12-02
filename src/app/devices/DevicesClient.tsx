@@ -1252,7 +1252,7 @@ export default function DeviceClient() {
 
   const attentionItems = useMemo(() => {
     return residentItems
-      .map((device) => { const state = stateMap[String(pickDbId(device))] || {}; const runtime = runtimeMap[String(pickDbId(device))] || null; const contract = normalizeRuntimeContract(device, { ...(runtime || {}), state }); const reason = attentionReason(device, state, runtime); return { device, reason, critical: Boolean(contract.canonical_state?.alerts?.some(a => a.severity === "critical")) || /critical/i.test(String(reason || "")) }; })
+      .map((device) => { const state = stateMap[String(pickDbId(device))] || {}; const runtime = runtimeMap[String(pickDbId(device))] || null; const contract = normalizeRuntimeContract(device, { ...(runtime || {}), state }); const reason = attentionReason(device, state, runtime); return { device, reason, critical: Boolean(contract.canonical_state?.alerts?.some((a: { severity?: string }) => a.severity === "critical")) || /critical/i.test(String(reason || "")) }; })
       .filter((item) => Boolean(item.reason));
   }, [residentItems, stateMap, runtimeMap]);
 
