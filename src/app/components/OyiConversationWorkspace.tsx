@@ -651,12 +651,12 @@ function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation
   );
 }
 
-type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; embeddedModule?: "security" | "visitors" };
-function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, embeddedModule = "security" }: WorkspaceProps) {
+type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; selectedCameraId?: string | null; embeddedModule?: "security" | "visitors" | "cameras" };
+function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, embeddedModule = "security" }: WorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
   const routeSearchParams = useSearchParams();
-  const searchParams = useMemo(() => { if (!embedded) return routeSearchParams; const params = new URLSearchParams(); if (selectedDeviceId) params.set("deviceId", selectedDeviceId); else if (embeddedModule === "visitors" && selectedVisitorId) params.set("visitorId", selectedVisitorId); return params; }, [embedded, selectedDeviceId, selectedVisitorId, embeddedModule, routeSearchParams]);
+  const searchParams = useMemo(() => { if (!embedded) return routeSearchParams; const params = new URLSearchParams(); if (selectedDeviceId) params.set("deviceId", selectedDeviceId); else if (embeddedModule === "cameras" && selectedCameraId) params.set("cameraId", selectedCameraId); else if (embeddedModule === "visitors" && selectedVisitorId) params.set("visitorId", selectedVisitorId); return params; }, [embedded, selectedDeviceId, selectedVisitorId, selectedCameraId, embeddedModule, routeSearchParams]);
   const { user } = useAuth() as any;
   const activeContext = useActiveContext();
   const notificationScope = contextScopeKey({ userId: user?.id || null, estateId: activeContext.estate_id, homeId: activeContext.home_id });
@@ -1628,10 +1628,10 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   );
 }
 
-export default function OyiAiCommandCenter({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, embeddedModule = "security" }: WorkspaceProps) {
+export default function OyiAiCommandCenter({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, embeddedModule = "security" }: WorkspaceProps) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#02060b]" />}>
-      <OyiAiCommandCenterContent embedded={embedded} selectedDeviceId={selectedDeviceId} selectedVisitorId={selectedVisitorId} embeddedModule={embeddedModule} />
+      <OyiAiCommandCenterContent embedded={embedded} selectedDeviceId={selectedDeviceId} selectedVisitorId={selectedVisitorId} selectedCameraId={selectedCameraId} embeddedModule={embeddedModule} />
     </Suspense>
   );
 }
