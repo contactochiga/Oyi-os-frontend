@@ -2499,7 +2499,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
       <div className="oyi-device-detail-position absolute inset-x-0 bottom-0 px-4 pb-[calc(10px+var(--sab))]">
         <section className="oyi-device-detail-panel mx-auto flex max-h-[min(88dvh,720px)] max-w-[430px] flex-col overflow-hidden rounded-[30px] border border-white/[0.08] bg-[#050a12]/96 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
           <div className="oyi-device-detail-handle flex shrink-0 justify-center pt-3"><div className="h-1 w-10 rounded-full bg-white/18" /></div>
-          <div className="flex shrink-0 items-start justify-between gap-3 px-4 py-3">
+          <div className="oyi-device-detail-header flex shrink-0 items-start justify-between gap-3 px-4 py-3">
             <div className="min-w-0">
               <h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-white">{pickName(device)}</h2>
               <p className="mt-1 truncate text-xs text-white/46">{pickRoomName(device) || "Unassigned"} • {displayState(device, state, runtime)}</p>
@@ -2680,14 +2680,17 @@ function ACRenderer({ device, state, runtime, busy, onCommand }: { device: AnyDe
   const swingCode = commandCodeFor(device, [/swing/, /shake/, /oscillat/]);
   const modes = [["cool", "Cool", Snowflake], ["heat", "Heat", Flame], ["dry", "Dry", Moon], ["fan", "Fan", Fan], ["auto", "Auto", Thermometer]] as const;
   const fanSpeeds = ["low", "medium", "high", "auto"] as const;
-  const currentTemp = Number(String(temp || "").replace(/[^\d]/g, "")) || 24;
+  const parsedTemp = Number.parseFloat(String(temp ?? ""));
+  const currentTemp = Number.isFinite(parsedTemp) && parsedTemp >= 16 && parsedTemp <= 30 ? parsedTemp : null;
+  const controlsAvailable = !busy && isOnline(device, runtime) !== false;
   const currentPower = readPowerState(state, runtime);
   const nextPower = currentPower === null ? true : !currentPower;
   const sendAc = (command: Record<string, any>, patch?: Record<string, any>) => {
+    if (!controlsAvailable) return;
     void Promise.resolve(onCommand(device, command, patch)).catch(() => undefined);
   };
   return (
-    <div className="space-y-3">
+    <div className="oyi-ac-remote space-y-3">
       <div className="rounded-[28px] border border-sky-300/12 bg-[radial-gradient(circle_at_top,#0f3550_0%,rgba(6,12,22,0.74)_48%,rgba(255,255,255,0.035)_100%)] p-4">
         <div className="flex items-center justify-between">
           <div>
@@ -2699,15 +2702,15 @@ function ACRenderer({ device, state, runtime, busy, onCommand }: { device: AnyDe
             <Power className="h-5 w-5" />
           </button> : null}
         </div>
-        {tempCode ? <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <RemoteKey icon={Minus} label="Temp -" enabled onClick={() => sendAc({ type: "ac_remote", temperature: Math.max(16, currentTemp - 1) }, { [tempCode]: Math.max(16, currentTemp - 1), temperature: Math.max(16, currentTemp - 1) })} />
+        {tempCode && currentTemp !== null ? <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <RemoteKey icon={Minus} label="Temp -" enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", temperature: Math.max(16, currentTemp - 1) }, { [tempCode]: Math.max(16, currentTemp - 1), temperature: Math.max(16, currentTemp - 1) })} />
           <div className="rounded-full border border-white/[0.06] bg-black/20 px-3 py-2 text-center text-[11px] text-white/46">16°C – 30°C</div>
-          <RemoteKey icon={Plus} label="Temp +" enabled onClick={() => sendAc({ type: "ac_remote", temperature: Math.min(30, currentTemp + 1) }, { [tempCode]: Math.min(30, currentTemp + 1), temperature: Math.min(30, currentTemp + 1) })} />
+          <RemoteKey icon={Plus} label="Temp +" enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", temperature: Math.min(30, currentTemp + 1) }, { [tempCode]: Math.min(30, currentTemp + 1), temperature: Math.min(30, currentTemp + 1) })} />
         </div> : null}
       </div>
-      {modeCode ? <ControlGroup title="Mode">{modes.map(([key, label, Icon]) => <RemoteKey key={key} icon={Icon} label={label} enabled onClick={() => sendAc({ type: "ac_remote", mode: key }, { [modeCode]: key })} />)}</ControlGroup> : null}
-      {fanCode ? <ControlGroup title="Fan">{fanSpeeds.map((speed) => <RemoteKey key={speed} icon={Wind} label={speed[0].toUpperCase() + speed.slice(1)} enabled onClick={() => sendAc({ type: "ac_remote", fan_speed: speed }, { [fanCode]: speed, fan_speed: speed })} />)}</ControlGroup> : null}
-      {swingCode ? <ControlGroup title="Swing"><RemoteKey icon={ChevronUp} label="Swing" enabled onClick={() => sendAc({ type: "ac_remote", swing: true }, { [swingCode]: true, swing: true })} /></ControlGroup> : null}
+      {modeCode ? <ControlGroup title="Mode">{modes.map(([key, label, Icon]) => <RemoteKey key={key} icon={Icon} label={label} enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", mode: key }, { [modeCode]: key })} />)}</ControlGroup> : null}
+      {fanCode ? <ControlGroup title="Fan">{fanSpeeds.map((speed) => <RemoteKey key={speed} icon={Wind} label={speed[0].toUpperCase() + speed.slice(1)} enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", fan_speed: speed }, { [fanCode]: speed, fan_speed: speed })} />)}</ControlGroup> : null}
+      {swingCode ? <ControlGroup title="Swing"><RemoteKey icon={ChevronUp} label="Swing" enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", swing: true }, { [swingCode]: true, swing: true })} /></ControlGroup> : null}
     </div>
   );
 }
@@ -2761,7 +2764,7 @@ function TVRenderer({ device, runtime, busy, onPower, onCommand }: { device: Any
   return (
     <div className="oyi-tv-remote space-y-2">
       <div className="flex items-center justify-between rounded-full border border-white/[0.06] bg-white/[0.025] px-3 py-2">
-        <span className="text-[11px] text-white/42">Remote connection</span>
+        <span className="text-[11px] text-white/42">IR dispatch</span>
         <span className={cn(
           "inline-flex items-center gap-1.5 text-[11px] font-medium",
           remoteStatus === "sending" && "text-amber-200",
@@ -2786,7 +2789,7 @@ function TVRenderer({ device, runtime, busy, onPower, onCommand }: { device: Any
       </div>
       {hasNavigation ? <div className="rounded-[24px] border border-white/[0.07] bg-white/[0.035] p-3">
         <div className="mb-2 text-center text-[11px] uppercase tracking-[0.2em] text-white/34">Navigation</div>
-        <div className="mx-auto grid max-w-[228px] grid-cols-3 gap-2">
+        <div className="oyi-tv-navigation mx-auto grid max-w-[228px] grid-cols-3 gap-2">
           <span />
           {canShow("up") ? <TvRemoteKey large icon={ChevronUp} label="Up" enabled={canSend("up")} onClick={() => void sendKey("up")} /> : <span />}
           <span />
