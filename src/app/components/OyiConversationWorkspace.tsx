@@ -651,10 +651,12 @@ function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation
   );
 }
 
-function OyiAiCommandCenterContent({ embedded = false }: { embedded?: boolean }) {
+type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null };
+function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null }: WorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const routeSearchParams = useSearchParams();
+  const searchParams = useMemo(() => { if (!embedded) return routeSearchParams; const params = new URLSearchParams(); if (selectedDeviceId) params.set("deviceId", selectedDeviceId); return params; }, [embedded, selectedDeviceId, routeSearchParams]);
   const { user } = useAuth() as any;
   const activeContext = useActiveContext();
   const notificationScope = contextScopeKey({ userId: user?.id || null, estateId: activeContext.estate_id, homeId: activeContext.home_id });
@@ -714,15 +716,16 @@ function OyiAiCommandCenterContent({ embedded = false }: { embedded?: boolean })
   const [audioLevels, setAudioLevels] = useState<number[]>([]);
   const [voiceAvailable, setVoiceAvailable] = useState(false);
   const [targetError, setTargetError] = useState<string | null>(null);
-  const moduleContext = embedded ? "security" : searchParams.get("module") || "ai";
+  const moduleContext = embedded ? (selectedDeviceId ? "devices" : "security") : searchParams.get("module") || "ai";
   const [registeredContext, setRegisteredContext] = useState<ActiveIntelligenceContext | null>(() => readPersistedActiveIntelligenceContext());
 
   useEffect(() => {
+    if (embedded) { setRegisteredContext(null); return; }
     const context = readPersistedActiveIntelligenceContext();
     const expectedRef = searchParams.get("contextRef");
     if (context && (!expectedRef || context.context_id === expectedRef)) setRegisteredContext(context);
     else setRegisteredContext(null);
-  }, [searchParams]);
+  }, [searchParams, embedded]);
 
   const latestRegisteredContext = useCallback(() => {
     if (embedded) return null;
@@ -897,7 +900,7 @@ function OyiAiCommandCenterContent({ embedded = false }: { embedded?: boolean })
   }, [user, context.estate_id, context.home_id, historyReload]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (embedded || typeof window === "undefined") return;
     const prompt = new URLSearchParams(window.location.search).get("prompt") || "";
     if (prompt.trim()) void handleSend(prompt.trim());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1010,7 +1013,7 @@ function OyiAiCommandCenterContent({ embedded = false }: { embedded?: boolean })
 
   async function handleSend(text?: string, options?: { usageLabel?: string; fromVoice?: boolean; preserveDraft?: boolean; workflowOverride?: OyiActiveWorkflow | null; threadIdOverride?: string | null }) {
     const command = (text ?? input).trim();
-    if (!command || busy || turnSendingRef.current) return;
+    if (!command || busy || turnSendingRef.current || (embedded && (!user?.id || !activeContext.ready || activeContext.switching || !activeContext.home_id || !activeContext.estate_id))) return;
     turnSendingRef.current = true;
     if (!options?.preserveDraft) liveSessionRef.current?.mute("Microphone muted while you use the message composer.");
 
@@ -1372,6 +1375,7 @@ function OyiAiCommandCenterContent({ embedded = false }: { embedded?: boolean })
   }
 
   useEffect(() => {
+    if (embedded) return;
     const routeThreadId = searchParams.get("threadId");
     if (!(user as any)?.id || !routeThreadId) return;
     if (routeThreadId === activeConversation.threadId && activeConversation.status === "active_thread") return;
@@ -1400,7 +1404,7 @@ function OyiAiCommandCenterContent({ embedded = false }: { embedded?: boolean })
   const primaryLinks = [
     { label: "Home", href: moduleLink("intelligence"), icon: Home },
     { label: "Devices", href: moduleLink("devices") || moduleLink("rooms"), icon: LayoutGrid },
-    { label: "Access", href: moduleLink("visitors") || moduleLink("security"), icon: ShieldCheck },
+    { label: "Access", href: moduleLink("security") || moduleLink("visitors"), icon: ShieldCheck },
     { label: "Community", href: moduleLink("community"), icon: Users },
     { label: "Wallet", href: moduleLink("wallet"), icon: Wallet },
   ];
@@ -1624,10 +1628,10 @@ function OyiAiCommandCenterContent({ embedded = false }: { embedded?: boolean })
   );
 }
 
-export default function OyiAiCommandCenter({ embedded = false }: { embedded?: boolean }) {
+export default function OyiAiCommandCenter({ embedded = false, selectedDeviceId = null }: WorkspaceProps) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#02060b]" />}>
-      <OyiAiCommandCenterContent embedded={embedded} />
+      <OyiAiCommandCenterContent embedded={embedded} selectedDeviceId={selectedDeviceId} />
     </Suspense>
   );
 }
