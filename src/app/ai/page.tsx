@@ -1508,10 +1508,9 @@ function OyiAiCommandCenterContent() {
         onDismissSidebar={() => setSidebarOpen(false)}
         onDismissHistory={() => setHistoryOpen(false)}
         topRail={!desktop ? <>
-          <button type="button" className="oyi-icon-button" aria-label={layout === "desktop" ? "Toggle sidebar" : "Open navigation"} aria-expanded={layout === "desktop" ? !sidebarCollapsed : sidebarOpen} onClick={() => {
+          <button type="button" className="oyi-icon-button" aria-label="Open navigation" aria-expanded={sidebarOpen} onClick={() => {
             setHistoryOpen(false);
-            if (layout === "desktop") setSidebarCollapsed((value) => !value);
-            else setSidebarOpen((value) => !value);
+            setSidebarOpen((value) => !value);
           }}><Menu size={20} /></button>
           <span className="oyi-reference-identity"><OyiOrb size="identity" state="idle" /></span>
         </> : null}
