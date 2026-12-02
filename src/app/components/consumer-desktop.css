@@ -31,3 +31,37 @@
   .oyi-physical-workspace .oyi-physical-legacy-header,.oyi-physical-workspace .oyi-physical-legacy-nav { display:none; }
   .oyi-physical-workspace .oyi-physical-scroll { top:54px !important; bottom:0 !important; padding-top:12px !important; padding-bottom:24px !important; }
 }
+
+.oyi-device-desktop-title,.oyi-device-warning-count { display:none; }
+@media (min-width:1024px) {
+  .oyi-physical-room-list button { display:flex; align-items:center; gap:9px; }
+  .oyi-physical-sidebar a,.oyi-physical-room-list button { font-weight:400; }
+  .oyi-physical-sidebar a[aria-current="page"],.oyi-physical-room-list button[aria-pressed="true"] { background:#21384f; }
+  .oyi-device-desktop-title { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:12px 0 18px; }
+  .oyi-device-desktop-title h1 { font-size:25px; font-weight:600; letter-spacing:-.035em; color:#e0eaf6; }
+  .oyi-device-desktop-title p { font-size:12px; color:#a4b3c7; margin-top:4px; }
+  .oyi-device-view-toggle { display:flex; gap:3px; padding:3px; border:1px solid rgba(255,255,255,.08); border-radius:9px; }
+  .oyi-device-view-toggle button { display:grid; place-items:center; width:32px; height:32px; border-radius:6px; color:#a4b3c7; }
+  .oyi-device-view-toggle button[aria-pressed="true"] { background:#21384f; color:#c2dfff; }
+  .oyi-device-categories { margin-top:0; }
+  .oyi-device-categories button { box-shadow:none; border-radius:8px; }
+  .oyi-device-attention { padding:12px 14px; border:1px solid rgba(225,185,110,.15); background:rgba(225,185,110,.035); border-radius:12px; }
+  .oyi-device-attention h2 { font-size:14px; color:#e5cfa7; }
+  .oyi-device-warning-count { display:inline-block; margin-left:5px; font-size:12px; }
+  .oyi-device-attention-list { margin-top:7px; }
+  .oyi-device-attention-list > div { background:transparent; border:0; border-radius:0; padding:5px 0; gap:9px; }
+  .oyi-device-attention-list > div > span:first-child { width:27px; height:27px; }
+  .oyi-device-attention-list > div > span:last-child > span { white-space:normal; }
+  .oyi-device-catalogue { display:grid; grid-template-columns:minmax(0,1fr) minmax(150px,240px); align-items:center; column-gap:12px; }
+  .oyi-device-catalogue > div:first-child { margin-bottom:0; }
+  .oyi-device-search { height:36px; border-radius:9px; box-shadow:none; }
+  .oyi-device-list { grid-column:1/-1; box-shadow:none; border-radius:12px; }
+  .oyi-device-list[data-device-view="grid"] { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:12px; background:none; border:0; overflow:visible; }
+  .oyi-device-list[data-device-view="grid"] > .oyi-device-row { min-height:138px; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; align-content:space-between; gap:10px; padding:15px; border:1px solid rgba(255,255,255,.075); border-radius:13px; background:rgba(20,34,49,.75); }
+  .oyi-device-list[data-device-view="grid"] .oyi-device-open { grid-column:1/-1; display:flex; flex-direction:column; align-items:flex-start; gap:12px; }
+  .oyi-device-list[data-device-view="grid"] .oyi-device-open > span:last-child { max-width:100%; }
+  .oyi-device-list[data-device-view="grid"] .oyi-device-state { text-align:left; white-space:normal; color:#a9bfd8; }
+  .oyi-device-list[data-device-view="grid"] .oyi-device-row > :last-child:not(.oyi-device-state) { justify-self:end; }
+  .oyi-device-row button:focus-visible,.oyi-device-view-toggle button:focus-visible { outline:2px solid #8dbefa; outline-offset:2px; }
+  .oyi-device-row button:disabled { opacity:.45; }
+}
