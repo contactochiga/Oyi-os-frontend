@@ -146,3 +146,19 @@
   .oyi-spaces-map-layout { grid-template-columns:minmax(0,1fr); }
   .oyi-spaces-map-layout > div:first-child > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 }
+
+/* Same shared Oyi composer as Home, in a non-scrolling footer. */
+.oyi-device-detail-composer { flex-shrink:0; padding:12px 16px 16px; border-top:1px solid rgba(255,255,255,.055); background:#080f19; }
+.oyi-device-detail-composer .oyi-composer { width:100%; }
+@media(min-width:1024px) {
+  .oyi-device-detail-position { padding:0; }
+  .oyi-device-detail-panel { height:100%; max-height:none; max-width:none; margin:0; border:0; border-radius:0; background:#0b1420; }
+  .oyi-device-detail-body { width:100%; max-width:760px; margin-inline:auto; padding:16px 24px 24px; }
+  .oyi-device-detail-composer { position:static; width:100%; max-width:760px; margin-inline:auto; padding:12px 24px 30px; background:transparent; }
+  .oyi-device-detail-awareness[data-has-response="false"] { display:none; }
+  .oyi-device-detail-actions { gap:6px; }
+  .oyi-device-detail-actions button { background:transparent; border-color:rgba(255,255,255,.09); color:#b9cce2; }
+}
+@media(min-width:1024px) and (max-height:620px) {
+  .oyi-device-detail-composer { padding-bottom:16px; }
+}
