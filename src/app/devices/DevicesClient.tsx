@@ -2539,11 +2539,11 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     };
   }, [baseRenderer, device]);
   return (
-    <div className="fixed inset-0 z-[120]">
+    <div className="oyi-device-detail-overlay fixed inset-0 z-[120]">
       <div className="absolute inset-0 bg-black/65 backdrop-blur-md" onClick={onClose} />
-      <div className="absolute inset-x-0 bottom-0 px-4 pb-[calc(10px+var(--sab))]">
-        <section className="mx-auto flex max-h-[min(88dvh,720px)] max-w-[430px] flex-col overflow-hidden rounded-[30px] border border-white/[0.08] bg-[#050a12]/96 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
-          <div className="flex shrink-0 justify-center pt-3"><div className="h-1 w-10 rounded-full bg-white/18" /></div>
+      <div className="oyi-device-detail-position absolute inset-x-0 bottom-0 px-4 pb-[calc(10px+var(--sab))]">
+        <section className="oyi-device-detail-panel mx-auto flex max-h-[min(88dvh,720px)] max-w-[430px] flex-col overflow-hidden rounded-[30px] border border-white/[0.08] bg-[#050a12]/96 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
+          <div className="oyi-device-detail-handle flex shrink-0 justify-center pt-3"><div className="h-1 w-10 rounded-full bg-white/18" /></div>
           <div className="flex shrink-0 items-start justify-between gap-3 px-4 py-3">
             <div className="min-w-0">
               <h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-white">{pickName(device)}</h2>
@@ -2554,8 +2554,8 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
               <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.06] text-white/60" aria-label="Close device controls"><X className="h-4 w-4" /></button>
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4" style={{ WebkitOverflowScrolling: "touch" }}>
-            <section className="pb-4">
+          <div className="oyi-device-detail-body min-h-0 flex-1 overflow-y-auto px-4 pb-4" style={{ WebkitOverflowScrolling: "touch" }}>
+            <section className="oyi-device-detail-awareness pb-4">
               <p className="text-[17px] font-semibold tracking-[-0.04em] text-white">
                 {latestAssistantLine ? responseSurface.headline : awarenessMessage.headline}
               </p>
@@ -2575,7 +2575,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
             {renderer === "switch" ? <SwitchRenderer device={device} state={state} runtime={runtime} caps={caps} gangCount={gangCount} values={values} switchCommands={switchCommands} busy={busy} onToggleGang={handleToggleGang} /> : null}
             {renderer === "unsupported" ? <UnsupportedDeviceRenderer device={device} runtime={runtime} /> : null}
             {conversationRestoring ? <p className="mt-3 text-xs text-white/40">Restoring recent device conversation…</p> : null}
-            <div className="mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="oyi-device-detail-actions mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {(contextualActions.length ? contextualActions : isLockRenderer ? [
                 { label: "Show activity", action: () => void submitDeviceConversation("Show activity for this selected lock.") },
                 { label: "Check lock health", action: () => void submitDeviceConversation("Check this lock health and battery.") },
@@ -2596,7 +2596,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
                 </button>
               ))}
             </div>
-            <div className="mt-3">
+            <div className="oyi-device-detail-composer mt-3">
               <OyiComposerRow
                 value={composerValue}
                 onChange={setComposerValue}
