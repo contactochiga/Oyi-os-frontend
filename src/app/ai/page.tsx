@@ -2,13 +2,13 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Check, CircleDashed, Clock3, Copy, History, Menu, Plus, Search, ThumbsUp, UserRound, Volume2, X, Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Bell } from "lucide-react";
+import { Check, CircleDashed, Clock3, Copy, History, Menu, Plus, Search, ThumbsUp, UserRound, Volume2, X, Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench } from "lucide-react";
 
 import useAuth from "@/hooks/useAuth";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
 import { hasPermission } from "@/lib/oyiFoundation";
-import useActiveContext from "@/hooks/useActiveContext";
+import useActiveContext, { type AvailableHomeContext } from "@/hooks/useActiveContext";
 import { aiService, type AiChatResponse } from "@/services/aiService";
 import { deriveConsumerOperationalObject, deriveConsumerTarget } from "@/services/operationalObjectContext";
 import { isTerminalOyiWorkflowStatus, normalizeOyiActiveWorkflow, oyiService, type OyiActiveWorkflow, type OyiThread, type OyiThreadMessage } from "@/services/oyiService";
@@ -671,6 +671,9 @@ function OyiAiCommandCenterContent() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [homeSwitchError, setHomeSwitchError] = useState<string | null>(null);
+  const [homeSwitchBusy, setHomeSwitchBusy] = useState(false);
+  const [homeSwitchBlocked, setHomeSwitchBlocked] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyReload, setHistoryReload] = useState(0);
   const layout = useOyiLayout();
@@ -1413,7 +1416,27 @@ function OyiAiCommandCenterContent() {
     { label: "Help & support", href: moduleLink("maintenance") ? "/support" : undefined },
   ].filter((item) => item.href);
   const historyView = oyiHistoryView({ threads: historyThreads, loading: historyLoading, error: historyError, activeThreadId: canonicalActiveThreadId });
-  const controlsBusy = busy || Boolean(restoringThreadId);
+  const controlsBusy = busy || Boolean(restoringThreadId) || homeSwitchBusy || homeSwitchBlocked || activeContext.switching;
+  async function switchConversationHome(home: AvailableHomeContext) {
+    if (controlsBusy || recording || liveOpen || interaction.action?.awaiting_user || interaction.canonical?.kind === "confirmation" || !interaction.online) return;
+    if (home.home_id === activeContext.home_id && home.estate_id === activeContext.estate_id) return;
+    setHomeSwitchBusy(true);
+    setHomeSwitchError(null);
+    try {
+      const result = await activeContext.selectContext(home, { requireBackendConfirmation: true });
+      if (!result.ok) {
+        setHomeSwitchBlocked(true);
+        setHomeSwitchError("Home switching could not be verified. Reload before continuing.");
+        return;
+      }
+      // Never carry a previous home’s thread, pending actions or draft into the next home.
+      startNewConversation();
+      window.location.replace("/ai?module=home");
+    } catch {
+      setHomeSwitchBlocked(true);
+      setHomeSwitchError("Home switching could not be verified. Reload before continuing.");
+    } finally { setHomeSwitchBusy(false); }
+  }
   const welcomeLayout = desktop && !chatMode && !liveOpen && !recording && !restoringThreadId;
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const week = new Date(today); week.setDate(week.getDate() - 6);
@@ -1482,7 +1505,7 @@ function OyiAiCommandCenterContent() {
                           ) : null}
                         </>
                       ) : null}
-                      {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={busy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
+                      {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
                       {message.role === "assistant" && !message.pending ? (
                         <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/[0.055] pt-2">
                           <button type="button" onClick={() => void copyResponse(displayContent)} className="grid h-7 w-7 place-items-center rounded-full text-white/30 transition hover:bg-white/[0.055] hover:text-white/72 active:scale-95" aria-label="Copy Oyi response"><Copy className="h-3.5 w-3.5" /></button>
@@ -1519,7 +1542,7 @@ function OyiAiCommandCenterContent() {
         historyOpen={historyOpen}
         onDismissSidebar={() => setSidebarOpen(false)}
         onDismissHistory={() => setHistoryOpen(false)}
-        contextSelector={desktop && surfaceAdapter.context().scopeLabel ? <a href="/profile" className="oyi-desktop-home-context" title="Manage home access">{surfaceAdapter.context().scopeLabel}</a> : null}
+        contextSelector={desktop && surfaceAdapter.context().scopeLabel ? <details className="oyi-home-switcher" onKeyDown={(event) => { if (event.key === "Escape" && !homeSwitchBusy) { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary className="oyi-desktop-home-context" aria-label="Switch home">{surfaceAdapter.context().scopeLabel}<ChevronDown size={14} /></summary><div className="oyi-home-switcher-menu"><h3>Choose your home</h3>{activeContext.loading ? <p>Loading linked homes…</p> : activeContext.available_contexts.length ? activeContext.available_contexts.map((home) => { const selected = home.home_id === activeContext.home_id && home.estate_id === activeContext.estate_id; return <button type="button" key={`${home.estate_id}:${home.home_id}`} disabled={controlsBusy || recording || liveOpen || Boolean(interaction.action?.awaiting_user) || interaction.canonical?.kind === "confirmation" || !interaction.online || selected} onClick={() => void switchConversationHome(home)}><Building2 size={17} /><span><strong>{home.home_name || [home.block, home.unit].filter(Boolean).join(" / ") || "Home"}</strong><small>{home.estate_name || "Estate"}</small></span>{selected ? <Check size={15} /> : null}</button>; }) : <p>No linked homes available.</p>}{homeSwitchBusy ? <p role="status">Switching home…</p> : null}{homeSwitchError ? <p role="alert">{homeSwitchError} <button type="button" onClick={() => window.location.replace("/ai?module=home")}>Reload</button></p> : null}</div></details> : null}
         topRail={!desktop ? <>
           <button type="button" className="oyi-icon-button" aria-label="Open navigation" aria-expanded={sidebarOpen} onClick={() => {
             setHistoryOpen(false);
@@ -1563,13 +1586,13 @@ function OyiAiCommandCenterContent() {
             <div ref={bottomRef} aria-hidden="true" />
           </div>
         </>}
-        suggestions={!chatMode && !recording && !liveOpen && !restoringThreadId ? <OyiSuggestions items={normalizeOyiSuggestions(suggestions.slice(0, 3), { source: "seed" })} onSelect={(item) => { if (!controlsBusy && interaction.online) submitSuggestion({ label: item.label, prompt: item.prompt || undefined, href: item.href || undefined }); }} /> : null}
+        suggestions={!chatMode && !recording && !liveOpen && !restoringThreadId ? <OyiSuggestions items={normalizeOyiSuggestions(suggestions.slice(0, 3), { source: "seed" })} renderIcon={desktop ? (item) => { const label = item.label.toLowerCase(); const Icon = /device|light|climate|tv|switch/.test(label) ? Lightbulb : /happening|status|activity/.test(label) ? Activity : /wallet|pay|balance/.test(label) ? Wallet : /visitor|guest|access/.test(label) ? DoorOpen : /maintenance|repair/.test(label) ? Wrench : Building2; return <Icon size={16} />; } : undefined} onSelect={(item) => { if (!controlsBusy && interaction.online) submitSuggestion({ label: item.label, prompt: item.prompt || undefined, href: item.href || undefined }); }} /> : null}
         voiceHub={liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={endLiveVoice} onResume={() => { if (navigator.onLine && !controlsBusy) liveSessionRef.current?.resume(); }} /> : null}
         composer={<OyiComposer
           controlsLayout="expanded"
           capabilitySlot={<span title="Attachments are not supported in Oyi conversations yet."><button type="button" className="oyi-icon-button" disabled aria-label="Attachments unavailable" aria-describedby="oyi-attachment-help"><Plus size={20} /></button><span id="oyi-attachment-help" className="oyi-visually-hidden">Files and images cannot be attached to Oyi conversations yet. No file will be selected or uploaded.</span></span>}
           value={input} onChange={setInput} onSubmit={(value) => { void handleSend(value); }}
-          turnInFlight={busy} disabled={!interaction.online || Boolean(restoringThreadId)}
+          turnInFlight={busy} disabled={!interaction.online || Boolean(restoringThreadId) || homeSwitchBusy || homeSwitchBlocked || activeContext.switching}
           confirmationPending={Boolean(interaction.action?.awaiting_user) || interaction.canonical?.kind === "confirmation"}
           voiceAvailable={voiceAvailable} voiceActive={recording} voiceInterim={transcript} voiceLevels={audioLevels}
           voiceStatusLabel={voiceStarting ? "Allow microphone…" : voiceStopping ? "Finalizing…" : "Recording"}
