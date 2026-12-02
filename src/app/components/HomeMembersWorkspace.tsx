@@ -9,6 +9,7 @@ export default function HomeMembersWorkspace({homeId, estateId}:{homeId:string;e
   const active=useActiveContext();
   const {user}=useAuth();
   const [members,setMembers]=useState<HomeAccessMember[]>([]);
+  const [canManage,setCanManage]=useState(false);
   const [selected,setSelected]=useState<string|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
@@ -21,26 +22,25 @@ export default function HomeMembersWorkspace({homeId, estateId}:{homeId:string;e
   const sequence=useRef(0);
   const running=useRef(false);
   const ready=Boolean(user?.id && active.ready && !active.switching && active.home_id===homeId && active.estate_id===estateId);
-  const current=members.find(m=>m.users?.id===user?.id && m.home_id===homeId);
-  const manage=ready && !loading && !error && current?.status==="active" && ["owner","admin"].includes(String(current?.role));
+  const manage=ready && !loading && !error && canManage;
   const member=members.find(m=>m.id===selected && m.home_id===homeId);
   const name=(m:HomeAccessMember)=>m.users?.full_name||m.users?.username||m.users?.email||"Household member";
   async function load(){
     const ticket=++sequence.current;
-    setLoading(true);setError("");
+    setLoading(true);setError("");setCanManage(false);
     try{
-      const rows=await homeAccessService.listHomeUsers(homeId);
+      const result=await homeAccessService.getHomeMemberships(homeId);
       if(ticket!==sequence.current)return;
-      setMembers(rows.filter(m=>m.home_id===homeId));
+      setMembers(result.members);setCanManage(result.canManage);
     }catch{if(ticket===sequence.current){setMembers([]);setError("Home members could not be loaded.");}}
     finally{if(ticket===sequence.current)setLoading(false);}
   }
-  useEffect(()=>{if(ready)void load();else{setMembers([]);setSelected(null);}return()=>{sequence.current++;};},[ready,homeId,estateId,user?.id]);
+  useEffect(()=>{if(ready)void load();else{setMembers([]);setSelected(null);setCanManage(false);}return()=>{sequence.current++;};},[ready,homeId,estateId,user?.id]);
   async function mutate(action:()=>Promise<unknown>,message:string){
     if(!manage||running.current)return;
     running.current=true;setBusy(true);setNotice("");
-    try{await action();setNotice(message);await load();}
-    catch{setNotice("The membership change could not be confirmed. Refresh before retrying.");}
+    try{const fresh=await homeAccessService.getHomeMemberships(homeId);if(!fresh.canManage){setCanManage(false);setNotice("Management permission is no longer available.");return;}if(selected&&!fresh.members.some(m=>m.id===selected&&m.home_id===homeId&&m.users?.id&&m.users.id!==user?.id&&m.role!=="owner")){setNotice("Member access could not be verified.");return;}if(window.localStorage.getItem("oyi_context_switching")==="1"){setNotice("Home is switching. Retry after it is verified.");return;}await action();setNotice(message);await load();}
+    catch{setCanManage(false);setNotice("The membership change could not be confirmed. Refresh before retrying.");}
     finally{running.current=false;setBusy(false);}
   }
   const control="rounded-lg border border-white/15 bg-[#142231] px-3 py-2 text-sm disabled:opacity-40";
