@@ -17,8 +17,9 @@ export type HomeAccessMember = {
 };
 
 export const homeAccessService = {
-  async listHomeUsers(_homeId?: string): Promise<HomeAccessMember[]> {
+  async listHomeUsers(_homeId?: string, options: {strict?:boolean} = {}): Promise<HomeAccessMember[]> {
     const res = await API.get("/home/members");
+    if (options.strict && !Array.isArray(res.data?.users)) throw new Error("Home membership records unavailable.");
     return Array.isArray(res.data?.users) ? (res.data.users as HomeAccessMember[]) : [];
   },
 
