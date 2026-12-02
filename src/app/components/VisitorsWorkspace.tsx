@@ -64,8 +64,15 @@ function vInitialsFromName(name?: string | null) {
   return (a + b).toUpperCase();
 }
 
+function vEffectiveStatus(v:VisitorAccess, now=Date.now()):VisitorStatus {
+  const status=String(v.status||"").toLowerCase();
+  const expiry=Date.parse(v.expires_at||"");
+  if(["active","approved","pending","entered"].includes(status)&&Number.isFinite(expiry)&&expiry<=now)return "expired";
+  return status;
+}
 function vStatusLabel(status: VisitorStatus) {
   const s = String(status || "").toLowerCase();
+  if (s === "expired") return "Expired";
   if (s === "approved") return "Approved";
   if (s === "active") return "Active";
   if (s === "entered") return "Checked-in";
@@ -171,7 +178,9 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
 
   // list
   const [items, setItems] = useState<VisitorAccess[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),30000);return()=>window.clearInterval(timer);},[]);
   const [creating, setCreating] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -301,12 +310,12 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
   }
 
   const activeVisitors = useMemo(
-    () => items.filter((v) => vIsActiveStatus(v.status) && (!v.expires_at || Date.parse(v.expires_at)>Date.now())),
-    [items]
+    () => items.filter((v) => vIsActiveStatus(vEffectiveStatus(v,now)) && Number.isFinite(Date.parse(v.expires_at||"")) && Date.parse(v.expires_at||"")>now),
+    [items,now]
   );
   const pendingVisitors = useMemo(
-    () => items.filter((v) => vIsPendingStatus(v.status)),
-    [items]
+    () => items.filter((v) => vIsPendingStatus(vEffectiveStatus(v,now))),
+    [items,now]
   );
   const approvedVisitors = useMemo(
     () => items.filter((v) => vIsApprovedStatus(v.status)),
@@ -660,7 +669,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
 
                         <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
                           <div className="text-[11px] text-white/40">Status</div>
-                          <div className="text-sm text-white mt-1">{vStatusLabel(infoItem.status)}</div>
+                          <div className="text-sm text-white mt-1">{vStatusLabel(vEffectiveStatus(infoItem,now))}</div>
                         </div>
                       </div>
 
@@ -720,7 +729,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
 }
 
 function VisitorCard({ v, onOpen }: { v: VisitorAccess; onOpen: () => void }) {
-  const tone = vStatusTone(v.status);
+  const tone = vStatusTone(vEffectiveStatus(v));
   const initials = vInitialsFromName(v.visitor_name);
 
   return (
@@ -760,12 +769,12 @@ function VisitorCard({ v, onOpen }: { v: VisitorAccess; onOpen: () => void }) {
 
           <Pill className={tone.pill}>
             {tone.icon}
-            {vStatusLabel(v.status)}
+            {vStatusLabel(vEffectiveStatus(v))}
           </Pill>
         </div>
 
         <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-white/42">
-          <span className="truncate">{v.purpose || "Visitor access"}</span>
+          <span className="truncate">{v.purpose || "Visitor access"} · {v.expires_at ? "Expires "+vWhen(v.expires_at) : "Expiry unverified"}</span>
           <span className="shrink-0 text-sky-100/54">View details →</span>
         </div>
       </div>
