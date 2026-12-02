@@ -91,7 +91,7 @@ export default function SecurityPage() {
           
         </div>
       </ConsumerShell>
-      {ready ? <OyiConversationWorkspace key={scope} embedded /> : null}
+      {ready ? <OyiConversationWorkspace key={scope + ":" + (selectedAccess ? String(selectedAccess.device_id||selectedAccess.deviceId) : "security")} embedded selectedDeviceId={selectedAccess ? String(selectedAccess.device_id||selectedAccess.deviceId) : null} /> : null}
     </div>
   </PhysicalWorkspaceChrome>;
 }
