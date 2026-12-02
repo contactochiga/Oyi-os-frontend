@@ -11,15 +11,17 @@ import { hasPermission } from "@/lib/oyiFoundation";
 import { deviceService } from "@/services/deviceService";
 import cameraService, { type CameraItem } from "@/services/cameraService";
 import { visitorService, type VisitorAccess } from "@/services/visitorService";
+import { getActivityFeed, type ActivityEvent } from "@/services/activityService";
 import { isSecurityDevice } from "@/lib/securityState";
 import { Camera, ChevronRight, KeyRound, ShieldCheck, UserPlus, Users, LayoutDashboard, History, RefreshCw, ShieldAlert } from "lucide-react";
 
-type Snapshot = { scope: string; devices: any[] | null; cameras: CameraItem[] | null; visitors: VisitorAccess[] | null };
+type Snapshot = { scope: string; devices: any[] | null; cameras: CameraItem[] | null; visitors: VisitorAccess[] | null; events: ActivityEvent[] | null };
 export default function SecurityPage() {
   const active = useActiveContext();
   const { user } = useAuth();
   const modules = visibleModules(user, CONSUMER_MODULES);
   const allowed = (key: string) => modules.some(m => m.key === key);
+  const canActivity = allowed("activity");
   const canDevices = allowed("devices"), canVisitors = allowed("visitors"), canCameras = hasPermission(user, "cameras.view");
   const scope = JSON.stringify([user?.id, active.estate_id, active.home_id, active.contextKey]);
   const ready = Boolean(user?.id && active.ready && active.estate_id && active.home_id && !active.switching);
@@ -34,17 +36,19 @@ export default function SecurityPage() {
     const homeId = active.home_id!;
     const estateId = active.estate_id!;
     void Promise.allSettled([
-      canDevices ? deviceService.getRuntimeDevices(homeId, {force:true}) : Promise.resolve(null),
+      canDevices ? deviceService.getRuntimeDevices(active.home_id, {force:true}) : Promise.resolve(null),
       canCameras ? cameraService.listByHome(homeId) : Promise.resolve(null),
-      canVisitors ? visitorService.listMine({strict:true}) : Promise.resolve(null)
-    ] as const).then(([d,c,v]) => {
+      canVisitors ? visitorService.listMine({strict:true}) : Promise.resolve(null),
+      canActivity ? getActivityFeed() : Promise.resolve(null)
+    ] as const).then(([d,c,v,e]) => {
       if (sequence.current !== ticket) return;
       setSnapshot({scope, devices:d.status === "fulfilled" && Array.isArray(d.value) ? d.value.filter(x => !x.home_id || String(x.home_id) === String(homeId)) : null,
         cameras:c.status === "fulfilled" && Array.isArray(c.value) ? c.value : null,
-        visitors:v.status === "fulfilled" && Array.isArray(v.value) ? v.value.filter(x => x.home_id === homeId && x.estate_id === estateId) : null});
+        visitors:v.status === "fulfilled" && Array.isArray(v.value) ? v.value.filter(x => x.home_id === homeId && x.estate_id === estateId) : null,
+        events:e.status === "fulfilled" && e.value && "items" in e.value && Array.isArray(e.value.items) ? e.value.items.filter(x=>x.home_id===homeId && x.estate_id===estateId && (!x.user_id || x.user_id===user?.id) && ["security","visitor"].includes(x.category) && Number.isFinite(Date.parse(x.occurred_at))).sort((a,b)=>Date.parse(b.occurred_at)-Date.parse(a.occurred_at)) : null});
     });
     return () => { sequence.current++; };
-  }, [scope,ready,refresh,canDevices,canCameras,canVisitors,active.home_id,active.estate_id]);
+  }, [scope,ready,refresh,canDevices,canCameras,canVisitors,canActivity,active.home_id,active.estate_id,user?.id]);
   const data = ready && snapshot?.scope === scope ? snapshot : null;
   const loading = ready && !data;
   const devices = data?.devices?.filter(isSecurityDevice) ?? null;
@@ -70,7 +74,7 @@ export default function SecurityPage() {
     {label:"Active visitor passes",value:visitors?.length,href:"/visitors",Icon:UserPlus,show:canVisitors},
     {label:"Home members",value:undefined,href:"/profile",Icon:Users,show:allowed("home")}
   ].filter(x=>x.show);
-  return <PhysicalWorkspaceChrome view="Security" sidebar={<nav aria-label="Security sections">{links.map(({label,href,Icon})=>label === "Overview" || label === "Access points" ? <button type="button" key={label} aria-current={(label==="Overview"?section==="overview":section==="access")?"page":undefined} className="flex items-center gap-2" onClick={()=>setSection(label==="Overview"?"overview":"access")}><Icon size={16}/>{label}</button> : <Link key={label} href={href} className="flex items-center gap-2"><Icon size={16}/>{label}</Link>)}</nav>}>
+  return <PhysicalWorkspaceChrome view="Security" sidebar={<nav aria-label="Security sections">{links.map(({label,href,Icon})=>label === "Overview" || label === "Access points" ? <button type="button" key={label} aria-current={(label==="Overview"?section==="overview":section==="access")?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>setSection(label==="Overview"?"overview":"access")}><Icon size={16}/>{label}</button> : <Link key={label} href={href} className="flex items-center gap-2"><Icon size={16}/>{label}</Link>)}</nav>}>
     <div className="oyi-security-shell">
       <ConsumerShell title="Access & Security" backHref="/home" wide>
         <div className="space-y-4 pb-8">
@@ -84,7 +88,7 @@ export default function SecurityPage() {
           <section className="rounded-xl border border-white/10 p-4"><h2 className="text-sm font-medium">Attention</h2>{attention ? <div className="mt-3 space-y-2">{deviceOffline.map((d,i)=><Link key={String(d.device_id||i)} href="/devices?category=security" className="flex justify-between rounded-lg bg-white/[0.035] p-3 text-sm"><span>{d.name || "Security device"}</span><span className="text-amber-200">Offline</span></Link>)}{batteryAlerts.map(({device:d,value},i)=><Link key={"battery-"+String(d.device_id||i)} href={"/devices?deviceId="+encodeURIComponent(String(d.device_id||d.deviceId))} className="flex justify-between rounded-lg bg-white/[0.035] p-3 text-sm"><span>{d.name || "Access device"}</span><span className="text-amber-200">Last reported battery {value}%</span></Link>)}{cameraOffline.map(c=><Link key={c.id} href={"/cameras?cameraId="+encodeURIComponent(c.id)} className="flex justify-between rounded-lg bg-white/[0.035] p-3 text-sm"><span>{c.name}</span><span className="text-amber-200">Unavailable</span></Link>)}</div> : <p className="mt-2 text-xs text-white/55">{loading || !data || unavailable ? "Attention status is incomplete." : "No offline or degraded devices reported by the loaded sources."}</p>}</section>
           </> : null}
           {canDevices ? <section className="rounded-xl border border-white/10 p-4"><div className="flex justify-between items-center"><h2 className="text-sm font-medium">Access points</h2>{section==="overview"?<button type="button" className="text-xs text-sky-200" onClick={()=>setSection("access")}>View all</button>:null}</div><div className="mt-3 divide-y divide-white/5">{access?.map(d=><Link key={String(d.device_id||d.deviceId)} href={"/devices?deviceId="+encodeURIComponent(String(d.device_id||d.deviceId))} className="flex items-center gap-3 py-3 text-sm"><KeyRound size={18} className="text-sky-200"/><span className="flex-1">{d.name||"Access device"}<small className="block text-white/50">{d.room_name||"Location not assigned"}</small></span><ChevronRight size={16}/></Link>)}{!access?.length?<p className="text-xs text-white/55">{access===null?"Access information unavailable.":"No access points reported."}</p>:null}</div></section>:null}
-          {section==="overview" ? <section className="rounded-xl border border-white/10 p-4"><h2 className="text-sm font-medium">Recent security activity</h2><p className="mt-2 text-xs text-white/55">Security-specific activity is not loaded in this overview yet.</p>{allowed("activity")?<Link href="/activity" className="mt-3 inline-block text-xs text-sky-200">View authorized activity</Link>:null}</section>:null}
+          {section==="overview" ? <section className="rounded-xl border border-white/10 p-4"><h2 className="text-sm font-medium">Recent security activity</h2>{data?.events?.length ? <div className="mt-3 divide-y divide-white/5">{data.events.slice(0,8).map(event=><div key={event.id} className="flex items-start gap-3 py-3"><ShieldCheck size={16} className="mt-1 text-sky-200"/><div className="min-w-0 flex-1"><p className="text-sm">{event.title}</p><p className="text-xs text-white/55">{event.description}</p></div><time className="text-xs text-white/50" dateTime={event.occurred_at}>{new Date(event.occurred_at).toLocaleString()}</time></div>)}</div> : <p className="mt-2 text-xs text-white/55">{data?.events===null||!data?"Security activity unavailable.":"No security or visitor events in the returned activity feed."}</p>}{allowed("activity")?<Link href="/activity" className="mt-3 inline-block text-xs text-sky-200">View authorized activity</Link>:null}</section>:null}
           <Link href="/ai?module=security" className="flex items-center justify-between rounded-xl border border-white/10 bg-[#142231] p-4 text-sm"><span>Ask Oyi about security</span><ChevronRight size={16}/></Link>
         </div>
       </ConsumerShell>
