@@ -214,3 +214,13 @@
   .oyi-ac-remote button:disabled { opacity:.45; }
   .oyi-ac-remote button:focus-visible { outline:2px solid #9bcaff; outline-offset:2px; }
 }
+
+/* Security overview adopts the existing workspace rail at desktop widths. */
+@media(min-width:1024px) {
+ .oyi-security-shell main { left:var(--physical-left); background:#0b1420; }
+ .oyi-security-shell main > .fixed { display:none; }
+ .oyi-security-shell main > .relative.z-10 { padding-top:84px!important; padding-bottom:24px!important; }
+ .oyi-security-shell main > nav,.oyi-security-shell main > .fixed.bottom-0 { display:none; }
+ .oyi-security-shell .oyi-ambient-bg { display:none; }
+ .oyi-security-shell a:focus-visible,.oyi-security-shell button:focus-visible { outline:2px solid #9bcaff; outline-offset:3px; }
+}
