@@ -39,7 +39,7 @@ import LayoutWrapper from "@/app/components/LayoutWrapper";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import BottomNav from "@/app/components/BottomNav";
-import { OyiComposer, createOyiLiveVoiceSession, OyiLiveVoiceHub, type OyiLiveVoiceSnapshot, type OyiVoiceAdapter } from "oyi-interaction";
+import { OyiConfirmation, confirmationProposal, OyiComposer, createOyiLiveVoiceSession, OyiLiveVoiceHub, type OyiLiveVoiceSnapshot, type OyiVoiceAdapter } from "oyi-interaction";
 import { createConsumerVoiceAdapter } from "@/oyi/consumerVoiceAdapter";
 import { createConsumerSpeechOutput } from "@/oyi/consumerSpeechOutput";
 import useAuth from "@/hooks/useAuth";
@@ -47,7 +47,7 @@ import useActiveContext from "@/hooks/useActiveContext";
 import { deviceService, type IrProfileOption } from "@/services/deviceService";
 import { aiService } from "@/services/aiService";
 import { loadOyiCoreExecutionHistory } from "@/services/oyiCoreRuntimeService";
-import { oyiService } from "@/services/oyiService";
+import { oyiService, normalizeOyiActiveWorkflow, isTerminalOyiWorkflowStatus, type OyiActiveWorkflow } from "@/services/oyiService";
 import { sceneService } from "@/services/sceneService";
 import { getSocket } from "@/services/socket";
 import { useRuntimeIntelligenceStore } from "@/store/useRuntimeIntelligenceStore";
@@ -1867,6 +1867,9 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
   const [conversationState, setConversationState] = useState<"idle" | "thinking" | "done" | "error">("idle");
   const [conversationLines, setConversationLines] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [conversationThreadId, setConversationThreadId] = useState<string | null>(null);
+  const [pendingProposal, setPendingProposal] = useState<{ confirmation: Record<string, any>; workflow: OyiActiveWorkflow; threadId: string; target: DrawerConversationTarget } | null>(null);
+  const [confirmationBlocked, setConfirmationBlocked] = useState(false);
+  const pendingProposalRef = useRef<typeof pendingProposal>(null);
   const [conversationRestoring, setConversationRestoring] = useState(false);
   const [contextualActions, setContextualActions] = useState<Array<{ label: string; action: () => void }>>([]);
   const [voiceMode, setVoiceMode] = useState<"idle" | "recording">("idle");
@@ -2258,6 +2261,8 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
         const messages = await oyiService.getThreadMessages(match.id);
         if (cancelled) return;
         if (messages.ok === false || messages.thread?.id !== match.id) return;
+        const restored = normalizeOyiActiveWorkflow(messages.thread?.active_workflow || match.active_workflow);
+        if (restored && !isTerminalOyiWorkflowStatus(restored.status)) { setConfirmationBlocked(true); setVoiceHint("An earlier action needs review. Open its conversation in Home before continuing."); }
         setConversationThreadId(match.id);
         setConversationLines(messageLinesFromThread(messages.messages || []));
       } catch {
@@ -2332,14 +2337,16 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     }
   }
 
-  async function submitDeviceConversation(prompt: string) {
+  async function submitDeviceConversation(prompt: string, decision?: "confirm" | "cancel") {
     const message = String(prompt || "").trim();
+    const proposal = pendingProposalRef.current;
+    if (confirmationBlocked || (proposal && !decision) || (decision && !proposal)) return;
     if (!message || busy || submittingRef.current || conversationState === "thinking" || conversationRestoring || voiceMode === "recording" || !navigator.onLine || !activeContext.ready) return;
     submittingRef.current = true;
     const explicitChannel = /\bchannel\s+(\d+)\b/i.exec(message);
     const channelIndex = explicitChannel ? Number(explicitChannel[1])-1 : -1;
     if (explicitChannel && (channelIndex < 0 || channelIndex >= gangCount || !switchCommandCodes(device,state,runtime)[channelIndex])) { submittingRef.current=false; setVoiceHint("That channel is not available on this device."); return; }
-    const targetContract = explicitChannel ? drawerTargetForChannel(channelIndex) : {
+    const targetContract = decision && proposal ? proposal.target : explicitChannel ? drawerTargetForChannel(channelIndex) : {
       object_type: "device" as const,
       canonical_id: String(pickDbId(device) || "").trim(),
       parent_device_id: null,
@@ -2350,7 +2357,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
       context_version: 1,
     };
     const activeDrawerContext = makeDrawerIntelligenceContext(targetContract);
-    const intentHint = /\b(turn|switch|power|set|dim|lock|unlock|open|close)\b/i.test(message) ? undefined : intentHintForPrompt(message);
+    const intentHint = decision || /\b(turn|switch|power|set|dim|lock|unlock|open|close)\b/i.test(message) ? undefined : intentHintForPrompt(message);
     const submittedTarget = {
       target_type: targetContract.object_type,
       target_id: targetContract.canonical_id,
@@ -2410,7 +2417,8 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
       const response = await aiService.chat(message, {
         surface: "consumer",
         module: "device_drawer",
-        thread_id: conversationThreadId || undefined,
+        thread_id: decision && proposal ? proposal.threadId : conversationThreadId || undefined,
+        ...(decision && proposal ? { workflow_id: proposal.workflow.workflow_id, active_workflow: proposal.workflow } : {}),
         estate_id: activeContext.estate_id || user?.estate_id || null,
         home_id: activeContext.home_id || user?.home_id || null,
         operational_object: submittedObject,
@@ -2447,6 +2455,18 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
       });
       stageTimers.forEach((timer) => window.clearTimeout(timer));
       if (response.thread_id) setConversationThreadId(String(response.thread_id));
+      const workflow = normalizeOyiActiveWorkflow(response.active_workflow);
+      const confirmation = response.confirmations?.[0];
+      const requiresApproval = response.requiresConfirmation || Boolean(confirmation) || workflow?.status === "awaiting_confirmation";
+      if (requiresApproval) {
+        liveSessionRef.current?.end();
+        const threadId = response.thread_id || conversationThreadId;
+        if (workflow && threadId && confirmation && response.confirmations?.length === 1 && !decision && workflow.target_id && [targetContract.canonical_id, targetContract.parent_device_id].includes(workflow.target_id) && (!targetContract.channel_code || workflow.target_channel_code === targetContract.channel_code)) {
+          const nextProposal = { confirmation, workflow, threadId, target: targetContract };
+          pendingProposalRef.current = nextProposal; setPendingProposal(nextProposal);
+        } else { pendingProposalRef.current = null; setPendingProposal(null); setConfirmationBlocked(true); setVoiceHint("This action needs review in Home. No additional approval will be sent here."); }
+      } else if (decision) { pendingProposalRef.current = null; setPendingProposal(null); if (!workflow || !isTerminalOyiWorkflowStatus(workflow.status)) { setConfirmationBlocked(true); setVoiceHint("Action outcome needs review in Home before continuing."); } }
+      else if (workflow && !isTerminalOyiWorkflowStatus(workflow.status)) { liveSessionRef.current?.end(); setConfirmationBlocked(true); setVoiceHint("Continue this action in Home."); }
       setConversationLines((current) => {
         const next = [...current];
         for (let i = next.length - 1; i >= 0; i -= 1) {
@@ -2462,6 +2482,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
       setSuggestedFollowUps(message);
       return response.reply;
     } catch {
+      if (decision) { pendingProposalRef.current = null; setPendingProposal(null); setConfirmationBlocked(true); setVoiceHint("Approval outcome could not be verified. Review in Home."); }
       stageTimers.forEach((timer) => window.clearTimeout(timer));
       setConversationLines((current) => {
         const next = [...current];
@@ -2546,6 +2567,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
             </div>
           </div>
           {liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={()=>liveSessionRef.current?.end()} onResume={()=>{if(navigator.onLine && !submittingRef.current) liveSessionRef.current?.resume();}}/> : null}
+          {pendingProposal ? <div className="px-4 pb-2"><OyiConfirmation {...confirmationProposal(pendingProposal.confirmation)} disabled={busy || conversationState === "thinking" || !activeContext.ready} onConfirm={() => void submitDeviceConversation("Confirm", "confirm")} onCancel={() => void submitDeviceConversation("Cancel", "cancel")}/></div> : null}
           <footer className="oyi-device-detail-composer">
             <OyiComposer
               controlsLayout="expanded"
@@ -2555,14 +2577,14 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
               onSubmit={(value) => { void submitDeviceConversation(value); }}
               inputLabel="Message Oyi about this device"
               turnInFlight={conversationState === "thinking"}
-              disabled={busy || conversationRestoring}
+              disabled={busy || conversationRestoring || Boolean(pendingProposal) || confirmationBlocked}
               voiceAvailable={voiceAvailable}
               voiceActive={voiceMode === "recording"}
               voiceElapsedSeconds={voiceSeconds}
               voiceInterim={voiceInterim}
               voiceStopping={voiceStopping}
               liveVoiceActive={liveOpen}
-              onStartLiveVoice={voiceAvailable ? () => { if (!busy && !submittingRef.current && !conversationRestoring && voiceMode !== "recording" && navigator.onLine) liveSessionRef.current?.start(); } : undefined}
+              onStartLiveVoice={voiceAvailable ? () => { if (!busy && !submittingRef.current && !conversationRestoring && !pendingProposalRef.current && !confirmationBlocked && voiceMode !== "recording" && navigator.onLine) liveSessionRef.current?.start(); } : undefined}
               onEndLiveVoice={() => liveSessionRef.current?.end()}
               onStartVoice={startVoiceCapture}
               onStopVoice={stopVoiceCapture}
