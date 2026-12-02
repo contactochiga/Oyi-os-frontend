@@ -19,7 +19,7 @@ const friendlyError = (value: unknown) => {
 const eventLabel = (event: CameraEvent | CameraDetection) => String(event.type || "Camera activity").replace(/[_-]/g, " ").replace(/\b\w/g, (x) => x.toUpperCase());
 const activityTime = (item: CameraEvent | CameraDetection) => ("sourceTimestamp" in item ? item.sourceTimestamp : null) || ("observedAt" in item ? item.observedAt : null) || item.createdAt || new Date(0).toISOString();
 
-export default function CameraWorkspace({homeId,estateId}:{homeId:string;estateId:string}) {
+export default function CameraWorkspace({homeId,estateId,onCameraSelected}:{homeId:string;estateId:string;onCameraSelected?:(id:string|null)=>void}) {
   const active=useActiveContext();
   const {user}=useAuth();
   const ready=Boolean(user?.id && hasPermission(user,"cameras.view") && active.ready && !active.switching && active.home_id===homeId && active.estate_id===estateId);
@@ -51,6 +51,7 @@ export default function CameraWorkspace({homeId,estateId}:{homeId:string;estateI
 
   const selected = useMemo(() => cameras.find((camera) => camera.id === selectedId) || null, [cameras, selectedId]);
   const selectedCameraId = ready ? selected?.id || null : null;
+  useEffect(()=>{onCameraSelected?.(selectedCameraId);},[selectedCameraId,onCameraSelected]);
   useEffect(() => {
     mediaSequence.current++;setActivity([]);setMedia([]);setActivityError(false);setActivityLoading(Boolean(selectedCameraId));
     if (!selectedCameraId) return;
