@@ -88,12 +88,15 @@ export const visitorService = {
    * OPTIONAL (only if you add backend route later)
    * GET /visitors/mine
    */
-  async listMine() {
+  async listMine(options: { strict?: boolean } = {}) {
     try {
       const res = await API.get("/visitors/mine");
       // accept either { items: [] } or raw []
-      return (res.data?.items || res.data || []) as VisitorAccess[];
-    } catch {
+      const rows = res.data?.items || res.data;
+      if (!Array.isArray(rows)) { if (options.strict) throw new Error("Visitor records unavailable."); return []; }
+      return rows as VisitorAccess[];
+    } catch (error) {
+      if (options.strict) throw new Error(pickError(error, "Visitor records unavailable."));
       // If route doesn't exist yet, don't break UI
       return [] as VisitorAccess[];
     }
