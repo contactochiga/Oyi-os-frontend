@@ -1434,10 +1434,11 @@ function OyiAiCommandCenterContent() {
     </div>
   );
   const renderMessage = (message: AiMessage) => {
+    const displayContent = message.role === "assistant" && desktop && /^I understand the request, but Oyi does not have an enabled governed capability for it on this surface yet\.?$/i.test(message.content.trim()) ? "I can’t help with that request just yet." : message.content;
                   return (
                   <article key={message.id} className="oyi-reference-message" data-role={message.role}>
                     <div className="oyi-reference-message-body">
-                      {message.pending ? <OyiNotice>{message.content}</OyiNotice> : <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{ kind: message.role === "user" ? "user_final" : message.state === "clarification_required" ? "clarification" : "oyi_response", text: message.content }]} />}
+                      {message.pending ? <OyiNotice>{message.content}</OyiNotice> : <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{ kind: message.role === "user" ? "user_final" : message.state === "clarification_required" ? "clarification" : "oyi_response", text: displayContent }]} />}
                       {!message.pending && message.role === "assistant" && (message.persistence_saved === false || message.warnings?.some((warning) => /not saved|history/i.test(warning))) ? (
                         <OyiNotice tone="warning">This response could not be saved to History.</OyiNotice>
                       ) : null}
@@ -1472,8 +1473,8 @@ function OyiAiCommandCenterContent() {
                       {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={busy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
                       {message.role === "assistant" && !message.pending ? (
                         <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/[0.055] pt-2">
-                          <button type="button" onClick={() => void copyResponse(message.content)} className="grid h-7 w-7 place-items-center rounded-full text-white/30 transition hover:bg-white/[0.055] hover:text-white/72 active:scale-95" aria-label="Copy Oyi response"><Copy className="h-3.5 w-3.5" /></button>
-                          <button type="button" onClick={() => speakResponse(message.content)} className="grid h-7 w-7 place-items-center rounded-full text-white/30 transition hover:bg-white/[0.055] hover:text-white/72 active:scale-95" aria-label="Listen to Oyi response"><Volume2 className="h-3.5 w-3.5" /></button>
+                          <button type="button" onClick={() => void copyResponse(displayContent)} className="grid h-7 w-7 place-items-center rounded-full text-white/30 transition hover:bg-white/[0.055] hover:text-white/72 active:scale-95" aria-label="Copy Oyi response"><Copy className="h-3.5 w-3.5" /></button>
+                          <button type="button" onClick={() => speakResponse(displayContent)} className="grid h-7 w-7 place-items-center rounded-full text-white/30 transition hover:bg-white/[0.055] hover:text-white/72 active:scale-95" aria-label="Listen to Oyi response"><Volume2 className="h-3.5 w-3.5" /></button>
                           <button type="button" onClick={() => markHelpful(message)} className={`grid h-7 w-7 place-items-center rounded-full transition hover:bg-white/[0.055] active:scale-95 ${helpfulResponses[message.id] ? "text-sky-200" : "text-white/30 hover:text-white/72"}`} aria-label="Mark Oyi response helpful"><ThumbsUp className={`h-3.5 w-3.5 ${helpfulResponses[message.id] ? "fill-current" : ""}`} /></button>
                         </div>
                       ) : null}
@@ -1494,7 +1495,10 @@ function OyiAiCommandCenterContent() {
             <div className="oyi-desktop-menu-items">{moreLinks.map((item) => <a key={item.label} href={item.href}>{item.label}</a>)}</div>
           </details>
         </div>
-        {user ? <a className="oyi-desktop-nav-link oyi-desktop-account" href="/profile" title="Account and settings" aria-label="Account and settings"><UserRound size={20} /></a> : null}
+        {user ? <details className="oyi-desktop-menu oyi-desktop-account" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }} onKeyDown={(event) => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
+          <summary className="oyi-desktop-nav-link" title="Account and settings" aria-label="Account and settings"><UserRound size={20} /></summary>
+          <div className="oyi-desktop-menu-items"><a href="/profile">My profile &amp; home access</a><a href="/settings">Settings</a>{moduleLink("maintenance") ? <a href="/support">Help &amp; support</a> : null}</div>
+        </details> : null}
       </nav> : null}
       <OyiShell
         label="Oyi conversation"
