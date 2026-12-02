@@ -155,7 +155,7 @@
   .oyi-device-detail-panel { height:100%; max-height:none; max-width:none; margin:0; border:0; border-radius:0; background:#0b1420; }
   .oyi-device-detail-body { width:100%; max-width:760px; margin-inline:auto; padding:16px 24px 24px; }
   .oyi-device-detail-composer { position:static; width:100%; max-width:760px; margin-inline:auto; padding:12px 24px 30px; background:transparent; }
-  .oyi-device-detail-awareness[data-has-response="false"] { display:none; }
+  .oyi-device-detail-awareness[data-has-response="false"] { padding:10px 12px; margin-bottom:12px; }
   .oyi-device-detail-actions { gap:6px; }
   .oyi-device-detail-actions button { background:transparent; border-color:rgba(255,255,255,.09); color:#b9cce2; }
 }
