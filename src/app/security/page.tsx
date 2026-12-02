@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import DoorPanel from "@/app/components/remotes/DoorPanel";
+import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import useActiveContext from "@/hooks/useActiveContext";
@@ -87,9 +88,10 @@ export default function SecurityPage() {
           </> : null}
           {selectedAccess ? <section className="rounded-xl border border-white/10 p-3"><div className="mb-3 flex items-center justify-between"><div><h2 className="text-lg font-medium">{selectedAccess.name||"Access point"}</h2><p className="text-xs text-white/55">{selectedAccess.room_name||"Location not assigned"}</p></div><button type="button" className="rounded-lg border border-white/10 px-3 py-2 text-xs" onClick={()=>setSelection(null)}>Close</button></div><DoorPanel key={scope+selection?.id} deviceId={String(selectedAccess.device_id||selectedAccess.deviceId)}/></section> : canDevices ? <section className="rounded-xl border border-white/10 p-4"><div className="flex justify-between items-center"><h2 className="text-sm font-medium">Access points</h2>{section==="overview"?<button type="button" className="text-xs text-sky-200" onClick={()=>setSection("access")}>View all</button>:null}</div><div className="mt-3 divide-y divide-white/5">{access?.map(d=><button type="button" key={String(d.device_id||d.deviceId)} onClick={()=>{setSection("access");setSelection({scope,id:String(d.device_id||d.deviceId)});}} className="flex w-full text-left items-center gap-3 py-3 text-sm"><KeyRound size={18} className="text-sky-200"/><span className="flex-1">{d.name||"Access device"}<small className="block text-white/50">{d.room_name||"Location not assigned"} · {d.canonical_state?.lockState === "locked" ? "Last reported locked" : d.canonical_state?.lockState === "unlocked" ? "Last reported unlocked" : "Lock state unverified"}{batteryAlerts.find(a=>a.device===d) ? " · Low battery" : ""}</small></span><ChevronRight size={16}/></button>)}{!access?.length?<p className="text-xs text-white/55">{access===null?"Access information unavailable.":"No access points reported."}</p>:null}</div></section>:null}
           {section==="overview" ? <section className="rounded-xl border border-white/10 p-4"><h2 className="text-sm font-medium">Recent security activity</h2>{data?.events?.length ? <div className="mt-3 divide-y divide-white/5">{data.events.slice(0,8).map(event=><div key={event.id} className="flex items-start gap-3 py-3"><ShieldCheck size={16} className="mt-1 text-sky-200"/><div className="min-w-0 flex-1"><p className="text-sm">{event.title}</p><p className="text-xs text-white/55">{event.description}</p></div><time className="text-xs text-white/50" dateTime={event.occurred_at}>{new Date(event.occurred_at).toLocaleString()}</time></div>)}</div> : <p className="mt-2 text-xs text-white/55">{data?.events===null||!data?"Security activity unavailable.":"No security or visitor events in the returned activity feed."}</p>}{allowed("activity")?<Link href="/activity" className="mt-3 inline-block text-xs text-sky-200">View authorized activity</Link>:null}</section>:null}
-          <Link href="/ai?module=security" className="flex items-center justify-between rounded-xl border border-white/10 bg-[#142231] p-4 text-sm"><span>Ask Oyi about security</span><ChevronRight size={16}/></Link>
+          
         </div>
       </ConsumerShell>
+      {ready ? <OyiConversationWorkspace key={scope} embedded /> : null}
     </div>
   </PhysicalWorkspaceChrome>;
 }
