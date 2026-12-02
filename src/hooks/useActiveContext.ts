@@ -255,10 +255,19 @@ export default function useActiveContext() {
   }, [refresh, user?.estate_id, user?.home_id]);
 
   const selectContext = useCallback(
-    async (next: AvailableHomeContext) => {
+    async (next: AvailableHomeContext, options?: { requireBackendConfirmation?: boolean }) => {
       if (!next?.home_id) return { ok: false, error: "home_id_missing" };
       setSelecting(true);
       setSwitchingFlag(true);
+      if (options?.requireBackendConfirmation) {
+        try {
+          await API.post("/me/context/select", { home_id: next.home_id });
+        } catch (err: any) {
+          setSelecting(false);
+          setSwitchingFlag(false);
+          return { ok: false, error: err?.response?.data?.error || "context_select_failed" };
+        }
+      }
       rememberContext(next);
       setContext((previous) => ({
         ...previous,
@@ -282,7 +291,7 @@ export default function useActiveContext() {
       }));
 
       try {
-        await API.post("/me/context/select", { home_id: next.home_id });
+        if (!options?.requireBackendConfirmation) await API.post("/me/context/select", { home_id: next.home_id });
         sharedContextLoadedAt = 0;
         await loadSharedContext(true).then(setContext);
         if (typeof window !== "undefined") window.dispatchEvent(new Event("oyi:context-changed"));
