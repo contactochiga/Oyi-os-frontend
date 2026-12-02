@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import RuntimeExplainabilityCard from "@/app/components/runtime/RuntimeExplainabilityCard";
 import {
@@ -148,7 +148,7 @@ function Pill({ className = "", children }: { className?: string; children: any 
 // -------------------------------
 // Page (ONLY ONE DEFAULT EXPORT)
 // -------------------------------
-export default function VisitorsWorkspace({ embedded = false, homeId, estateId }: { embedded?: boolean; homeId?: string; estateId?: string }) {
+export default function VisitorsWorkspace({ embedded = false, homeId, estateId, onVisitorSelected }: { embedded?: boolean; homeId?: string; estateId?: string; onVisitorSelected?: (id: string | null)=>void }) {
   // form (same logic)
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -260,8 +260,12 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
     }
   }
 
+  const detailSequence = useRef(0);
+  function closeVisitorInfo(){detailSequence.current++;setOpenInfo(false);setInfoItem(null);onVisitorSelected?.(null);}
   async function openVisitorInfo(id: string) {
     if (embedded && !items.some(v=>v.id===id && v.home_id===homeId && v.estate_id===estateId)) return;
+    const ticket=++detailSequence.current;
+    onVisitorSelected?.(null);
     setOpenInfo(true);
     setInfoLoading(true);
     setInfoErr(null);
@@ -270,19 +274,20 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
 
     try {
       const res: any = await visitorService.getInfo(id);
+      if(ticket!==detailSequence.current)return;
       if (res?.error) {
         setInfoErr(String(res.error));
         return;
       }
       if (embedded && (res?.visitor?.home_id!==homeId || res?.visitor?.estate_id!==estateId)) { setInfoErr("Visitor context could not be verified."); return; }
       setInfoItem(res?.visitor || null);
-      if (embedded) return;
+      if (embedded) { if(res?.visitor?.id===id)onVisitorSelected?.(id); return; }
       const runtime = await loadOyiCoreExecutionHistory({ limit: 8, action: "visitor" }).catch(() => []);
       setVisitorExecutions(Array.isArray(runtime) ? runtime : []);
     } catch (e: any) {
-      setInfoErr(e?.message || "Failed to load visitor info");
+      if(ticket===detailSequence.current)setInfoErr(e?.message || "Failed to load visitor info");
     } finally {
-      setInfoLoading(false);
+      if(ticket===detailSequence.current)setInfoLoading(false);
     }
   }
 
@@ -419,7 +424,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
           type="button"
           onClick={() => setTab("all")}
           className={`rounded-xl px-3 py-1.5 text-[12px] transition ${
-            tab === "all" ? "bg-white text-black" : "text-white/70 hover:bg-white/10"
+            tab === "all" ? "bg-[#254565] text-sky-100" : "text-white/70 hover:bg-white/10"
           }`}
         >
           All
@@ -429,7 +434,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
           type="button"
           onClick={() => setTab("pending")}
           className={`rounded-xl px-3 py-1.5 text-[12px] transition inline-flex items-center justify-center gap-2 ${
-            tab === "pending" ? "bg-white text-black" : "text-white/70 hover:bg-white/10"
+            tab === "pending" ? "bg-[#254565] text-sky-100" : "text-white/70 hover:bg-white/10"
           }`}
         >
           Pending
@@ -444,7 +449,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
           type="button"
           onClick={() => setTab("active")}
           className={`rounded-xl px-3 py-1.5 text-[12px] transition ${
-            tab === "active" ? "bg-white text-black" : "text-white/70 hover:bg-white/10"
+            tab === "active" ? "bg-[#254565] text-sky-100" : "text-white/70 hover:bg-white/10"
           }`}
         >
           Active
@@ -467,7 +472,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
               : "No visitors yet."}
           </div>
         ) : (
-          <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+          <div className={embedded?"grid gap-2":"grid gap-3 lg:grid-cols-2 xl:grid-cols-3"}>
             {sortedTabItems.slice(0, 50).map((v) => (
               <VisitorCard
                 key={v.id}
@@ -488,7 +493,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
           />
           <div className="absolute left-0 right-0 top-16 px-4">
             <div className="max-w-xl mx-auto">
-              <div className="rounded-3xl border border-white/10 bg-zinc-950 overflow-hidden">
+              <div className="rounded-3xl border border-white/10 bg-[#101e2d] shadow-2xl overflow-hidden">
                 <div className="px-4 py-3 border-b border-white/10 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-white">Register New Visitor</div>
@@ -512,7 +517,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Enter visitor name"
-                      className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none"
+                      className="w-full rounded-2xl bg-[#0b1420] border border-white/15 px-4 py-3 text-sm text-white placeholder-white/30 outline-none"
                       disabled={creating}
                     />
                   </div>
@@ -523,7 +528,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="e.g. 08012345678"
-                      className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none"
+                      className="w-full rounded-2xl bg-[#0b1420] border border-white/15 px-4 py-3 text-sm text-white placeholder-white/30 outline-none"
                       disabled={creating}
                     />
                   </div>
@@ -534,7 +539,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
                       value={purpose}
                       onChange={(e) => setPurpose(e.target.value)}
                       placeholder="e.g., Delivery, Personal visit"
-                      className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none"
+                      className="w-full rounded-2xl bg-[#0b1420] border border-white/15 px-4 py-3 text-sm text-white placeholder-white/30 outline-none"
                       disabled={creating}
                     />
                   </div>
@@ -545,7 +550,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
                       <select
                         value={mode}
                         onChange={(e) => setMode(e.target.value as any)}
-                        className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white outline-none"
+                        className="w-full rounded-2xl bg-[#0b1420] border border-white/15 px-4 py-3 text-sm text-white outline-none"
                         disabled={creating}
                       >
                         <option value="code">Access Code</option>
@@ -558,7 +563,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
                       <select
                         value={expiresHours}
                         onChange={(e) => setExpiresHours(Number(e.target.value))}
-                        className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white outline-none"
+                        className="w-full rounded-2xl bg-[#0b1420] border border-white/15 px-4 py-3 text-sm text-white outline-none"
                         disabled={creating}
                       >
                         <option value={1}>1 hour</option>
@@ -583,7 +588,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
                     <button
                       onClick={createVisitor}
                       disabled={!canCreate || creating}
-                      className="flex-1 py-3 rounded-2xl bg-white text-black text-sm font-semibold hover:opacity-90 disabled:opacity-40 transition"
+                      className="flex-1 py-3 rounded-2xl bg-[#254565] text-sky-100 text-sm font-semibold hover:opacity-90 disabled:opacity-40 transition"
                       type="button"
                     >
                       {creating ? "Submitting…" : "Submit Request"}
@@ -598,14 +603,14 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
 
       {/* Info modal */}
       {openInfo && (
-        <div className="fixed inset-0 z-[120]">
+        <div className={embedded?"relative":"fixed inset-0 z-[120]"}>
           <div
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-            onClick={() => setOpenInfo(false)}
+            className={embedded?"hidden":"absolute inset-0 bg-black/70 backdrop-blur-sm"}
+            onClick={closeVisitorInfo}
           />
-          <div className="absolute left-0 right-0 top-20 px-4">
+          <div className={embedded?"relative":"absolute left-0 right-0 top-20 px-4"}>
             <div className="max-w-3xl mx-auto">
-              <div className="rounded-3xl border border-white/10 bg-zinc-950 overflow-hidden">
+              <div className="rounded-3xl border border-white/10 bg-[#101e2d] shadow-2xl overflow-hidden">
                 <div className="px-4 py-3 border-b border-white/10 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-sm font-medium text-white truncate">Visitor</div>
@@ -614,7 +619,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
 
                   <button
                     className="rounded-xl px-2 py-1 text-white/70 hover:bg-white/5"
-                    onClick={() => setOpenInfo(false)}
+                    onClick={closeVisitorInfo}
                     aria-label="Close"
                     type="button"
                   >
@@ -634,13 +639,13 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
                     </div>
                   ) : infoItem ? (
                     <div className="space-y-3">
-                      <RuntimeExplainabilityCard
+                      {!embedded ? <RuntimeExplainabilityCard
                         heading={`${infoItem.visitor_name || "Visitor"} execution timeline`}
                         summary="Arrival, verification, approval chain, and departure are paired with runtime history when available."
                         awareness={latestAwareness}
                         recommendation={latestRecommendations[0] || null}
                         executionHistory={visitorExecutions}
-                      />
+                      /> : null}
 
                       <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
                         <div className="text-[11px] text-white/40">Name</div>
@@ -691,8 +696,8 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
                         </button>
 
                         <button
-                          onClick={() => setOpenInfo(false)}
-                          className="flex-1 py-3 rounded-2xl bg-white text-black text-sm font-medium hover:opacity-90 transition"
+                          onClick={closeVisitorInfo}
+                          className="flex-1 py-3 rounded-2xl bg-[#254565] text-sky-100 text-sm font-medium hover:opacity-90 transition"
                           type="button"
                         >
                           Done
