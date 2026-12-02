@@ -17,7 +17,15 @@ export type HomeAccessMember = {
 };
 
 export const homeAccessService = {
+  async getHomeMemberships(homeId:string):Promise<{members:HomeAccessMember[];canManage:boolean}> {
+    if(!homeId)throw new Error("Home context required.");
+    const res=await API.get("/home/members");
+    const data=res.data;
+    if(data?.home_id!==homeId || !Array.isArray(data?.users) || data.users.some((m:HomeAccessMember)=>m.home_id!==homeId))throw new Error("Home membership scope could not be verified.");
+    return {members:data.users,canManage:data.can_manage===true};
+  },
   async listHomeUsers(_homeId?: string, options: {strict?:boolean} = {}): Promise<HomeAccessMember[]> {
+    if(options.strict && _homeId)return (await this.getHomeMemberships(_homeId)).members;
     const res = await API.get("/home/members");
     if (options.strict && !Array.isArray(res.data?.users)) throw new Error("Home membership records unavailable.");
     return Array.isArray(res.data?.users) ? (res.data.users as HomeAccessMember[]) : [];
