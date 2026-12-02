@@ -39,7 +39,9 @@ import LayoutWrapper from "@/app/components/LayoutWrapper";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import BottomNav from "@/app/components/BottomNav";
-import { OyiComposer } from "oyi-interaction";
+import { OyiComposer, createOyiLiveVoiceSession, OyiLiveVoiceHub, type OyiLiveVoiceSnapshot, type OyiVoiceAdapter } from "oyi-interaction";
+import { createConsumerVoiceAdapter } from "@/oyi/consumerVoiceAdapter";
+import { createConsumerSpeechOutput } from "@/oyi/consumerSpeechOutput";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import { deviceService, type IrProfileOption } from "@/services/deviceService";
@@ -1722,7 +1724,7 @@ export default function DeviceClient() {
 
         {addDeviceOpen ? <AddDeviceSheet tab={addDeviceTab} setTab={setAddDeviceTab} discovering={discovering} binding={binding} discovered={discovered} providerDevices={providerDevices} selectedDiscover={selectedDiscover} selectedCount={selectedDiscoveryIds.length} bindRoom={bindRoom} setBindRoom={setBindRoom} setSelectedDiscover={setSelectedDiscover} onClose={() => setAddDeviceOpen(false)} onScan={refreshDiscovery} onBind={bindSelectedDevices} /> : null}
         {assignDevice ? <UnassignedDeviceSheet device={assignDevice} room={assignRoom} setRoom={setAssignRoom} binding={binding} onClose={() => setAssignDevice(null)} onAssign={assignListedDevice} /> : null}
-        {sheetOpen && sheetDevice ? <DeviceModalRouter device={sheetDevice} state={stateMap[String(pickDbId(sheetDevice))] || {}} runtime={runtimeMap[String(pickDbId(sheetDevice))] || null} switchCommands={switchCommands} busy={busyId === String(pickDbId(sheetDevice))} awareness={latestAwareness} recommendation={latestRecommendations[0] || null} onClose={() => setSheetOpen(false)} onToggleGang={toggleGang} onPower={toggleMasterPower} onCommand={sendDeviceCommand} onTool={(kind, device) => setTool({ kind, device })} onCreateScene={(device) => router.push(`/scenes?create=scene&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onCreateAutomation={(device) => router.push(`/scenes?tab=automations&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onBindIrAppliance={bindIrAppliance} /> : null}
+        {sheetOpen && sheetDevice ? <DeviceModalRouter key={`${estateId}:${homeId}:${pickDbId(sheetDevice)}`} device={sheetDevice} state={stateMap[String(pickDbId(sheetDevice))] || {}} runtime={runtimeMap[String(pickDbId(sheetDevice))] || null} switchCommands={switchCommands} busy={busyId === String(pickDbId(sheetDevice))} awareness={latestAwareness} recommendation={latestRecommendations[0] || null} onClose={() => setSheetOpen(false)} onToggleGang={toggleGang} onPower={toggleMasterPower} onCommand={sendDeviceCommand} onTool={(kind, device) => setTool({ kind, device })} onCreateScene={(device) => router.push(`/scenes?create=scene&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onCreateAutomation={(device) => router.push(`/scenes?tab=automations&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onBindIrAppliance={bindIrAppliance} /> : null}
         {tool ? <DeviceToolSheet kind={tool.kind} device={tool.device} runtime={runtimeMap[String(pickDbId(tool.device))] || null} executionHistory={deviceExecutions} busy={busyId === String(pickDbId(tool.device))} onClose={() => setTool(null)} onTimer={(command, patch) => sendDeviceCommand(tool.device, command, patch)} onSchedule={(input) => saveDeviceSchedule(tool.device, input)} onSettings={async ({ favorite, room }) => {
           const id = String(pickDbId(tool.device) || "");
           if (!id) return;
@@ -1871,7 +1873,15 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
   const [voiceSeconds, setVoiceSeconds] = useState(0);
   const voiceDraftBeforeCapture = useRef("");
   const [voiceHint, setVoiceHint] = useState("");
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<OyiVoiceAdapter | null>(null);
+  const [voiceAvailable, setVoiceAvailable] = useState(false);
+  const [voiceInterim, setVoiceInterim] = useState("");
+  const [voiceStopping, setVoiceStopping] = useState(false);
+  const [liveVoice, setLiveVoice] = useState<OyiLiveVoiceSnapshot>({phase:"closed",caption:"",requestPending:false});
+  const liveSessionRef = useRef<ReturnType<typeof createOyiLiveVoiceSession> | null>(null);
+  const liveSubmitRef = useRef<(text:string)=>Promise<string>>(async()=>{throw new Error("Conversation unavailable");});
+  const submittingRef = useRef(false);
+  const liveOpen = liveVoice.phase !== "closed";
   const timerRef = useRef<number | null>(null);
   const baseRenderer = deviceRendererKind(device, runtime);
   const learnedProfile = learnedIrTemplate(device);
@@ -2188,73 +2198,42 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     onToggleGang(device, gangIndex, next);
   }
 
-  useEffect(() => () => {
-    if (timerRef.current) window.clearInterval(timerRef.current);
-    try { recognitionRef.current?.stop?.(); } catch {}
-  }, []);
-
-  function stopVoiceCapture() {
-    try { recognitionRef.current?.stop?.(); } catch {}
-    recognitionRef.current = null;
-    if (timerRef.current) window.clearInterval(timerRef.current);
-    timerRef.current = null;
-    setVoiceMode("idle");
-  }
-
-  function cancelDeviceVoice() {
-    const recognition = recognitionRef.current;
-    if (recognition) { recognition.onresult = null; recognition.onend = null; recognition.onerror = null; try { recognition.abort(); } catch {} }
-    stopVoiceCapture();
-    setComposerValue(voiceDraftBeforeCapture.current);
-  }
-
+  useEffect(() => {
+    const adapter = createConsumerVoiceAdapter(window);
+    recognitionRef.current = adapter;
+    setVoiceAvailable(adapter.getSnapshot().available);
+    let previous = adapter.getSnapshot();
+    const unsub = adapter.subscribe(next => {
+      const recording = next.permissionState === "prompt" || next.status === "listening" || next.status === "transcribing";
+      setVoiceMode(recording ? "recording" : "idle");
+      setVoiceStopping(next.status === "transcribing" || next.permissionState === "prompt");
+      setVoiceInterim([next.finalTranscript,next.interimTranscript].filter(Boolean).join(" "));
+      setVoiceHint(next.error || "");
+      if (next.status === "listening" && previous.status !== "listening") { setVoiceSeconds(0); timerRef.current = window.setInterval(()=>setVoiceSeconds(v=>v+1),1000); }
+      if (next.status !== "listening" && timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
+      if (next.status === "idle" && next.finalTranscript && previous.status !== "idle") setComposerValue([voiceDraftBeforeCapture.current,next.finalTranscript].filter(Boolean).join(" "));
+      previous = next;
+    });
+    const session = createOyiLiveVoiceSession({input:createConsumerVoiceAdapter(window,{singleUtterance:true}),output:createConsumerSpeechOutput(window),submit:text=>liveSubmitRef.current(text)});
+    liveSessionRef.current = session;
+    const unsubLive = session.subscribe(setLiveVoice);
+    const hidden = () => { if(document.hidden) { session.mute("Live Voice paused while the app is hidden."); adapter.cancelListening(); } };
+    const offline = () => { session.mute("You’re offline. Reconnect before resuming."); adapter.cancelListening(); };
+    document.addEventListener("visibilitychange",hidden); window.addEventListener("offline",offline);
+    return () => { unsub(); unsubLive(); adapter.cancelListening(); session.dispose(); recognitionRef.current=null; liveSessionRef.current=null; if(timerRef.current) window.clearInterval(timerRef.current); document.removeEventListener("visibilitychange",hidden); window.removeEventListener("offline",offline); };
+  }, [activeContext.contextKey, deviceContextId, user?.id]);
+  function stopVoiceCapture() { recognitionRef.current?.stopListening(); }
+  function cancelDeviceVoice() { recognitionRef.current?.cancelListening(); setComposerValue(voiceDraftBeforeCapture.current); }
   function startVoiceCapture() {
-    if (voiceMode === "recording") {
-      stopVoiceCapture();
-      return;
-    }
-    if (typeof window === "undefined") return;
-    setVoiceHint("");
+    if (busy || submittingRef.current || conversationRestoring || liveOpen || !navigator.onLine) return;
     voiceDraftBeforeCapture.current = composerValue;
-    setVoiceSeconds(0);
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setVoiceHint("Voice capture is not available here yet. Type your device request.");
-      return;
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognitionRef.current = recognition;
-      recognition.lang = "en-US";
-      recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
-      recognition.onresult = (event: any) => {
-        const text = Array.from(event?.results || [])
-          .map((result: any) => String(result?.[0]?.transcript || ""))
-          .join(" ")
-          .trim();
-        setComposerValue(text);
-      };
-      recognition.onerror = () => {
-        setVoiceHint("I could not hear clearly. Try again or type your request.");
-        stopVoiceCapture();
-      };
-      recognition.onend = () => {
-        stopVoiceCapture();
-      };
-      setVoiceMode("recording");
-      timerRef.current = window.setInterval(() => {
-        setVoiceSeconds((current) => current + 1);
-
-      }, 1000);
-      recognition.start();
-    } catch {
-      setVoiceHint("Voice capture could not start. Type your device request instead.");
-      stopVoiceCapture();
-    }
+    recognitionRef.current?.startListening();
   }
-
+  useEffect(() => { liveSubmitRef.current = async text => {
+    const reply = await submitDeviceConversation(text);
+    if (!reply) throw new Error("Conversation unavailable");
+    return reply;
+  }; });
   useEffect(() => {
     let cancelled = false;
     async function restoreDeviceConversation() {
@@ -2353,8 +2332,12 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
 
   async function submitDeviceConversation(prompt: string) {
     const message = String(prompt || "").trim();
-    if (!message || busy || conversationState === "thinking" || conversationRestoring || voiceMode === "recording") return;
-    const targetContract = drawerConversationTarget.canonical_id ? drawerConversationTarget : {
+    if (!message || busy || submittingRef.current || conversationState === "thinking" || conversationRestoring || voiceMode === "recording" || !navigator.onLine || !activeContext.ready) return;
+    submittingRef.current = true;
+    const explicitChannel = /\bchannel\s+(\d+)\b/i.exec(message);
+    const channelIndex = explicitChannel ? Number(explicitChannel[1])-1 : -1;
+    if (explicitChannel && (channelIndex < 0 || channelIndex >= gangCount || !switchCommandCodes(device,state,runtime)[channelIndex])) { submittingRef.current=false; setVoiceHint("That channel is not available on this device."); return; }
+    const targetContract = explicitChannel ? drawerTargetForChannel(channelIndex) : {
       object_type: "device" as const,
       canonical_id: String(pickDbId(device) || "").trim(),
       parent_device_id: null,
@@ -2365,7 +2348,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
       context_version: 1,
     };
     const activeDrawerContext = makeDrawerIntelligenceContext(targetContract);
-    const intentHint = intentHintForPrompt(message);
+    const intentHint = /\b(turn|switch|power|set|dim|lock|unlock|open|close)\b/i.test(message) ? undefined : intentHintForPrompt(message);
     const submittedTarget = {
       target_type: targetContract.object_type,
       target_id: targetContract.canonical_id,
@@ -2431,7 +2414,6 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
         operational_object: submittedObject,
         target: submittedTarget,
         intent_hint: intentHint,
-        operation_class_hint: "read",
         scope_mode_hint: "exact_target",
         active_intelligence_context: activeDrawerContext,
         device_id: targetContract.parent_device_id || pickDbId(device),
@@ -2458,8 +2440,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
           visible_state: activeDrawerContext.visible_state,
           immutable_drawer_target: targetContract,
           intent_hint: intentHint,
-          operation_class_hint: "read",
-          scope_mode_hint: "exact_target",
+            scope_mode_hint: "exact_target",
         },
       });
       stageTimers.forEach((timer) => window.clearTimeout(timer));
@@ -2477,6 +2458,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
       });
       setConversationState(response.intent === "error" ? "error" : "done");
       setSuggestedFollowUps(message);
+      return response.reply;
     } catch {
       stageTimers.forEach((timer) => window.clearTimeout(timer));
       setConversationLines((current) => {
@@ -2491,7 +2473,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
         return next;
       });
       setConversationState("error");
-    }
+    } finally { submittingRef.current = false; }
   }
 
   useEffect(() => {
@@ -2561,6 +2543,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
               ))}
             </div>
           </div>
+          {liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={()=>liveSessionRef.current?.end()} onResume={()=>{if(navigator.onLine && !submittingRef.current) liveSessionRef.current?.resume();}}/> : null}
           <footer className="oyi-device-detail-composer">
             <OyiComposer
               controlsLayout="expanded"
@@ -2571,10 +2554,14 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
               inputLabel="Message Oyi about this device"
               turnInFlight={conversationState === "thinking"}
               disabled={busy || conversationRestoring}
-              voiceAvailable={typeof window !== "undefined" && Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)}
+              voiceAvailable={voiceAvailable}
               voiceActive={voiceMode === "recording"}
               voiceElapsedSeconds={voiceSeconds}
-              voiceInterim={composerValue}
+              voiceInterim={voiceInterim}
+              voiceStopping={voiceStopping}
+              liveVoiceActive={liveOpen}
+              onStartLiveVoice={voiceAvailable ? () => { if (!busy && !submittingRef.current && !conversationRestoring && voiceMode !== "recording" && navigator.onLine) liveSessionRef.current?.start(); } : undefined}
+              onEndLiveVoice={() => liveSessionRef.current?.end()}
               onStartVoice={startVoiceCapture}
               onStopVoice={stopVoiceCapture}
               onCancelVoice={cancelDeviceVoice}
