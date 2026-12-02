@@ -132,9 +132,10 @@ try {
       const body = await page.locator("body").innerText();
       assert.doesNotMatch(body, /Living intelligence|How can I help\?|Thinking|Working on your request/);
       assert.equal(await page.locator(".oyi-orb-core").first().evaluate((el) => getComputedStyle(el).animationName), "none");
-      const logo = page.locator('.oyi-shell-rail-start .oyi-orb[data-size="identity"]');
+      const identityRoot = width >= 1024 ? '.oyi-desktop-rail' : '.oyi-shell-rail-start';
+      const logo = page.locator(`${identityRoot} .oyi-orb[data-size="identity"]`);
       assert.equal(await logo.getAttribute('aria-label'), 'Oyi');
-      assert.equal(await page.locator('.oyi-shell-rail-start .oyi-reference-identity').innerText(), 'Oyi', 'no external wordmark');
+      assert.equal(await page.locator(`${identityRoot} .oyi-reference-identity`).innerText(), 'Oyi', 'no external wordmark');
       assert.equal(await page.locator('.oyi-reference-identity > span:not(.oyi-orb)').count(), 0);
       const bounds = await logo.boundingBox();
       const lettering = await logo.locator('.oyi-orb-wordmark').boundingBox();
@@ -142,17 +143,29 @@ try {
       assert.ok(bounds.x>=0 && bounds.y>=0 && bounds.x+bounds.width<=width, 'logo clipped');
       assert.ok(Math.abs(lettering.x+lettering.width/2-bounds.x-22)<1 && Math.abs(lettering.y+lettering.height/2-bounds.y-22)<1, 'wordmark not centered');
       assert.ok(lettering.width<44 && lettering.height<44);
-      const hamburger = await page.locator('.oyi-shell-rail-start > button').boundingBox();
-      assert.ok(Math.abs(hamburger.y+hamburger.height/2-bounds.y-22)<1, 'top controls misaligned');
+      const hamburger = await page.locator(`${identityRoot} > button`).boundingBox();
+      if (width >= 1024) assert.ok(hamburger.y >= bounds.y + bounds.height, 'toggle belongs below the sidebar identity');
+      else assert.ok(Math.abs(hamburger.y+hamburger.height/2-bounds.y-22)<1, 'top controls misaligned');
       const styles = await page.evaluate(() => {
-        const logo=document.querySelector('.oyi-shell-rail-start .oyi-orb'), hero=document.querySelector('.oyi-orb[data-size="large"]');
+        const logo=document.querySelector(`${innerWidth >= 1024 ? '.oyi-desktop-rail' : '.oyi-shell-rail-start'} .oyi-orb`), hero=document.querySelector('.oyi-orb[data-size="large"]');
         return [logo,hero].map(el=>({background:getComputedStyle(el).backgroundImage,core:getComputedStyle(el.querySelector('.oyi-orb-core')).backgroundImage,color:getComputedStyle(el.querySelector('.oyi-orb-wordmark')).color}));
       });
       assert.deepEqual(styles[0],styles[1], 'identity must share hero gradient and lettering color');
       const hero=await page.locator('.oyi-orb[data-size="large"]').boundingBox();
       assert.ok(Math.abs(hero.width-(width>=1024?176:136))<0.1,'hero size unchanged');
       if (width >= 1024) {
-        assert.ok(await page.getByRole("navigation", { name: "Consumer modules" }).isVisible());
+        assert.ok(await page.getByRole("navigation", { name: "Primary navigation" }).isVisible());
+        assert.equal(await page.locator(".oyi-shell-rail-start .oyi-orb").count(), 0);
+        const toggle = page.getByRole("button", { name: "Toggle conversations" });
+        await toggle.click();
+        assert.ok(!(await page.locator(".oyi-shell-sidebar").isVisible()));
+        assert.ok(await toggle.isVisible());
+        await toggle.click();
+        const more = page.locator(".oyi-desktop-menu > summary");
+        await more.click();
+        assert.ok(await page.locator(".oyi-desktop-menu").evaluate((el) => el.open));
+        await page.keyboard.press("Escape");
+        assert.ok(!(await page.locator(".oyi-desktop-menu").evaluate((el) => el.open)));
         const sidebar = await page.locator(".oyi-shell-sidebar").boundingBox();
         const canvas = await page.locator(".oyi-shell-column").boundingBox();
         assert.ok(Math.abs(canvas.x - (sidebar.x + sidebar.width)) < 2);
