@@ -1,12 +1,12 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Menu, UserRound, Bell } from "lucide-react";
+import { Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Menu, UserRound, Bell, ChevronDown, Building2, Check } from "lucide-react";
 import { OyiOrb } from "oyi-interaction";
 import "oyi-interaction/styles.css";
 import "./consumer-desktop.css";
 import useAuth from "@/hooks/useAuth";
-import useActiveContext from "@/hooks/useActiveContext";
+import useActiveContext, { type AvailableHomeContext } from "@/hooks/useActiveContext";
 import { CONSUMER_MODULES, visibleModules } from "@/lib/moduleRegistry";
 import { hasPermission } from "@/lib/oyiFoundation";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
@@ -45,8 +45,10 @@ export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel =
   </nav>;
 }
 
-export function PhysicalWorkspaceChrome({ view, children, sidebar }: { view: "Devices" | "Spaces"; children: ReactNode; sidebar: ReactNode }) {
+export function PhysicalWorkspaceChrome({ view, children, sidebar, switchDisabled = false }: { view: "Devices" | "Spaces"; children: ReactNode; sidebar: ReactNode; switchDisabled?: boolean }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [switchBusy, setSwitchBusy] = useState(false);
+  const [switchError, setSwitchError] = useState(false);
   const { user } = useAuth();
   const context = useActiveContext();
   const modules = visibleModules(user, CONSUMER_MODULES);
@@ -54,12 +56,25 @@ export function PhysicalWorkspaceChrome({ view, children, sidebar }: { view: "De
   const scope = contextScopeKey({userId: user?.id || null, estateId: context.estate_id, homeId: context.home_id});
   const unread = useNotificationStore(s => s.scopeKey === scope ? s.unreadCount : 0);
   const label = context.home?.name || [context.home?.block, context.home?.unit].filter(Boolean).join(" / ");
+  const blocked = switchBusy || switchError;
+  async function switchHome(home: AvailableHomeContext) {
+    if (blocked || switchDisabled || !context.ready || context.switching) return;
+    if (home.home_id === context.home_id && home.estate_id === context.estate_id) return;
+    setSwitchBusy(true);
+    try {
+      const result = await context.selectContext(home, {requireBackendConfirmation: true});
+      if (!result.ok) { setSwitchError(true); return; }
+      window.location.replace(view === "Devices" ? "/devices" : "/spaces");
+    } catch { setSwitchError(true); }
+    finally { setSwitchBusy(false); }
+  }
   return <div className="oyi-physical-workspace" data-sidebar-collapsed={collapsed}>
     <div className="oyi-physical-chrome">
       <ConsumerDesktopRail active="Devices" collapsed={collapsed} onToggle={() => setCollapsed(v => !v)}/>
       {!collapsed ? <aside className="oyi-physical-sidebar" aria-label="Physical environment"><h2>Devices &amp; Spaces</h2><nav aria-label="Physical views">{allowed("devices") ? <Link href="/devices" aria-current={view === "Devices" ? "page" : undefined}>All devices</Link> : null}{allowed("rooms") ? <Link href="/spaces" aria-current={view === "Spaces" ? "page" : undefined}>Spaces</Link> : null}</nav>{sidebar}<div className="oyi-physical-manage">{allowed("scenes") ? <Link href="/scenes">Scenes</Link> : null}{allowed("devices") ? <Link href="/devices/integrations">Integrations</Link> : null}</div></aside> : null}
-      <header className="oyi-physical-header"><span>{view}</span><Link href="/ai?module=home" title="Open Home to switch homes">{label || "Home"}</Link><div className="oyi-physical-global-actions">{allowed("messages") ? <div className="oyi-physical-global"><MessagesInboxButton/></div> : null}{allowed("activity") ? <Link className="oyi-physical-global" href="/activity" aria-label="Notifications and activity"><Bell size={19}/>{unread > 0 ? <span className="oyi-physical-unread">{unread > 99 ? "99+" : unread}</span> : null}</Link> : null}</div></header>
+      <header className="oyi-physical-header"><span>{view}</span><details className="oyi-physical-home-switcher" onKeyDown={e => { if (e.key === "Escape" && !blocked) { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label="Switch home">{label || "Home"}<ChevronDown size={14}/></summary><div className="oyi-physical-home-menu"><h3>Choose your home</h3>{context.loading ? <p>Loading linked homes…</p> : context.available_contexts.length ? context.available_contexts.map(home => { const selected = home.home_id === context.home_id && home.estate_id === context.estate_id; return <button type="button" key={home.home_id + ":" + home.estate_id} disabled={selected || switchDisabled || blocked || !context.ready || context.switching} onClick={() => void switchHome(home)}><Building2 size={17}/><span><strong>{home.home_name || [home.block, home.unit].filter(Boolean).join(" / ") || "Home"}</strong><small>{home.estate_name || "Estate"}</small></span>{selected ? <Check size={15}/> : null}</button>; }) : <p>No linked homes available.</p>}{switchDisabled ? <p>Finish the current device or room interaction before switching.</p> : null}</div></details><div className="oyi-physical-global-actions">{allowed("messages") ? <div className="oyi-physical-global"><MessagesInboxButton/></div> : null}{allowed("activity") ? <Link className="oyi-physical-global" href="/activity" aria-label="Notifications and activity"><Bell size={19}/>{unread > 0 ? <span className="oyi-physical-unread">{unread > 99 ? "99+" : unread}</span> : null}</Link> : null}</div></header>
     </div>
-    {children}
+    <div inert={blocked || context.switching}>{children}</div>
+    {blocked ? <div className="oyi-physical-switch-overlay" role="alert"><div>{switchError ? <>Home switching could not be verified. Reload before continuing.<button type="button" onClick={() => window.location.replace(view === "Devices" ? "/devices" : "/spaces")}>Reload</button></> : "Switching home…"}</div></div> : null}
   </div>;
 }
