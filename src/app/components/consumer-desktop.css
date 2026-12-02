@@ -162,3 +162,19 @@
 @media(min-width:1024px) and (max-height:620px) {
   .oyi-device-detail-composer { padding-bottom:16px; }
 }
+
+.oyi-labelled-gangs { justify-content:center; flex-wrap:wrap; gap:clamp(12px,4vw,36px); padding:12px 0; }
+.oyi-gang-item { display:flex; flex-direction:column; align-items:center; gap:6px; }
+.oyi-gang-power { position:absolute; inset:0; margin:auto; color:#9bb2cd; }
+.oyi-gang-label { font-size:12px; color:#d2dfef; }
+.oyi-gang-state { font-size:11px; color:#9bb2cd; }
+.oyi-device-conversation { display:flex; flex-direction:column; gap:16px; padding:20px 0; }
+.oyi-device-conversation-turn { max-width:100%; font-size:14px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; color:#d3e0f0; }
+.oyi-device-conversation-turn[data-role="user"] { align-self:flex-end; max-width:85%; background:#1a2a3d; padding:10px 15px; border-radius:16px 16px 4px 16px; }
+.oyi-device-detail-actions button:disabled { opacity:.45; cursor:not-allowed; }
+@media (min-width:1024px) {
+  .oyi-device-detail-panel .oyi-labelled-gangs .ring-ready span.ring-2 { --tw-ring-color:rgba(145,166,190,.55); }
+  .oyi-device-detail-panel .oyi-labelled-gangs .ring-on span.ring-2 { --tw-ring-color:rgba(114,194,255,.95); }
+  .oyi-device-detail-panel .oyi-labelled-gangs .ring-on .oyi-gang-power { color:#92caff; }
+}
+@media(prefers-reduced-motion:reduce) { .oyi-labelled-gangs .ring-busy { animation:none; } }
