@@ -2,9 +2,11 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Check, CircleDashed, Clock3, Copy, History, Menu, Plus, Search, ThumbsUp, UserRound, Volume2, X } from "lucide-react";
+import { Check, CircleDashed, Clock3, Copy, History, Menu, Plus, Search, ThumbsUp, UserRound, Volume2, X, Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Bell } from "lucide-react";
 
 import useAuth from "@/hooks/useAuth";
+import MessagesInboxButton from "@/app/components/MessagesInboxButton";
+import { hasPermission } from "@/lib/oyiFoundation";
 import useActiveContext from "@/hooks/useActiveContext";
 import { aiService, type AiChatResponse } from "@/services/aiService";
 import { deriveConsumerOperationalObject, deriveConsumerTarget } from "@/services/operationalObjectContext";
@@ -1385,6 +1387,28 @@ function OyiAiCommandCenterContent() {
     messageCount: conversation.messageCount || conversation.messages.length,
   }], { activeThreadId: canonicalActiveThreadId || conversationId, source: conversation.backendThreadId ? "backend" : "local" }));
   const navigation = surfaceAdapter.navigation();
+  const moduleLink = (key: string) => navigation.find((item) => item.key === key)?.href;
+  const desktop = layout === "desktop";
+  const primaryLinks = [
+    { label: "Home", href: moduleLink("intelligence"), icon: Home },
+    { label: "Devices", href: moduleLink("devices") || moduleLink("rooms"), icon: LayoutGrid },
+    { label: "Access", href: moduleLink("visitors") || moduleLink("security"), icon: ShieldCheck },
+    { label: "Community", href: moduleLink("community"), icon: Users },
+    { label: "Wallet", href: moduleLink("wallet"), icon: Wallet },
+  ];
+  const moreLinks = [
+    { label: "Home overview", href: moduleLink("home") },
+    { label: "Spaces", href: moduleLink("rooms") },
+    { label: "Security", href: moduleLink("security") },
+    { label: "Maintenance", href: moduleLink("maintenance") },
+    { label: "Services", href: moduleLink("services") },
+    { label: "Utilities", href: moduleLink("services") ? "/utilities" : undefined },
+    { label: "Scenes", href: moduleLink("scenes") },
+    { label: "Cameras", href: hasPermission(user, "cameras.view") ? "/cameras" : undefined },
+    { label: "Watch", href: moduleLink("watch") },
+    { label: "Integrations", href: moduleLink("devices") ? "/devices/integrations" : undefined },
+    { label: "Help & support", href: moduleLink("maintenance") ? "/support" : undefined },
+  ].filter((item) => item.href);
   const historyView = oyiHistoryView({ threads: historyThreads, loading: historyLoading, error: historyError, activeThreadId: canonicalActiveThreadId });
   const controlsBusy = busy || Boolean(restoringThreadId);
   const endLiveVoice = () => {
@@ -1459,7 +1483,19 @@ function OyiAiCommandCenterContent() {
                 };
 
   return (
-    <div className="oyi-reference" data-has-conversation={chatMode}>
+    <div className="oyi-reference" data-has-conversation={chatMode} data-consumer-desktop={desktop}>
+      {desktop ? <nav className="oyi-desktop-rail" aria-label="Primary navigation">
+        <span className="oyi-reference-identity"><OyiOrb size="identity" state="idle" /></span>
+        <button type="button" className="oyi-icon-button" title="Toggle conversations" aria-label="Toggle conversations" aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed((value) => !value)}><Menu size={20} /></button>
+        <div className="oyi-desktop-primary">
+          {primaryLinks.map(({ label, href, icon: Icon }) => href ? <a key={label} className="oyi-desktop-nav-link" href={href} title={label} aria-label={label} aria-current={label === "Home" ? "page" : undefined}><Icon size={20} /></a> : null)}
+          <details className="oyi-desktop-menu" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }} onKeyDown={(event) => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
+            <summary className="oyi-desktop-nav-link" title="More" aria-label="More modules"><Ellipsis size={20} /></summary>
+            <div className="oyi-desktop-menu-items">{moreLinks.map((item) => <a key={item.label} href={item.href}>{item.label}</a>)}</div>
+          </details>
+        </div>
+        {user ? <a className="oyi-desktop-nav-link oyi-desktop-account" href="/profile" title="Account and settings" aria-label="Account and settings"><UserRound size={20} /></a> : null}
+      </nav> : null}
       <OyiShell
         label="Oyi conversation"
         sidebarOpen={sidebarOpen}
@@ -1467,19 +1503,21 @@ function OyiAiCommandCenterContent() {
         historyOpen={historyOpen}
         onDismissSidebar={() => setSidebarOpen(false)}
         onDismissHistory={() => setHistoryOpen(false)}
-        topRail={<>
+        topRail={!desktop ? <>
           <button type="button" className="oyi-icon-button" aria-label={layout === "desktop" ? "Toggle sidebar" : "Open navigation"} aria-expanded={layout === "desktop" ? !sidebarCollapsed : sidebarOpen} onClick={() => {
             setHistoryOpen(false);
             if (layout === "desktop") setSidebarCollapsed((value) => !value);
             else setSidebarOpen((value) => !value);
           }}><Menu size={20} /></button>
           <span className="oyi-reference-identity"><OyiOrb size="identity" state="idle" /></span>
-        </>}
+        </> : null}
         topRailEnd={<>
+          {desktop && moduleLink("messages") ? <div className="oyi-desktop-global"><MessagesInboxButton /></div> : null}
+          {desktop && moduleLink("activity") ? <a className="oyi-desktop-global" href="/activity" title="Notifications and activity" aria-label="Notifications and activity"><Bell size={19} /></a> : null}
           <button type="button" className="oyi-icon-button oyi-reference-mobile-only" aria-label="Conversation history" aria-expanded={historyOpen} onClick={() => { setSidebarOpen(false); setHistoryOpen((value) => !value); }}><History size={20} /></button>
           <button type="button" className="oyi-icon-button" aria-label="New conversation" disabled={controlsBusy} onClick={newConversation}><Plus size={20} /></button>
         </>}
-        surfaceNavigation={<>
+        surfaceNavigation={!desktop ? <>
           <div className="oyi-reference-sidebar-heading">
             <span className="oyi-reference-identity"><OyiOrb size="identity" state="idle" /></span>
             <button type="button" className="oyi-icon-button oyi-reference-mobile-only" aria-label="Close navigation" onClick={closeDrawers}><X size={18} /></button>
@@ -1488,8 +1526,8 @@ function OyiAiCommandCenterContent() {
           {surfaceAdapter.context().scopeLabel ? <p className="oyi-reference-context">{surfaceAdapter.context().scopeLabel}</p> : null}
           <nav className="oyi-reference-navigation" aria-label="Consumer modules">{navigation.map((item) => <a key={item.key} href={item.href} aria-current={item.href === pathname ? "page" : undefined} onClick={closeDrawers}>{item.label}</a>)}</nav>
           {user ? <a className="oyi-reference-account" href="/profile"><UserRound size={17} /><span>Account</span></a> : null}
-        </>}
-        sidebar={historyContent}
+        </> : null}
+        sidebar={desktop ? <div className="oyi-desktop-history"><button type="button" className="oyi-history-new" disabled={controlsBusy} onClick={newConversation}><Plus size={18} />New conversation</button>{historyContent}{surfaceAdapter.context().scopeLabel ? <p className="oyi-desktop-context">{surfaceAdapter.context().scopeLabel}</p> : null}</div> : historyContent}
         history={historyContent}
         mainCanvas={!chatMode && !liveOpen ? <>
           <span className="oyi-visually-hidden" role="status" aria-live="polite">{interaction.label}</span>
@@ -1502,8 +1540,10 @@ function OyiAiCommandCenterContent() {
           {voiceError ? <OyiNotice tone="warning">{voiceError}</OyiNotice> : null}
           {restoringThreadId ? <OyiNotice>Loading conversation…</OyiNotice> : null}
           <div className="oyi-reference-replies">
-            {messages.length > 2 ? <details className="oyi-reference-earlier"><summary>Earlier messages</summary>{messages.slice(0, -2).map(renderMessage)}</details> : null}
-            {messages.slice(-2).map(renderMessage)}
+            {desktop ? messages.map(renderMessage) : <>
+              {messages.length > 2 ? <details className="oyi-reference-earlier"><summary>Earlier messages</summary>{messages.slice(0, -2).map(renderMessage)}</details> : null}
+              {messages.slice(-2).map(renderMessage)}
+            </>}
             <div ref={bottomRef} aria-hidden="true" />
           </div>
         </>}
