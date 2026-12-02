@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 
 import ConsumerShell from "@/app/components/ConsumerShell";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
+import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
 import LiveBroadcastComposer from "@/app/components/community/LiveBroadcastComposer";
 import LiveSessionPlayer from "@/app/components/community/LiveSessionPlayer";
 import useAuth from "@/hooks/useAuth";
@@ -32,16 +34,19 @@ import { useNotificationStore } from "@/store/useNotificationStore";
 import { useRuntimeIntelligenceStore } from "@/store/useRuntimeIntelligenceStore";
 
 const BODY_META_PREFIX = "__OYI_POST_V1__:";
-type TabKey = "all" | "announcements" | "urgent" | "discussions" | "media" | "questions";
+type TabKey = "all" | "announcements" | "urgent" | "discussions" | "media" | "questions" | "events" | "live" | "neighbours";
 type PostAttachment = { id: string; type: "image" | "video"; url: string; name?: string | null };
 
 const TABS: Array<{ key: TabKey; label: string; icon: any }> = [
-  { key: "all", label: "All", icon: Users },
+  { key: "all", label: "Overview", icon: Users },
   { key: "announcements", label: "Announcements", icon: Megaphone },
   { key: "urgent", label: "Urgent", icon: AlertTriangle },
   { key: "discussions", label: "Discussions", icon: Users },
   { key: "media", label: "Media", icon: ImageIcon },
   { key: "questions", label: "Questions", icon: HelpCircle },
+  { key: "events", label: "Events", icon: Bell },
+  { key: "live", label: "Live", icon: RadioTower },
+  { key: "neighbours", label: "Neighbours", icon: Users },
 ];
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -97,15 +102,13 @@ function mediaFromPost(post: any): PostAttachment[] {
 }
 
 function categoryFor(post: any): Exclude<TabKey, "all"> {
-  const raw = String(post?.category || post?.post_type || "").toLowerCase();
-  const title = String(post?.title || "").toLowerCase();
-  const body = String(post?.body || post?.content || "").toLowerCase();
-  const text = `${raw} ${title} ${body} ${String(post?.priority || "")}`.toLowerCase();
-  if (post?.is_urgent === true) return "urgent";
-  if (/urgent|critical|emergency|alert|incident|security|gate|water|power|outage/.test(text)) return "urgent";
-  if (Array.isArray(post?.media) && post.media.length) return "media";
-  if (/question|ask|help|recommend|where|how do|anyone/.test(text)) return "questions";
-  if (/notice|announcement|policy|service_notice|maintenance|facility|operations/.test(text)) return "announcements";
+  const category=String(post?.category||"").toLowerCase();
+  if(category==="live"||post?.live_session)return "live";
+  if(category==="event"&&post?.is_official===true)return "events";
+  if(post?.is_official===true&&post?.is_urgent===true)return "urgent";
+  if(post?.is_official===true)return "announcements";
+  if(category==="question")return "questions";
+  if(category==="media"||mediaFromPost(post).length)return "media";
   return "discussions";
 }
 
@@ -210,7 +213,8 @@ export default function CommunityPage() {
   const markBucketViewed = useNotificationStore((state) => state.markBucketViewed);
   const markNotificationsRead = useNotificationStore((state) => state.markNotificationsRead);
   const estateId = useMemo(() => String(activeContext.estate_id || ""), [activeContext.estate_id]);
-  const contextReady = activeContext.ready;
+  const contextReady = Boolean(user?.id && activeContext.ready && !activeContext.switching && estateId);
+  const scopeKey=JSON.stringify([user?.id,estateId,activeContext.home_id,activeContext.contextKey]);
 
   const [tab, setTab] = useState<TabKey>("all");
   const [items, setItems] = useState<CommunityPost[]>([]);
@@ -230,8 +234,8 @@ export default function CommunityPage() {
   const videoInputRef = useRef<HTMLInputElement>(null);
   const loadRequestRef = useRef(0);
 
-  const canPost = canUseCommunityWrite(user);
-  const canBroadcast = canUseCommunityBroadcast(user);
+  const canPost = contextReady && canUseCommunityWrite(user);
+  const canBroadcast = contextReady && canUseCommunityBroadcast(user);
   const readStorageKey = useMemo(() => `oyi:community:read:${String((user as any)?.id || "user")}:${estateId || "estate"}:${String(activeContext.home_id || "home")}`, [user, estateId, activeContext.home_id]);
   const latestInsights = useRuntimeIntelligenceStore((state) => state.latestInsights);
   const unread = useMemo(() => notificationItems.filter((item: any) => {
@@ -255,7 +259,7 @@ export default function CommunityPage() {
     try {
       const rows = await communityService.listByEstate(estateId);
       if (requestId !== loadRequestRef.current) return;
-      setItems(Array.isArray(rows) ? applyLocalReadState(rows) : []);
+      setItems(Array.isArray(rows) ? applyLocalReadState(rows.filter(row=>String(row.estate_id||"")===estateId)) : []);
     } catch (error: any) {
       if (requestId !== loadRequestRef.current) return;
       setErr(error?.message || "Failed to load community updates");
@@ -270,8 +274,9 @@ export default function CommunityPage() {
     setItems([]);
     setComments({});
     setOpenPost(null);
+    setDraft("");setAttachments([]);setCommentDrafts({});setLiveComposerOpen(false);setBusyPost({});
     setErr(null);
-  }, [activeContext.contextKey]);
+  }, [scopeKey,contextReady]);
 
   useEffect(() => { void load(); }, [contextReady, activeContext.contextKey]);
   useEffect(() => { markBucketViewed("community"); }, [markBucketViewed]);
@@ -299,12 +304,12 @@ export default function CommunityPage() {
     if (bp !== ap) return bp - ap;
     return new Date(b.post?.created_at || 0).getTime() - new Date(a.post?.created_at || 0).getTime();
   }), [items, user]);
-  const filtered = tab === "all" ? decorated : decorated.filter((item) => item.tab === tab);
+  const filtered = tab === "all" ? decorated : decorated.filter((item) => item.tab === tab || (tab==="announcements"&&item.tab==="urgent"));
   const priorityNotices = decorated.filter(isPriorityNotice).slice(0, 4);
   const counts = TABS.reduce<Record<TabKey, number>>((acc, item) => {
     acc[item.key] = item.key === "all" ? decorated.length : decorated.filter((post) => post.tab === item.key).length;
     return acc;
-  }, { all: 0, announcements: 0, urgent: 0, discussions: 0, media: 0, questions: 0 });
+  }, { all: 0, announcements: 0, urgent: 0, discussions: 0, media: 0, questions: 0, events: 0, live: 0, neighbours: 0 });
 
   useEffect(() => {
     if (typeof window === "undefined" || !decorated.length) return;
@@ -431,10 +436,14 @@ export default function CommunityPage() {
   ];
   const subtitle = latestInsights[0]?.summary ? String(latestInsights[0].summary) : undefined;
 
+  const selectedPost=contextReady&&!err&&decorated.some(item=>item.id===openPost)?openPost:null;
   return (
-    <ConsumerShell title="Community" subtitle={subtitle} strip={strip} hideStrip>
+    <PhysicalWorkspaceChrome view="Community" switchDisabled={posting||uploading||liveComposerOpen||Boolean(draft.trim()||attachments.length)} sidebar={<nav aria-label="Community sections">{TABS.filter(item=>item.key!=="urgent").map(({key,label,icon:Icon})=><button type="button" className="oyi-security-section-link flex items-center gap-2" key={key} aria-current={tab===key?"page":undefined} onClick={()=>{setTab(key);setOpenPost(null);}}><Icon size={16}/>{label}</button>)}</nav>}>
+    <div className="oyi-security-shell"><ConsumerShell title="Community" subtitle={subtitle} strip={strip} hideStrip>
       <div className="oyi-living-page mx-auto w-full max-w-[760px] space-y-4 pb-8 lg:max-w-[860px]">
-            {canPost ? (
+      <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{tab==="all"?"Your community":TABS.find(item=>item.key===tab)?.label}</h1><p className="mt-1 text-xs text-white/55">Stay connected with {estateName}.</p></div>
+      {tab==="all"&&contextReady?<div className="grid grid-cols-3 gap-2">{(["announcements","discussions","events"] as const).map(key=><button key={key} onClick={()=>{setTab(key);setOpenPost(null);}} className="rounded-xl border border-white/10 bg-[#142231] p-3 text-left"><span className="block text-lg">{loading||err?"—":counts[key]+(key==="announcements"?counts.urgent:0)}</span><span className="text-xs text-white/60">{TABS.find(item=>item.key===key)?.label}</span></button>)}</div>:null}
+            {canPost && ["all","discussions","questions","media"].includes(tab) ? (
               <section className="rounded-[21px] border border-white/[0.075] bg-white/[0.03] p-3 shadow-[0_14px_42px_rgba(0,0,0,0.22)] backdrop-blur-xl">
                 <textarea
                   value={draft}
@@ -474,13 +483,13 @@ export default function CommunityPage() {
               </section>
             ) : null}
 
-            {priorityNotices.length ? <OfficialNoticeLane notices={priorityNotices} onOpen={(id) => void toggleComments(id)} /> : null}
+            {(tab==="all"||tab==="announcements")&&priorityNotices.length ? <OfficialNoticeLane notices={priorityNotices} onOpen={(id) => void toggleComments(id)} /> : null}
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {TABS.map(({ key, label, icon: Icon }) => {
+            <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {TABS.filter(item=>item.key!=="urgent").map(({ key, label, icon: Icon }) => {
                 const active = tab === key;
                 return (
-                  <button key={key} type="button" onClick={() => setTab(key)} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition", active ? "border-blue-400/70 bg-blue-500/12 text-sky-200 shadow-[0_0_16px_rgba(0,122,255,0.16)]" : "border-white/[0.075] bg-white/[0.025] text-white/64") }>
+                  <button key={key} type="button" onClick={() => {setTab(key);setOpenPost(null);}} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition", active ? "border-blue-400/70 bg-blue-500/12 text-sky-200 shadow-[0_0_16px_rgba(0,122,255,0.16)]" : "border-white/[0.075] bg-white/[0.025] text-white/64") }>
                     <Icon className="h-3.5 w-3.5" />
                     {label}
                     {counts[key] ? <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]", key === "urgent" ? "bg-red-300/18 text-red-100" : "bg-white/[0.06] text-white/56")}>{counts[key] > 9 ? "9+" : counts[key]}</span> : null}
@@ -499,12 +508,12 @@ export default function CommunityPage() {
                 <button type="button" onClick={() => void load()} className="text-[11px] font-medium text-sky-300/76">Refresh</button>
               </div>
 
-              {!estateId ? (
+              {tab==="neighbours"?<EmptyState title="Resident directory unavailable" body="A privacy-controlled resident directory is not connected yet."/>:!contextReady ? (
                 <EmptyState title="Community unavailable" body="Join an estate to receive updates, alerts and community notices." />
               ) : loading ? (
                 <div className="rounded-[20px] border border-white/[0.065] bg-white/[0.03] p-4 text-[12px] text-white/54">Loading community updates...</div>
               ) : filtered.length === 0 ? (
-                <EmptyState title="No community updates yet." body="Estate notices will appear here." />
+                <EmptyState title={tab==="events"?"No published events":tab==="live"?"No broadcasts reported":"No community updates yet."} body="Authorized community updates will appear here." />
               ) : (
                 <div className="space-y-3">
                   {filtered.map((data) => (
@@ -515,6 +524,8 @@ export default function CommunityPage() {
             </section>
       </div>
     </ConsumerShell>
+    {contextReady?<OyiConversationWorkspace key={scopeKey+":"+tab+":"+(selectedPost||"all")} embedded embeddedModule="community" selectedPostId={selectedPost}/>:null}</div>
+    </PhysicalWorkspaceChrome>
   );
 }
 
