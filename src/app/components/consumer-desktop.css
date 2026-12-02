@@ -178,3 +178,12 @@
   .oyi-device-detail-panel .oyi-labelled-gangs .ring-on .oyi-gang-power { color:#92caff; }
 }
 @media(prefers-reduced-motion:reduce) { .oyi-labelled-gangs .ring-busy { animation:none; } }
+
+@media(min-width:1024px) {
+ .oyi-tv-remote { max-width:440px; margin-inline:auto; display:flex; flex-direction:column; gap:12px; }
+ .oyi-tv-remote > div { margin-top:0!important; }
+ .oyi-tv-remote button { border-radius:12px; box-shadow:none; }
+ .oyi-tv-remote button:disabled { opacity:.45; }
+ .oyi-tv-remote button:focus-visible { outline:2px solid #9bcaff; outline-offset:2px; }
+ .oyi-tv-remote > div:has(> div.grid.max-w-\[228px\]) { border-radius:20px; }
+}
