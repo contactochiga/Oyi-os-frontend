@@ -30,7 +30,8 @@ check("hero is not a second microphone; captions are real response content", () 
   assert.equal((page.match(/<OyiOrb size="identity" state="idle" \/>/g) || []).length, 3);
   assert.doesNotMatch(page, /<OyiOrb size="icon" state="idle" \/><span>Oyi<\/span>/);
   assert.match(page, /<OyiOrb size="large" state=\{orbState\} \/>/);
-  assert.match(page, /text: message\.content/);
+  assert.match(page, /text: displayContent/);
+  assert.match(page, /: message\.content;/);
   assert.match(page, /onStartVoice=\{liveOpen \? undefined : startVoiceCapture\}/);
   assert.match(page, /mainCanvas=\{!chatMode && !liveOpen/);
   assert.match(page, /voiceHub=\{liveOpen \? <OyiLiveVoiceHub/);
