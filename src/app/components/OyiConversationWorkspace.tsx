@@ -651,12 +651,12 @@ function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation
   );
 }
 
-type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null };
-function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null }: WorkspaceProps) {
+type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; embeddedModule?: "security" | "visitors" };
+function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, embeddedModule = "security" }: WorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
   const routeSearchParams = useSearchParams();
-  const searchParams = useMemo(() => { if (!embedded) return routeSearchParams; const params = new URLSearchParams(); if (selectedDeviceId) params.set("deviceId", selectedDeviceId); return params; }, [embedded, selectedDeviceId, routeSearchParams]);
+  const searchParams = useMemo(() => { if (!embedded) return routeSearchParams; const params = new URLSearchParams(); if (selectedDeviceId) params.set("deviceId", selectedDeviceId); else if (embeddedModule === "visitors" && selectedVisitorId) params.set("visitorId", selectedVisitorId); return params; }, [embedded, selectedDeviceId, selectedVisitorId, embeddedModule, routeSearchParams]);
   const { user } = useAuth() as any;
   const activeContext = useActiveContext();
   const notificationScope = contextScopeKey({ userId: user?.id || null, estateId: activeContext.estate_id, homeId: activeContext.home_id });
@@ -716,7 +716,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null }
   const [audioLevels, setAudioLevels] = useState<number[]>([]);
   const [voiceAvailable, setVoiceAvailable] = useState(false);
   const [targetError, setTargetError] = useState<string | null>(null);
-  const moduleContext = embedded ? (selectedDeviceId ? "devices" : "security") : searchParams.get("module") || "ai";
+  const moduleContext = embedded ? (selectedDeviceId ? "devices" : embeddedModule) : searchParams.get("module") || "ai";
   const [registeredContext, setRegisteredContext] = useState<ActiveIntelligenceContext | null>(() => readPersistedActiveIntelligenceContext());
 
   useEffect(() => {
@@ -1628,10 +1628,10 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null }
   );
 }
 
-export default function OyiAiCommandCenter({ embedded = false, selectedDeviceId = null }: WorkspaceProps) {
+export default function OyiAiCommandCenter({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, embeddedModule = "security" }: WorkspaceProps) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#02060b]" />}>
-      <OyiAiCommandCenterContent embedded={embedded} selectedDeviceId={selectedDeviceId} />
+      <OyiAiCommandCenterContent embedded={embedded} selectedDeviceId={selectedDeviceId} selectedVisitorId={selectedVisitorId} embeddedModule={embeddedModule} />
     </Suspense>
   );
 }
