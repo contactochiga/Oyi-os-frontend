@@ -207,7 +207,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (embedded || typeof window === "undefined") return;
     const visitorId = String(new URLSearchParams(window.location.search).get("visitorId") || "").trim();
     if (!visitorId || !items.length) return;
     const found = items.find((item) => String(item.id) === visitorId);
@@ -237,6 +237,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
       }
 
       const v: VisitorAccess | undefined = res?.visitor;
+      if (embedded && (v?.home_id!==homeId || v?.estate_id!==estateId)) { setErr("Invitation response scope could not be verified. Refresh visitors before retrying."); return; }
 
       setCreated({
         id: v?.id,
@@ -295,7 +296,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
   }
 
   const activeVisitors = useMemo(
-    () => items.filter((v) => vIsActiveStatus(v.status)),
+    () => items.filter((v) => vIsActiveStatus(v.status) && (!v.expires_at || Date.parse(v.expires_at)>Date.now())),
     [items]
   );
   const pendingVisitors = useMemo(
@@ -341,7 +342,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId }
     </section>
   );
 
-  const content = (<> {embedded ? addVisitorAction : null}
+  const content = (<> {embedded ? <div className="mb-4 space-y-3">{addVisitorAction}<div className="grid grid-cols-3 gap-2">{[{label:"Active",count:activeVisitors.length},{label:"Pending",count:pendingVisitors.length},{label:"Total passes",count:items.length}].map(metric=><div key={metric.label} className="rounded-xl border border-white/10 bg-[#142231] p-3"><div className="text-xl font-semibold">{loading || err ? "—" : metric.count}</div><div className="mt-1 text-xs text-white/55">{metric.label}</div></div>)}</div></div> : null}
       <div className="oyi-living-page space-y-3 pb-8">
       {err && (
         <div className="mb-4 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
