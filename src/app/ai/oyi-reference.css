@@ -57,3 +57,11 @@
   .oyi-reference .oyi-orb[data-size="large"] { --oyi-orb-size: 88px; }
   .oyi-reference .oyi-shell-stage-inner { padding-block: 14px; }
 }
+
+/* Desktop active conversations start at the top; retain the centered welcome state. */
+@media (min-width: 1024px) {
+  .oyi-reference[data-has-conversation="true"] .oyi-shell-stage-inner {
+    justify-content: flex-start;
+    padding-top: 24px;
+  }
+}
