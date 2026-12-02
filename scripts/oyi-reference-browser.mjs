@@ -170,6 +170,18 @@ try {
         const canvas = await page.locator(".oyi-shell-column").boundingBox();
         assert.ok(Math.abs(canvas.x - (sidebar.x + sidebar.width)) < 2);
       }
+      if (width >= 1024) {
+        const composer = await page.locator(".oyi-shell-composer").boundingBox();
+        const suggestions = await page.locator(".oyi-shell-suggestions").boundingBox();
+        const viewport = page.viewportSize();
+        assert.ok(composer && viewport && viewport.height - (composer.y + composer.height) <= 50, "welcome composer must remain near the footer");
+        assert.ok(suggestions && suggestions.y + suggestions.height <= composer.y + 1, "suggestions must precede the composer");
+        const toggle = page.getByRole("button", { name: "Toggle conversations" });
+        await toggle.click();
+        const collapsedComposer = await page.locator(".oyi-shell-composer").boundingBox();
+        assert.ok(collapsedComposer && Math.abs(collapsedComposer.y - composer.y) <= 2, "collapsing history must preserve composer vertical position");
+        await toggle.click();
+      }
       await shot("idle");
     });
     if (width < 1024) await check(`${width}: navigation drawer traps focus and returns it on Escape`, async () => {
