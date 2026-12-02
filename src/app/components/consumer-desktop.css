@@ -233,3 +233,9 @@
  .oyi-security-summary { grid-template-columns:repeat(auto-fit,minmax(0,1fr)); }
  .oyi-security-summary > a { min-width:0; overflow-wrap:anywhere; }
 }
+
+@media(min-width:1024px) {
+ .oyi-physical-sidebar nav[aria-label="Security sections"] :is(a,button) { display:flex; align-items:center; gap:8px; width:100%; min-height:34px; padding:8px 10px; font-family:inherit; font-size:12px!important; line-height:18px; font-weight:400!important; text-align:left; border-radius:8px; color:#b6c8de; }
+ .oyi-physical-sidebar nav[aria-label="Security sections"] :is(a,button)[aria-current="page"] { background:#21384f; color:#d4e9ff; }
+ .oyi-physical-sidebar nav[aria-label="Security sections"] svg { width:15px; height:15px; flex-shrink:0; }
+}
