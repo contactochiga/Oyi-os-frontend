@@ -1,0 +1,65 @@
+"use client";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Menu, UserRound, Bell } from "lucide-react";
+import { OyiOrb } from "oyi-interaction";
+import "oyi-interaction/styles.css";
+import "./consumer-desktop.css";
+import useAuth from "@/hooks/useAuth";
+import useActiveContext from "@/hooks/useActiveContext";
+import { CONSUMER_MODULES, visibleModules } from "@/lib/moduleRegistry";
+import { hasPermission } from "@/lib/oyiFoundation";
+import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
+import MessagesInboxButton from "./MessagesInboxButton";
+
+export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel = "Toggle workspace sidebar" }: { active: string; collapsed: boolean; onToggle: () => void; toggleLabel?: string }) {
+  const { user } = useAuth();
+  const modules = visibleModules(user, CONSUMER_MODULES);
+  const href = (key: string) => modules.find(m => m.key === key)?.href;
+  const primary = [
+    { label: "Home", href: href("intelligence"), Icon: Home },
+    { label: "Devices", href: href("devices") || href("rooms"), Icon: LayoutGrid },
+    { label: "Access", href: href("visitors") || href("security"), Icon: ShieldCheck },
+    { label: "Community", href: href("community"), Icon: Users },
+    { label: "Wallet", href: href("wallet"), Icon: Wallet },
+  ];
+  const more = [
+    ["Home overview", href("home")], ["Spaces", href("rooms")], ["Security", href("security")],
+    ["Maintenance", href("maintenance")], ["Services", href("services")],
+    ["Utilities", href("services") ? "/utilities" : undefined], ["Scenes", href("scenes")],
+    ["Cameras", hasPermission(user, "cameras.view") ? "/cameras" : undefined],
+    ["Watch", href("watch")], ["Integrations", href("devices") ? "/devices/integrations" : undefined],
+    ["Help & support", href("maintenance") ? "/support" : undefined],
+  ];
+  return <nav className="oyi-desktop-rail" aria-label="Primary navigation">
+    <span className="oyi-reference-identity"><OyiOrb size="identity" state="idle" /></span>
+    <button type="button" className="oyi-icon-button" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} onClick={onToggle}><Menu size={20}/></button>
+    <div className="oyi-desktop-primary">
+      {primary.map(({label, href, Icon}) => href ? <Link key={label} href={href} className="oyi-desktop-nav-link" aria-label={label} title={label} aria-current={active === label ? "page" : undefined}><Icon size={20}/></Link> : null)}
+      <details className="oyi-desktop-menu" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }} onKeyDown={e => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}>
+        <summary className="oyi-desktop-nav-link" aria-label="More modules" title="More"><Ellipsis size={20}/></summary>
+        <div className="oyi-desktop-menu-items">{more.map(([label, url]) => url ? <Link key={label} href={url}>{label}</Link> : null)}</div>
+      </details>
+    </div>
+    {user ? <details className="oyi-desktop-menu oyi-desktop-account" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }} onKeyDown={e => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}><summary className="oyi-desktop-nav-link" title="Account and settings" aria-label="Account and settings"><UserRound size={20}/></summary><div className="oyi-desktop-menu-items"><Link href="/profile">My profile &amp; home access</Link><Link href="/settings">Settings</Link>{href("maintenance") ? <Link href="/support">Help &amp; support</Link> : null}</div></details> : null}
+  </nav>;
+}
+
+export function PhysicalWorkspaceChrome({ view, children, sidebar }: { view: "Devices" | "Spaces"; children: ReactNode; sidebar: ReactNode }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const { user } = useAuth();
+  const context = useActiveContext();
+  const modules = visibleModules(user, CONSUMER_MODULES);
+  const allowed = (key: string) => modules.some(m => m.key === key);
+  const scope = contextScopeKey({userId: user?.id || null, estateId: context.estate_id, homeId: context.home_id});
+  const unread = useNotificationStore(s => s.scopeKey === scope ? s.unreadCount : 0);
+  const label = context.home?.name || [context.home?.block, context.home?.unit].filter(Boolean).join(" / ");
+  return <div className="oyi-physical-workspace" data-sidebar-collapsed={collapsed}>
+    <div className="oyi-physical-chrome">
+      <ConsumerDesktopRail active="Devices" collapsed={collapsed} onToggle={() => setCollapsed(v => !v)}/>
+      {!collapsed ? <aside className="oyi-physical-sidebar" aria-label="Physical environment"><h2>Devices &amp; Spaces</h2><nav aria-label="Physical views">{allowed("devices") ? <Link href="/devices" aria-current={view === "Devices" ? "page" : undefined}>All devices</Link> : null}{allowed("rooms") ? <Link href="/spaces" aria-current={view === "Spaces" ? "page" : undefined}>Spaces</Link> : null}</nav>{sidebar}<div className="oyi-physical-manage">{allowed("scenes") ? <Link href="/scenes">Scenes</Link> : null}{allowed("devices") ? <Link href="/devices/integrations">Integrations</Link> : null}</div></aside> : null}
+      <header className="oyi-physical-header"><span>{view}</span><Link href="/ai?module=home" title="Open Home to switch homes">{label || "Home"}</Link><div>{allowed("messages") ? <MessagesInboxButton/> : null}{allowed("activity") ? <Link href="/activity" aria-label="Notifications and activity"><Bell size={19}/>{unread > 0 ? <small>{unread > 99 ? "99+" : unread}</small> : null}</Link> : null}</div></header>
+    </div>
+    {children}
+  </div>;
+}
