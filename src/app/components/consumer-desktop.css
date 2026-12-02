@@ -224,3 +224,12 @@
  .oyi-security-shell .oyi-ambient-bg { display:none; }
  .oyi-security-shell a:focus-visible,.oyi-security-shell button:focus-visible { outline:2px solid #9bcaff; outline-offset:3px; }
 }
+
+@media(min-width:1024px) {
+ .oyi-physical-sidebar .oyi-security-section-link { width:100%; text-align:left; padding:9px 10px; border-radius:8px; font-size:13px; font-weight:400; color:#b6c8de; }
+ .oyi-physical-sidebar .oyi-security-section-link[aria-current="page"] { background:#21384f; color:#d4e9ff; }
+ .oyi-physical-sidebar .oyi-security-section-link:hover:not([aria-current="page"]) { background:#ffffff0b; }
+ .oyi-physical-sidebar .oyi-security-section-link:focus-visible { outline:2px solid #9bcaff; outline-offset:2px; }
+ .oyi-security-summary { grid-template-columns:repeat(auto-fit,minmax(0,1fr)); }
+ .oyi-security-summary > a { min-width:0; overflow-wrap:anywhere; }
+}
