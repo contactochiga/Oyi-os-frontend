@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "../components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "../components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "../components/OyiConversationWorkspace";
-import { LayoutDashboard, ClipboardList, History } from "lucide-react";
+import { LayoutDashboard, ClipboardList, History, Paperclip, Camera, Image as ImageIcon, X } from "lucide-react";
 import useActiveContext from "@/hooks/useActiveContext";
 import {roomsService,type RoomDTO} from "@/services/roomsService";
 import { maintenanceService, type MaintenanceTicket, type MaintenanceDetail } from "@/services/maintenanceService";
@@ -280,6 +280,32 @@ export default function MaintenancePage() {
     setDetailRevision(v=>v+1);await load();
   }
   const [showNew, setShowNew] = useState(false);
+  const [attachments,setAttachments]=useState<File[]>([]);
+  const [attachmentError,setAttachmentError]=useState("");
+  const [uploadTicketId,setUploadTicketId]=useState<string|null>(null);
+  const [mediaItems,setMediaItems]=useState<Array<{id:string;kind:string;url:string;expires_in:number}>>([]);
+  const [mediaError,setMediaError]=useState("");
+  const [mediaBusy,setMediaBusy]=useState(false);
+  const createLock=useRef(false);
+  const mediaEpoch=useRef(0);
+  function addFiles(files:FileList|null){
+    if(!files)return;
+    const incoming=Array.from(files);
+    if(incoming.some(file=>file.size>5*1024*1024||!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))){setAttachmentError("Choose JPEG, PNG, WebP or PDF files up to 5 MB each.");return;}
+    if(attachments.length+incoming.length>5){setAttachmentError("Attach up to five files at a time.");return;}
+    setAttachmentError("");setAttachments(old=>[...old,...incoming]);
+  }
+  useEffect(()=>{mediaEpoch.current++;setMediaItems([]);setMediaError("");setMediaBusy(false);},[selectedTicket?.id,activeContext.contextKey]);
+  async function retrieveEvidence(){
+    if(!selectedTicket?.id||!activeContext.home_id||mediaBusy)return;
+    const epoch=++mediaEpoch.current;
+    setMediaBusy(true);setMediaError("");setMediaItems([]);
+    const result=await maintenanceService.listMedia(selectedTicket.id,{home_id:activeContext.home_id,estate_id:activeContext.estate_id});
+    if(epoch!==mediaEpoch.current)return;
+    setMediaBusy(false);
+    if("error" in result)setMediaError(result.error);else setMediaItems(result.items);
+  }
+
   const [rooms,setRooms]=useState<RoomDTO[]>([]);
   const [roomId,setRoomId]=useState("");
   const [roomError,setRoomError]=useState("");
@@ -330,15 +356,17 @@ export default function MaintenancePage() {
   }
 
   async function create() {
-    if (loading || form.description.trim().length<3) return;
+    if (loading || createLock.current || (!uploadTicketId&&form.description.trim().length<3)) return;
     if (!contextReady || !activeContext.home_id) { setErr("Select a home before creating a maintenance request."); return; }
     const requestId = ++requestRef.current;
 
+    createLock.current=true;
     setLoading(true);
     setErr(null);
+    setAttachmentError("");
 
     try {
-      const created: any = await maintenanceService.createTicket({
+      const created: any = uploadTicketId?{id:uploadTicketId}:await maintenanceService.createTicket({
         home_id: activeContext.home_id || undefined,
         room_id: roomId || undefined,
         title: form.description.trim().replace(/\s+/g," ").slice(0,100),
@@ -351,6 +379,15 @@ export default function MaintenancePage() {
       if (created?.error) throw new Error(created.error);
       if (!created?.id) throw new Error("Request confirmation unavailable. Refresh before retrying.");
 
+      setUploadTicketId(created.id);
+      const scope={home_id:activeContext.home_id,estate_id:activeContext.estate_id};
+      for(const file of attachments){
+        const result=await maintenanceService.uploadMedia(created.id,scope,file);
+        if(requestId!==requestRef.current)return;
+        if("error" in result){setAttachmentError("Request saved. "+result.error+" Retry remaining attachments or finish without them.");return;}
+        setAttachments(old=>old.filter(item=>item!==file));
+      }
+      setUploadTicketId(null);setAttachments([]);
       setShowNew(false);
       setRoomId("");
       setForm({ description: "", category: "general", priority: "medium" });
@@ -358,6 +395,7 @@ export default function MaintenancePage() {
     } catch (e: any) {
       if(requestId===requestRef.current)setErr(pickErr(e, "Failed to create request"));
     } finally {
+      createLock.current=false;
       if(requestId===requestRef.current)setLoading(false);
     }
   }
@@ -376,6 +414,7 @@ export default function MaintenancePage() {
     setTickets([]);
     setSelectedTicket(null);setAskTarget(null);setQuery("");
     setShowNew(false);
+    setAttachments([]);setAttachmentError("");setUploadTicketId(null);
     setForm({ description: "", category: "general", priority: "medium" });
     setErr(null);
   }, [activeContext.contextKey]);
@@ -452,7 +491,7 @@ export default function MaintenancePage() {
         <div className="fixed inset-0 z-[120]">
           <div
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-            onClick={() => !loading && setShowNew(false)}
+            onClick={() => !loading && !uploadTicketId && setShowNew(false)}
           />
 
           <div className="absolute inset-x-4 top-4 bottom-4 flex items-center justify-center pointer-events-none">
@@ -470,7 +509,7 @@ export default function MaintenancePage() {
 
                   <button
                     className="rounded-xl px-2 py-1 text-white/70 hover:bg-white/5"
-                    onClick={() => !loading && setShowNew(false)}
+                    onClick={() => !loading && !uploadTicketId && setShowNew(false)}
                     aria-label="Close"
                     type="button"
                   >
@@ -483,39 +522,48 @@ export default function MaintenancePage() {
                     <textarea aria-label="Describe the issue" autoFocus maxLength={10000} disabled={loading}
                       className="block w-full min-h-[130px] resize-y bg-transparent px-4 py-4 text-sm leading-6 text-white placeholder:text-white/45 outline-none"
                       placeholder="Describe the issue..."
+                      readOnly={!!uploadTicketId}
                       value={form.description}
                       onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
                     />
+                    <div className="flex items-center gap-4 border-t border-white/10 px-4 py-3 text-sky-100/80">
+                      <label className="cursor-pointer" title="Attach document or photo"><Paperclip size={18}/><input aria-label="Attach files" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" disabled={loading} className="sr-only" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/></label>
+                      <label className="cursor-pointer" title="Take photo"><Camera size={18}/><input aria-label="Take photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={loading} className="sr-only" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/></label>
+                      <label className="cursor-pointer" title="Select photos"><ImageIcon size={18}/><input aria-label="Select photos" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={loading} className="sr-only" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/></label>
+                      <span className="ml-auto text-[11px] text-white/45">{attachments.length}/5 files</span>
+                    </div>
+                    {attachments.length?<div className="space-y-1 px-4 pb-3">{attachments.map((file,index)=><div key={index} className="flex items-center gap-2 rounded-lg bg-white/5 p-2 text-xs"><span className="min-w-0 flex-1 truncate">{file.name}</span><button type="button" disabled={loading} aria-label={"Remove "+file.name} onClick={()=>setAttachments(old=>old.filter((_,i)=>i!==index))}><X size={15}/></button></div>)}</div>:null}
                   </div>
-                  <fieldset disabled={loading} className="space-y-2">
+                  {attachmentError?<p role="alert" className="text-xs text-amber-200">{attachmentError}</p>:null}
+                  <fieldset disabled={loading||!!uploadTicketId} className="space-y-2">
                     <legend className="text-xs font-medium text-white/70">Service category</legend>
                     <div className="flex flex-wrap gap-2">
                       {([["Electrical","electricity"],["Plumbing","water"],["HVAC","hvac"],["Carpentry","carpentry"],["Cleaning","cleaning"],["Generator","generator"],["Garden","gardening"],["Painting","painting"],["Security","security"],["Device","device"],["Other","general"]] as const).map(([label,value])=>{const Icon=categoryIcon(value);const selected=form.category===value;return <button key={value} type="button" aria-pressed={selected} onClick={()=>setForm(p=>({...p,category:value}))} className={"inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs transition "+(selected?"border-sky-300/40 bg-sky-400/15 text-sky-100":"border-white/10 bg-white/[0.035] text-white/75 hover:bg-white/[0.07]")}><Icon size={15}/>{label}</button>})}
                     </div>
                   </fieldset>
                   <div className="grid grid-cols-2 gap-3">
-                    <label className="block min-w-0 space-y-2 text-xs font-medium text-white/70">Space (optional)<select aria-label="Space" value={roomId} disabled={loading} onChange={e=>setRoomId(e.target.value)} className="w-full rounded-2xl bg-[#111e2d] border border-white/15 px-3 py-3 text-sm text-white"><option value="">Entire home</option>{rooms.map(room=><option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
-                    <label className="block min-w-0 space-y-2 text-xs font-medium text-white/70">Priority<select aria-label="Priority" disabled={loading} value={form.priority} onChange={e=>setForm(p=>({...p,priority:e.target.value}))} className="w-full rounded-2xl bg-[#111e2d] border border-white/15 px-3 py-3 text-sm text-white"><option value="low">Low</option><option value="medium">Normal</option><option value="high">High</option></select></label>
+                    <label className="block min-w-0 space-y-2 text-xs font-medium text-white/70">Space (optional)<select aria-label="Space" value={roomId} disabled={loading||!!uploadTicketId} onChange={e=>setRoomId(e.target.value)} className="w-full rounded-2xl bg-[#111e2d] border border-white/15 px-3 py-3 text-sm text-white"><option value="">Entire home</option>{rooms.map(room=><option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
+                    <label className="block min-w-0 space-y-2 text-xs font-medium text-white/70">Priority<select aria-label="Priority" disabled={loading||!!uploadTicketId} value={form.priority} onChange={e=>setForm(p=>({...p,priority:e.target.value}))} className="w-full rounded-2xl bg-[#111e2d] border border-white/15 px-3 py-3 text-sm text-white"><option value="low">Low</option><option value="medium">Normal</option><option value="high">High</option></select></label>
                   </div>
                   {roomError?<p className="text-xs text-white/50">{roomError}</p>:null}
                   {err?<p role="alert" className="rounded-xl border border-red-300/20 bg-red-500/10 p-3 text-xs text-red-100">{err}</p>:null}
                   <div className="flex gap-2 pt-1">
                     <button
                       className="flex-1 py-3 rounded-full bg-white/10 text-white text-sm border border-white/10 hover:bg-white/15 transition disabled:opacity-50"
-                      onClick={() => setShowNew(false)}
+                      onClick={()=>{setShowNew(false);setAttachments([]);setAttachmentError("");if(uploadTicketId){setUploadTicketId(null);setForm({description:"",category:"general",priority:"medium"});setRoomId("");void load();}}}
                       disabled={loading}
                       type="button"
                     >
-                      Cancel
+                      {uploadTicketId?"Finish without remaining files":"Cancel"}
                     </button>
 
                     <button
                       className="flex-1 py-3 rounded-full border border-sky-300/25 bg-sky-500/20 text-sky-100 text-sm font-semibold hover:bg-sky-500/30 transition disabled:opacity-40"
                       onClick={create}
-                      disabled={loading || form.description.trim().length<3}
+                      disabled={loading || (!uploadTicketId&&form.description.trim().length<3)}
                       type="button"
                     >
-                      {loading ? "Submitting…" : "Submit request"}
+                      {loading ? "Submitting…" : uploadTicketId?"Retry attachments":"Submit request"}
                     </button>
                   </div>
 
@@ -546,7 +594,7 @@ export default function MaintenancePage() {
             <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-medium">Facility updates</h3><button type="button" disabled={detailLoading} onClick={()=>setDetailRevision(v=>v+1)} className="text-xs text-sky-200">Refresh</button></div>
             {detailLoading?<p className="mt-2 text-xs text-white/55">Loading verified request details…</p>:detailError?<p role="alert" className="mt-2 text-xs text-red-200">{detailError}</p>:detail?<div className="mt-2 space-y-3">
               <section className="rounded-xl border border-white/10 p-3 text-xs space-y-2"><p>Current status: {nice(detail.request.status)}</p><p>Space: {detail.request.room?.name||"General home request"}</p><p>Technician assignment: {detail.request.assigned?"Assigned":"Not assigned or reported"}</p><p>Accepted: {when(detail.request.accepted_at||undefined)}</p><p>Completed: {when(detail.request.completed_at||undefined)}</p><p>Resident verification: {detail.request.verified_by_resident?"Verified":"Not verified"}</p></section>
-              <section className="rounded-xl border border-white/10 p-3 space-y-2"><h3 className="text-sm font-medium">Completion evidence</h3><p className="whitespace-pre-line text-xs text-white/65">{detail.request.completion_summary||"No completion summary reported."}</p><p className="text-xs text-white/55">{detail.request.evidence_count?detail.request.evidence_count+" evidence record(s) registered. Secure media retrieval is not available yet.":"No completion evidence registered."}</p></section>
+              <section className="rounded-xl border border-white/10 p-3 space-y-2"><h3 className="text-sm font-medium">Completion evidence</h3><p className="whitespace-pre-line text-xs text-white/65">{detail.request.completion_summary||"No completion summary reported."}</p><p className="text-xs text-white/55">{detail.request.evidence_count?detail.request.evidence_count+" evidence record(s) registered. Select View evidence to retrieve available private files.":"No completion evidence registered."}</p><button type="button" disabled={mediaBusy} onClick={()=>void retrieveEvidence()} className="rounded-full border border-sky-300/20 px-3 py-2 text-xs text-sky-100">{mediaBusy?"Retrieving…":"View evidence"}</button>{mediaError?<p role="alert" className="text-xs text-red-200">{mediaError}</p>:null}{mediaItems.map(item=><a key={item.kind+item.id} href={item.url} target="_blank" rel="noopener noreferrer" className="block text-xs text-sky-200 underline">{item.kind==="completion"?"Completion":"Request"} evidence · {item.id.slice(-8)}</a>)}{mediaItems.length?<p className="text-xs text-white/45">Links expire after 60 seconds. Select View evidence again to refresh.</p>:null}</section>
               <section className="rounded-xl border border-white/10 p-3"><h3 className="text-sm font-medium">Request timeline</h3><div className="mt-3 border-l border-white/15 pl-3 space-y-3"><div><p className="text-xs">Request submitted</p><p className="text-[11px] text-white/45">{when(detail.request.created_at)}</p></div>{detail.items.map(item=><div key={item.id}><p className="text-xs">{item.action==="assigned"?"Technician assigned":item.action==="updated"?"Facility updated request":item.to_status?nice(item.to_status):"Status updated"}</p><p className="text-[11px] text-white/45">{when(item.created_at)}</p></div>)}</div></section>
             </div>:null}
             {detail&&["completed","resolved"].includes(detail.request.status)?<section className="mt-3 space-y-3 rounded-xl border border-white/10 p-3"><h3 className="text-sm font-medium">Review completed work</h3><label className="block text-xs text-white/60">Rating (optional)<select value={reviewRating} onChange={e=>setReviewRating(Number(e.target.value))} disabled={reviewBusy} className="mt-1 block w-full rounded-lg border border-white/10 bg-zinc-900 p-2"><option value={0}>No rating</option>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n} / 5</option>)}</select></label><textarea aria-label="Review feedback" value={reviewFeedback} maxLength={2000} disabled={reviewBusy} onChange={e=>setReviewFeedback(e.target.value)} placeholder="Describe your experience or remaining issue" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-xs"/><div className="grid gap-2 sm:grid-cols-2"><button type="button" disabled={reviewBusy} onClick={()=>void submitReview("resolved")} className="rounded-xl bg-white px-3 py-2 text-xs font-medium text-black disabled:opacity-40">Confirm resolved</button><button type="button" disabled={reviewBusy||!reviewFeedback.trim()} onClick={()=>void submitReview("unresolved")} className="rounded-xl border border-white/15 px-3 py-2 text-xs disabled:opacity-40">Still unresolved</button></div></section>:null}
