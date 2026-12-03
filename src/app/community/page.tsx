@@ -537,7 +537,7 @@ export default function CommunityPage() {
               ) : (
                 <div className="space-y-3">
                   {filtered.map((data) => (
-                    <CommunityCard key={data.id || `${data.post?.created_at}-${data.post?.title}`} data={data} onToggleComments={toggleComments} onLike={likePost} open={openPost === data.id} comments={comments[data.id] || []} commentDraft={commentDrafts[data.id] || ""} onCommentDraft={(value) => setCommentDrafts((prev) => ({ ...prev, [data.id]: value }))} onSendComment={() => sendComment(data.id)} busy={!!busyPost[data.id]} canWrite={canPost} userId={String((user as any)?.id || "")} />
+                    <CommunityCard key={data.id || `${data.post?.created_at}-${data.post?.title}`} data={data} onAskOyi={()=>{setOpenPost(data.id);}} onToggleComments={toggleComments} onLike={likePost} open={openPost === data.id} comments={comments[data.id] || []} commentDraft={commentDrafts[data.id] || ""} onCommentDraft={(value) => setCommentDrafts((prev) => ({ ...prev, [data.id]: value }))} onSendComment={() => sendComment(data.id)} busy={!!busyPost[data.id]} canWrite={canPost} userId={String((user as any)?.id || "")} />
                   ))}
                 </div>
               )}
@@ -585,7 +585,7 @@ function OfficialNoticeLane({ notices, onOpen }: { notices: Array<{ post: any; t
   );
 }
 
-function CommunityCard({ data, featured, open, comments, commentDraft, onCommentDraft, onToggleComments, onSendComment, onLike, busy, userId, canWrite }: { data: { post: any; tab: Exclude<TabKey, "all">; parsed: any; author: string; official?: { label: string; Icon: any } | null; id: string }; featured?: boolean; open: boolean; comments: CommunityComment[]; commentDraft: string; onCommentDraft: (value: string) => void; onToggleComments: (postId: string) => void; onSendComment: () => void; onLike: (postId: string) => void; busy: boolean; userId: string; canWrite:boolean }) {
+function CommunityCard({ data, onAskOyi, featured, open, comments, commentDraft, onCommentDraft, onToggleComments, onSendComment, onLike, busy, userId, canWrite }: { data: { post: any; tab: Exclude<TabKey, "all">; parsed: any; author: string; official?: { label: string; Icon: any } | null; id: string }; onAskOyi:()=>void; featured?: boolean; open: boolean; comments: CommunityComment[]; commentDraft: string; onCommentDraft: (value: string) => void; onToggleComments: (postId: string) => void; onSendComment: () => void; onLike: (postId: string) => void; busy: boolean; userId: string; canWrite:boolean }) {
   const { post, tab, parsed, author, official, id } = data;
   const tone = toneFor(tab);
   const Icon = official?.Icon || tone.Icon;
@@ -619,7 +619,7 @@ function CommunityCard({ data, featured, open, comments, commentDraft, onComment
             <span>{when(post?.created_at)}</span>
           </div>
         </div>
-        <MoreHorizontal className="mt-2 h-4 w-4 shrink-0 text-white/32" />
+        <button type="button" onClick={onAskOyi} aria-pressed={open} className="shrink-0 rounded-lg border border-sky-300/20 px-2 py-1 text-[11px] text-sky-200">{open?"Selected for Oyi":"Ask Oyi"}</button>
       </div>
 
       {body && body !== title ? <p className="mt-3 whitespace-pre-line text-[13.5px] leading-6 text-white/68">{body}</p> : null}
