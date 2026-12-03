@@ -147,15 +147,15 @@ function isOffline() {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }
 
-async function fetchResolvedContextState(): Promise<ActiveContextState> {
+async function fetchResolvedContextState(target?: AvailableHomeContext): Promise<ActiveContextState> {
   let resolved: ResolvedContext;
   try {
-    const res = await API.get("/me/context/resolved", { params: { surface: "consumer" } });
+    const res = await API.get("/me/context/resolved", { params: { surface: "consumer", ...(target ? { estate_id: target.estate_id, home_id: target.home_id } : {}) } });
     const payload = (res as any)?.data?.data ?? (res as any)?.data ?? {};
     resolved = (payload?.context || payload) as ResolvedContext;
   } catch (error: any) {
     // Preserve compatibility only for genuinely older backends; do not turn network failures into a second request.
-    if (Number(error?.response?.status || 0) !== 404) throw error;
+    if (target || Number(error?.response?.status || 0) !== 404) throw error;
     const legacy = await API.get("/me/context");
     const payload = (legacy as any)?.data?.data ?? (legacy as any)?.data ?? {};
     resolved = {
@@ -168,7 +168,7 @@ async function fetchResolvedContextState(): Promise<ActiveContextState> {
     };
   }
 
-  return applyRememberedContext({
+  const state: ActiveContextState = {
     estate: resolved?.estate ?? null,
     home: resolved?.home ?? null,
     estate_id: resolved?.estate_id ?? resolved?.estate?.id ?? null,
@@ -186,7 +186,8 @@ async function fetchResolvedContextState(): Promise<ActiveContextState> {
       gate_code: home.gate_code || null,
       is_active: home.id === resolved.home_id,
     })) : [],
-  });
+  };
+  return target ? state : applyRememberedContext(state);
 }
 
 async function loadSharedContext(force = false): Promise<ActiveContextState> {
@@ -255,49 +256,30 @@ export default function useActiveContext() {
   }, [refresh, user?.estate_id, user?.home_id]);
 
   const selectContext = useCallback(
-    async (next: AvailableHomeContext, options?: { requireBackendConfirmation?: boolean }) => {
-      if (!next?.home_id) return { ok: false, error: "home_id_missing" };
+    async (next: AvailableHomeContext, _options?: { requireBackendConfirmation?: boolean }) => {
+      if (!next?.home_id || !next.estate_id) return { ok: false, error: "home_context_missing" };
+      if (readSwitchingFlag()) return { ok: false, error: "context_switch_in_progress" };
       setSelecting(true);
       setSwitchingFlag(true);
-      if (options?.requireBackendConfirmation) {
-        try {
-          await API.post("/me/context/select", { home_id: next.home_id });
-        } catch (err: any) {
-          setSelecting(false);
-          setSwitchingFlag(false);
-          return { ok: false, error: err?.response?.data?.error || "context_select_failed" };
-        }
-      }
-      rememberContext(next);
-      setContext((previous) => ({
-        ...previous,
-        estate: next.estate_id ? { id: String(next.estate_id), name: next.estate_name || previous.estate?.name || "Estate" } : previous.estate,
-        home: {
-          id: String(next.home_id),
-          name: contextHomeName(next),
-          block: next.block || null,
-          unit: next.unit || null,
-          electricity_meter: next.electricity_meter || null,
-          water_meter: next.water_meter || null,
-          internet_id: next.internet_id || null,
-          gate_code: next.gate_code || null,
-        },
-        estate_id: next.estate_id || previous.estate_id,
-        home_id: next.home_id || previous.home_id,
-        available_contexts: previous.available_contexts.map((ctx) => ({
-          ...ctx,
-          is_active: String(ctx.home_id) === String(next.home_id) && String(ctx.estate_id) === String(next.estate_id),
-        })),
-      }));
-
       try {
-        if (!options?.requireBackendConfirmation) await API.post("/me/context/select", { home_id: next.home_id });
-        sharedContextLoadedAt = 0;
-        await loadSharedContext(true).then(setContext);
+        // Drain the previous read before issuing the selection; never reuse it as confirmation.
+        if (sharedContextRequest) await sharedContextRequest.catch(() => undefined);
+        const response = await API.post("/me/context/select", { home_id: next.home_id, estate_id: next.estate_id });
+        const selected = response.data?.data ?? response.data;
+        if (selected?.ok !== true || selected.home_id !== next.home_id || selected.estate_id !== next.estate_id) throw new Error("context_selection_mismatch");
+        const verified = await fetchResolvedContextState(next);
+        if (verified.home_id !== next.home_id || verified.estate_id !== next.estate_id) throw new Error("context_verification_mismatch");
+        rememberContext(next);
+        sharedContext = verified;
+        sharedContextLoadedAt = Date.now();
+        sharedContextFailureCount = 0;
+        sharedContextRetryAfter = 0;
+        setContext(verified);
         if (typeof window !== "undefined") window.dispatchEvent(new Event("oyi:context-changed"));
         return { ok: true };
       } catch (err: any) {
-        if (typeof window !== "undefined") window.dispatchEvent(new Event("oyi:context-changed"));
+        sharedContext = null;
+        sharedContextLoadedAt = 0;
         return { ok: false, error: err?.response?.data?.error || err?.message || "context_select_failed" };
       } finally {
         setSelecting(false);
