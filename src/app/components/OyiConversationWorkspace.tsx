@@ -2,12 +2,12 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Check, CircleDashed, Clock3, Copy, History, Menu, Plus, Search, ThumbsUp, UserRound, Volume2, X, Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench } from "lucide-react";
+import { Check, CircleDashed, Clock3, Copy, History, Menu, Plus, Search, ThumbsUp, UserRound, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench } from "lucide-react";
 
 import useAuth from "@/hooks/useAuth";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
-import { hasPermission } from "@/lib/oyiFoundation";
+import { ConsumerDesktopRail } from "./ConsumerDesktopRail";
 import useActiveContext, { type AvailableHomeContext } from "@/hooks/useActiveContext";
 import { aiService, type AiChatResponse } from "@/services/aiService";
 import { deriveConsumerOperationalObject, deriveConsumerTarget } from "@/services/operationalObjectContext";
@@ -1401,26 +1401,6 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const navigation = surfaceAdapter.navigation();
   const moduleLink = (key: string) => navigation.find((item) => item.key === key)?.href;
   const desktop = layout === "desktop";
-  const primaryLinks = [
-    { label: "Home", href: moduleLink("intelligence"), icon: Home },
-    { label: "Devices", href: moduleLink("devices") || moduleLink("rooms"), icon: LayoutGrid },
-    { label: "Access", href: moduleLink("security") || moduleLink("visitors"), icon: ShieldCheck },
-    { label: "Community", href: moduleLink("community"), icon: Users },
-    { label: "Wallet", href: moduleLink("wallet"), icon: Wallet },
-  ];
-  const moreLinks = [
-    { label: "Home overview", href: moduleLink("home") },
-    { label: "Spaces", href: moduleLink("rooms") },
-    { label: "Security", href: moduleLink("security") },
-    { label: "Maintenance", href: moduleLink("maintenance") },
-    { label: "Services", href: moduleLink("services") },
-    { label: "Utilities", href: moduleLink("services") ? "/utilities" : undefined },
-    { label: "Scenes", href: moduleLink("scenes") },
-    { label: "Cameras", href: hasPermission(user, "cameras.view") ? "/cameras" : undefined },
-    { label: "Watch", href: moduleLink("watch") },
-    { label: "Integrations", href: moduleLink("devices") ? "/devices/integrations" : undefined },
-    { label: "Help & support", href: moduleLink("maintenance") ? "/support" : undefined },
-  ].filter((item) => item.href);
   const historyView = oyiHistoryView({ threads: historyThreads, loading: historyLoading, error: historyError, activeThreadId: canonicalActiveThreadId });
   const controlsBusy = busy || Boolean(restoringThreadId) || homeSwitchBusy || homeSwitchBlocked || activeContext.switching;
   async function switchConversationHome(home: AvailableHomeContext) {
@@ -1554,21 +1534,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   </section>;
   return (
     <div className="oyi-reference" data-has-conversation={chatMode} data-consumer-desktop={desktop} data-welcome-layout={welcomeLayout}>
-      {desktop ? <nav className="oyi-desktop-rail" aria-label="Primary navigation">
-        <span className="oyi-reference-identity"><OyiOrb size="identity" state="idle" /></span>
-        <button type="button" className="oyi-icon-button" title="Toggle conversations" aria-label="Toggle conversations" aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed((value) => !value)}><Menu size={20} /></button>
-        <div className="oyi-desktop-primary">
-          {primaryLinks.map(({ label, href, icon: Icon }) => href ? <a key={label} className="oyi-desktop-nav-link" href={href} title={label} aria-label={label} aria-current={label === "Home" ? "page" : undefined}><Icon size={20} /></a> : null)}
-          <details className="oyi-desktop-menu" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }} onKeyDown={(event) => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
-            <summary className="oyi-desktop-nav-link" title="More" aria-label="More modules"><Ellipsis size={20} /></summary>
-            <div className="oyi-desktop-menu-items">{moreLinks.map((item) => <a key={item.label} href={item.href}>{item.label}</a>)}</div>
-          </details>
-        </div>
-        {user ? <details className="oyi-desktop-menu oyi-desktop-account" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }} onKeyDown={(event) => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
-          <summary className="oyi-desktop-nav-link" title="Account and settings" aria-label="Account and settings"><UserRound size={20} /></summary>
-          <div className="oyi-desktop-menu-items"><a href="/profile">My profile &amp; home access</a><a href="/settings">Settings</a>{moduleLink("maintenance") ? <a href="/support">Help &amp; support</a> : null}</div>
-        </details> : null}
-      </nav> : null}
+      {desktop ? <ConsumerDesktopRail active="Home" collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} toggleLabel="Toggle conversations"/> : null}
       <OyiShell
         label="Oyi conversation"
         sidebarOpen={sidebarOpen}
