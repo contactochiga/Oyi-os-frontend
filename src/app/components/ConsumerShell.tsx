@@ -2,7 +2,8 @@
 
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, RefreshCw } from "lucide-react";
+import {useOyiPullToRefresh,OyiRefreshIndicator} from "./OyiRefreshControls";
 
 import LayoutWrapper from "./LayoutWrapper";
 import InviteSuggestionBridge from "./InviteSuggestionBridge";
@@ -30,6 +31,8 @@ export default function ConsumerShell({
   // narrower default so text/forms stay comfortable rather than stretching
   // edge-to-edge.
   wide = false,
+  onRefresh,
+  refreshDisabled = false,
 }: {
   children: ReactNode;
   title?: string;
@@ -40,6 +43,8 @@ export default function ConsumerShell({
   disableContentScroll?: boolean;
   backHref?: string;
   wide?: boolean;
+  onRefresh?: () => Promise<void>;
+  refreshDisabled?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -47,6 +52,8 @@ export default function ConsumerShell({
   const latestAwareness = useRuntimeIntelligenceStore((state) => state.latestAwareness);
   const latestRecommendations = useRuntimeIntelligenceStore((state) => state.latestRecommendations);
   const headerRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const refresh = useOyiPullToRefresh(scrollRef,onRefresh,refreshDisabled||disableContentScroll);
   const [headerHeight, setHeaderHeight] = useState(DEFAULT_HEADER_HEIGHT);
   const defaultStrip = useMemo(() => {
     const contextLabel = String(
@@ -155,6 +162,7 @@ export default function ConsumerShell({
         </div>
 
         <div
+          ref={scrollRef}
           className={`relative z-10 flex-1 overflow-x-hidden px-4 md:px-8 ${disableContentScroll ? "overflow-hidden" : "overflow-y-auto"}`}
           style={{
             paddingTop: `calc(${headerHeight}px + var(--sat))`,
@@ -165,6 +173,8 @@ export default function ConsumerShell({
           }}
         >
           <div className={`oyi-living-page oyi-page-fade mx-auto w-full pb-6 md:pb-10 ${wide ? "max-w-[860px] lg:max-w-[1180px] xl:max-w-[1400px]" : "max-w-[860px] lg:max-w-[920px] xl:max-w-[980px]"}`}>
+            <OyiRefreshIndicator distance={refresh.distance} refreshing={refresh.refreshing}/>
+            {onRefresh?<div className="mb-1 hidden justify-end md:flex"><button type="button" aria-label="Refresh page" title="Refresh page" disabled={refreshDisabled||refresh.refreshing} onClick={()=>void refresh.refresh().catch(()=>{})} className="rounded-md p-1 text-white/45 hover:bg-white/5 hover:text-sky-200 disabled:opacity-30"><RefreshCw size={15} className={refresh.refreshing?"animate-spin":""}/></button></div>:null}
             {children}
           </div>
         </div>
