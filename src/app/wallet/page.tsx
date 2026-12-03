@@ -52,6 +52,7 @@ export default function WalletPage() {
   const [receiptLoading,setReceiptLoading]=useState(false);
   const receiptRequest=useRef(0);
   const [askTarget,setAskTarget]=useState<string|null>(null);
+  const [selectedServiceId,setSelectedServiceId]=useState<string|null>(null);
   const { user } = useAuth();
   const activeContext = useActiveContext();
   const contextReady = activeContext.ready;
@@ -106,7 +107,7 @@ export default function WalletPage() {
     setRegistry(null);
     setRegistryError(null);
     setHistoryError(null);
-    setAskTarget(null);
+    setAskTarget(null);setSelectedServiceId(null);
     setLedger([]);setLedgerMore(false);setLedgerError(null);setSelectedLedger(null);setCheckingReference(null);setPaymentNotice(null);setShowAttempts(false);
     setSelectedPayment(null);
     setSelectedReceipt(null);
@@ -275,7 +276,7 @@ export default function WalletPage() {
   }
 
 
-  const nav=(mobile=false)=><nav aria-label="Wallet sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{SECTIONS.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setAskTarget(null);setSelectedPayment(null);setSelectedLedger(null);setQuery("");}} className={mobile?"shrink-0 rounded-full border border-white/10 px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-white/60"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
+  const nav=(mobile=false)=><nav aria-label="Wallet sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{SECTIONS.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setAskTarget(null);setSelectedServiceId(null);setSelectedPayment(null);setSelectedLedger(null);setQuery("");}} className={mobile?"shrink-0 rounded-full border border-white/10 px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-white/60"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
   const sectionClass="rounded-[24px] border border-white/10 bg-white/[0.035] p-4";
   return (
     <PhysicalWorkspaceChrome view="Wallet" switchDisabled={funding||Boolean(amount)||Boolean(checkingReference)} sidebar={nav()}>
@@ -378,7 +379,7 @@ export default function WalletPage() {
         {attempts.length?<div className="mt-4 border-t border-white/10 pt-3"><button type="button" aria-expanded={showAttempts} onClick={()=>{setShowAttempts(v=>!v);if(showAttempts&&selectedLedger&&isFundingAttempt(selectedLedger)){setSelectedLedger(null);setAskTarget(null);}}} className="flex w-full items-center justify-between rounded-xl border border-white/10 px-3 py-2 text-left text-xs"><span>Funding attempts{openAttempts.length?` · ${openAttempts.length} awaiting confirmation`:""}</span><span className="text-sky-200">{showAttempts?"Hide":"View history"}</span></button>{showAttempts?<div className="mt-2 space-y-2"><p className="text-xs text-white/50">These attempts are not wallet credits. Closed attempts are retained for payment reconciliation only.</p>{attempts.map(p=><button key={p.id} type="button" onClick={()=>{setSelectedLedger(p);setPaymentNotice(null);setAskTarget(null);}} className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 p-3 text-left text-xs"><span><span className="block">Wallet funding</span><span className="text-white/50">{p.status} · {p.created_at?new Date(p.created_at).toLocaleDateString():"Date unavailable"}</span></span><span className="text-white/60">{formatMoney(p.amount,p.currency)}</span></button>)}</div>:null}</div>:null}
         {selectedLedger?<div className="mt-3 rounded-xl border border-sky-300/20 p-3 text-xs space-y-2"><div className="flex justify-between"><b>{selectedLedger.description}</b><button onClick={()=>{setSelectedLedger(null);setAskTarget(null);}}>Close</button></div><p>{formatMoney(selectedLedger.amount,selectedLedger.currency)} · {selectedLedger.status}</p><p className="break-all text-white/55">Reference: {selectedLedger.reference||"Not reported"}</p>{selectedLedger.direction==="credit"&&/fund|top.?up/i.test(selectedLedger.type)?<div className="space-y-2">{settled(selectedLedger.status)?<button type="button" onClick={()=>void openReceipt(selectedLedger.reference)} disabled={receiptLoading} className="rounded-lg border border-white/10 px-3 py-2 text-sky-200">View verified receipt</button>:<><p className="text-white/55">{isClosedAttempt(selectedLedger)?"This attempt is closed and is not included in your wallet balance. You can start a new payment if you still wish to fund your wallet.":"Payment is not confirmed. Check its status before attempting another payment."}</p><button type="button" disabled={Boolean(checkingReference)} onClick={()=>void checkPayment(selectedLedger)} className="rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">{checkingReference?"Checking…":"Check payment status"}</button>{isClosedAttempt(selectedLedger)?<div className="flex flex-wrap gap-2"><button type="button" disabled={Boolean(checkingReference)} onClick={()=>{setSelectedLedger(null);setAskTarget(null);setShowAttempts(false);setPaymentNotice(null);}} className="rounded-lg border border-white/10 px-3 py-2">Dismiss attempt</button><button type="button" disabled={Boolean(checkingReference)} onClick={()=>{setAmount(String(selectedLedger.amount));setSelectedLedger(null);setAskTarget(null);setShowAttempts(false);setView("overview");setInfo("Amount selected. Confirm Fund to start a new secure checkout.");}} className="rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">Start new payment</button></div>:null}</>}</div>:null}{paymentNotice?<p role="status" className="text-white/70">{paymentNotice}</p>:null}{askTarget?<p className="text-sky-200">Selected for Oyi</p>:null}</div>:null}
       </section>:null}
-      {view==="utilities"||view==="bills"?<WalletServiceWorkflows key={view} section={view}/>:null}
+      {view==="utilities"||view==="bills"?<WalletServiceWorkflows key={view} section={view} selectedAccountId={selectedServiceId} onSelect={id=>{setSelectedServiceId(id);setAskTarget(null);}}/>:null}
       {view==="receipts"?<section className={sectionClass}>
         <h2 className="text-sm font-medium">Payment evidence</h2>
         <p className="mt-1 text-xs text-white/50">Select a recorded payment to inspect its details or retrieve a verified funding receipt.</p>
@@ -436,7 +437,7 @@ export default function WalletPage() {
       ) : null}
       </div>
     </ConsumerShell>
-    {contextReady&&scope.home_id?<OyiConversationWorkspace key={activeContext.contextKey+":"+view+":"+(askTarget||"all")} embedded embeddedModule="wallet" selectedTransactionId={askTarget}/>:null}</div>
+    {contextReady&&scope.home_id?<OyiConversationWorkspace key={activeContext.contextKey+":"+view+":"+(askTarget||selectedServiceId||"all")} embedded embeddedModule="wallet" selectedTransactionId={askTarget} selectedServiceId={view==="utilities"||view==="bills"?selectedServiceId:null}/>:null}</div>
     </PhysicalWorkspaceChrome>
   );
 }
