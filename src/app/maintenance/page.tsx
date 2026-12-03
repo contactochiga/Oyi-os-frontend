@@ -239,6 +239,12 @@ export default function MaintenancePage() {
   const [detailError,setDetailError]=useState<string|null>(null);
   const [detailLoading,setDetailLoading]=useState(false);
   const [detailRevision,setDetailRevision]=useState(0);
+  const [reviewBusy,setReviewBusy]=useState(false);
+  const [reviewRating,setReviewRating]=useState(0);
+  const [reviewFeedback,setReviewFeedback]=useState("");
+  const [reviewNotice,setReviewNotice]=useState<string|null>(null);
+  const reviewEpoch=useRef(0);
+  const reviewLock=useRef(false);
   const [askTarget,setAskTarget]=useState<string|null>(null);
   const [view,setView]=useState<"overview"|"requests"|"history">("overview");
   const [query,setQuery]=useState("");
@@ -258,6 +264,20 @@ export default function MaintenancePage() {
     return()=>{alive=false;};
   },[selectedTicket?.id,contextReady,activeContext.contextKey,activeContext.home_id,activeContext.estate_id,detailRevision]);
 
+  useEffect(()=>{reviewEpoch.current++;reviewLock.current=false;setReviewBusy(false);setReviewRating(0);setReviewFeedback("");setReviewNotice(null);},[selectedTicket?.id,activeContext.contextKey]);
+  async function submitReview(decision:"resolved"|"unresolved"){
+    if(reviewLock.current||!selectedTicket?.id||!activeContext.home_id||!contextReady||detail?.request.id!==selectedTicket.id||!["completed","resolved"].includes(detail.request.status))return;
+    if(decision==="unresolved"&&!reviewFeedback.trim()){setReviewNotice("Please describe what remains unresolved.");return;}
+    const epoch=reviewEpoch.current;
+    reviewLock.current=true;setReviewBusy(true);setReviewNotice(null);
+    const result=await maintenanceService.review(selectedTicket.id,{home_id:activeContext.home_id,estate_id:activeContext.estate_id},{decision,rating:reviewRating||undefined,feedback:reviewFeedback.trim()||undefined});
+    if(epoch!==reviewEpoch.current)return;
+    reviewLock.current=false;setReviewBusy(false);
+    if(!result.ok){setReviewNotice(result.error||"Review confirmation unavailable. Refresh before retrying.");return;}
+    setReviewNotice(result.timeline_recorded===false?"Review saved; history synchronization needs attention.":decision==="resolved"?"Resolution confirmed.":"Request reopened for Facility follow-up.");
+    if(result.status)setSelectedTicket(old=>old?{...old,status:result.status!}:old);
+    setDetailRevision(v=>v+1);await load();
+  }
   const [showNew, setShowNew] = useState(false);
   const [form, setForm] = useState({
     title: "",
@@ -369,7 +389,7 @@ export default function MaintenancePage() {
   }, [tickets]);
 
   return (
-    <PhysicalWorkspaceChrome view="Maintenance" switchDisabled={loading||showNew} sidebar={nav()}>
+    <PhysicalWorkspaceChrome view="Maintenance" switchDisabled={loading||showNew||reviewBusy} sidebar={nav()}>
     <div className="oyi-security-shell"><ConsumerShell title="Maintenance" hideStrip>
       <div className="oyi-living-page mx-auto w-full max-w-[860px] xl:max-w-[1100px] space-y-4 pb-24">
       {nav(true)}
@@ -525,7 +545,7 @@ export default function MaintenancePage() {
       )}
       {selectedTicket ? (
         <div className="fixed inset-0 z-[125]">
-          <button type="button" aria-label="Close request details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedTicket(null)} />
+          <button type="button" aria-label="Close request details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => !reviewBusy&&setSelectedTicket(null)} />
           <section className="absolute inset-x-4 bottom-[calc(16px+var(--sab))] mx-auto max-h-[80vh] overflow-y-auto max-w-xl rounded-[26px] border border-white/10 bg-zinc-950 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -533,7 +553,7 @@ export default function MaintenancePage() {
                 <h2 className="mt-1 truncate text-lg font-semibold tracking-[-0.04em] text-white">{selectedTicket.title || "Maintenance request"}</h2>
                 <div className="mt-1 text-xs text-white/42">{when(selectedTicket.created_at)} · {selectedTicket.category ? String(selectedTicket.category).toUpperCase() : "GENERAL"}</div>
               </div>
-              <span className={pill(selectedTicket.status)}>{nice(selectedTicket.status)}</span>
+              <span className={pill(detail?.request.status||selectedTicket.status)}>{nice(detail?.request.status||selectedTicket.status)}</span>
             </div>
             <p className="mt-4 whitespace-pre-line text-sm leading-6 text-white/62">{selectedTicket.description || "No description provided."}</p>
             <MaintenanceProgress status={detail?.request.status||selectedTicket.status} />
@@ -547,7 +567,9 @@ export default function MaintenancePage() {
               <section className="rounded-xl border border-white/10 p-3 space-y-2"><h3 className="text-sm font-medium">Completion evidence</h3><p className="whitespace-pre-line text-xs text-white/65">{detail.request.completion_summary||"No completion summary reported."}</p><p className="text-xs text-white/55">{detail.request.evidence_count?detail.request.evidence_count+" evidence record(s) registered. Secure media retrieval is not available yet.":"No completion evidence registered."}</p></section>
               <section className="rounded-xl border border-white/10 p-3"><h3 className="text-sm font-medium">Request timeline</h3><div className="mt-3 border-l border-white/15 pl-3 space-y-3"><div><p className="text-xs">Request submitted</p><p className="text-[11px] text-white/45">{when(detail.request.created_at)}</p></div>{detail.items.map(item=><div key={item.id}><p className="text-xs">{item.action==="assigned"?"Technician assigned":item.action==="updated"?"Facility updated request":item.to_status?nice(item.to_status):"Status updated"}</p><p className="text-[11px] text-white/45">{when(item.created_at)}</p></div>)}</div></section>
             </div>:null}
-            <button type="button" onClick={()=>{setAskTarget(selectedTicket.id);setSelectedTicket(null);}} className="mt-4 w-full rounded-xl border border-sky-300/20 py-2 text-sm text-sky-200">Ask Oyi about this request</button>
+            {detail&&["completed","resolved"].includes(detail.request.status)?<section className="mt-3 space-y-3 rounded-xl border border-white/10 p-3"><h3 className="text-sm font-medium">Review completed work</h3><label className="block text-xs text-white/60">Rating (optional)<select value={reviewRating} onChange={e=>setReviewRating(Number(e.target.value))} disabled={reviewBusy} className="mt-1 block w-full rounded-lg border border-white/10 bg-zinc-900 p-2"><option value={0}>No rating</option>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n} / 5</option>)}</select></label><textarea aria-label="Review feedback" value={reviewFeedback} maxLength={2000} disabled={reviewBusy} onChange={e=>setReviewFeedback(e.target.value)} placeholder="Describe your experience or remaining issue" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-xs"/><div className="grid gap-2 sm:grid-cols-2"><button type="button" disabled={reviewBusy} onClick={()=>void submitReview("resolved")} className="rounded-xl bg-white px-3 py-2 text-xs font-medium text-black disabled:opacity-40">Confirm resolved</button><button type="button" disabled={reviewBusy||!reviewFeedback.trim()} onClick={()=>void submitReview("unresolved")} className="rounded-xl border border-white/15 px-3 py-2 text-xs disabled:opacity-40">Still unresolved</button></div></section>:null}
+            {reviewNotice?<p role="status" className="mt-3 text-xs text-sky-200">{reviewNotice}</p>:null}
+            <button type="button" disabled={reviewBusy} onClick={()=>{setAskTarget(selectedTicket.id);setSelectedTicket(null);}} className="mt-4 w-full rounded-xl border border-sky-300/20 py-2 text-sm text-sky-200">Ask Oyi about this request</button>
             <button type="button" onClick={() => setSelectedTicket(null)} className="mt-4 h-11 w-full rounded-full bg-white text-sm font-semibold text-black">Close</button>
           </section>
         </div>
