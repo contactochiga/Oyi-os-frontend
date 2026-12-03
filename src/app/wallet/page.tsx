@@ -3,11 +3,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "@/app/components/ConsumerShell";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
+import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
+import Link from "next/link";
+import { LayoutDashboard, ArrowLeftRight, Receipt, Zap, FileText, ChartNoAxesCombined } from "lucide-react";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import { walletService, type WalletDTO, type WalletReceipt } from "@/services/walletService";
-import { servicesService, type ServicePayment } from "@/services/servicesService";
-import { useRuntimeIntelligenceStore } from "@/store/useRuntimeIntelligenceStore";
+import { servicesService, type ServicePayment, type HomeServiceRegistry } from "@/services/servicesService";
 
 function formatMoney(amount: number, currency = "NGN") {
   try {
@@ -26,7 +29,16 @@ function safeNum(v: any) {
   return Number.isFinite(n) ? n : 0;
 }
 
+const SECTIONS = [{key:"overview",label:"Overview",Icon:LayoutDashboard},{key:"transactions",label:"Transactions",Icon:ArrowLeftRight},{key:"bills",label:"Bills & Dues",Icon:Receipt},{key:"utilities",label:"Utilities",Icon:Zap},{key:"receipts",label:"Receipts",Icon:FileText},{key:"insights",label:"Insights",Icon:ChartNoAxesCombined}] as const;
+type View = typeof SECTIONS[number]["key"];
 export default function WalletPage() {
+  const [view,setView]=useState<View>("overview");
+  const [registry,setRegistry]=useState<HomeServiceRegistry|null>(null);
+  const [registryError,setRegistryError]=useState<string|null>(null);
+  const [historyError,setHistoryError]=useState<string|null>(null);
+  const [historyLoading,setHistoryLoading]=useState(false);
+  const [query,setQuery]=useState("");
+  const [askTarget,setAskTarget]=useState<string|null>(null);
   const { user } = useAuth();
   const activeContext = useActiveContext();
   const contextReady = activeContext.ready;
@@ -47,7 +59,6 @@ export default function WalletPage() {
   const [servicePayments, setServicePayments] = useState<ServicePayment[]>([]);
   const [selectedPayment, setSelectedPayment] = useState<ServicePayment | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<WalletReceipt | null>(null);
-  const latestAwareness = useRuntimeIntelligenceStore((state) => state.latestAwareness);
 
   async function load() {
     if (!contextReady || !activeContext.home_id) {
@@ -79,6 +90,10 @@ export default function WalletPage() {
     contextKeyRef.current = activeContext.contextKey;
     setWallet(null);
     setServicePayments([]);
+    setRegistry(null);
+    setRegistryError(null);
+    setHistoryError(null);
+    setAskTarget(null);
     setSelectedPayment(null);
     setSelectedReceipt(null);
     setErr(null);
@@ -96,7 +111,7 @@ export default function WalletPage() {
   }, [servicePayments]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !contextReady || !scope.home_id) return;
     const receiptReference = String(new URLSearchParams(window.location.search).get("receipt") || "").trim();
     if (!receiptReference) return;
     let alive = true;
@@ -113,7 +128,7 @@ export default function WalletPage() {
     return () => {
       alive = false;
     };
-  }, [activeContext.contextKey, scope]);
+  }, [activeContext.contextKey, scope, contextReady]);
 
   useEffect(() => {
     (async () => {
@@ -122,11 +137,17 @@ export default function WalletPage() {
         return;
       }
       const contextKey = activeContext.contextKey;
-      const rows = await servicesService.history({ estate_id: activeContext.estate_id || undefined, home_id: activeContext.home_id || undefined, limit: 5 });
+      setHistoryLoading(true);
+      setHistoryError(null);
+      setRegistryError(null);
+      const [rows,services] = await Promise.all([servicesService.history({ estate_id: activeContext.estate_id || undefined, home_id: activeContext.home_id || undefined, limit: 100 }),servicesService.homeRegistry(scope)]);
       if (contextKey !== contextKeyRef.current) return;
       setServicePayments(Array.isArray(rows) ? rows : []);
+      setHistoryError(Array.isArray(rows)?null:String((rows as any)?.error||"Service activity unavailable"));
+      if((services as any)?.error||services?.home_id!==scope.home_id){setRegistry(null);setRegistryError(String((services as any)?.error||"Home service information unavailable"));}else setRegistry(services);
+      setHistoryLoading(false);
     })();
-  }, [contextReady, activeContext.contextKey, activeContext.estate_id, activeContext.home_id]);
+  }, [contextReady, activeContext.contextKey, activeContext.estate_id, activeContext.home_id, scope]);
 
   async function fund() {
     setErr(null);
@@ -155,7 +176,7 @@ export default function WalletPage() {
       if (res?.error) {
         const text = String(res.error || "");
         if (text.toLowerCase().includes("disabled")) {
-          setErr("Wallet funding is disabled on backend. Set WALLET_FUNDING_ENABLED=true and redeploy.");
+          setErr("Wallet funding is temporarily unavailable.");
         } else {
           setErr(text);
         }
@@ -188,9 +209,16 @@ export default function WalletPage() {
 
   const quickAmounts = [1000, 5000, 10000, 20000];
 
+  const visiblePayments=servicePayments.filter(p=>[p.service_title,p.service_key,p.reference,p.status].join(" ").toLowerCase().includes(query.toLowerCase()));
+  const nav=(mobile=false)=><nav aria-label="Wallet sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{SECTIONS.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setAskTarget(null);setSelectedPayment(null);setQuery("");}} className={mobile?"shrink-0 rounded-full border border-white/10 px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-white/60"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
+  const sectionClass="rounded-[24px] border border-white/10 bg-white/[0.035] p-4";
   return (
-    <ConsumerShell title="Wallet">
-      <div className="oyi-living-page space-y-3 pb-8">
+    <PhysicalWorkspaceChrome view="Wallet" switchDisabled={funding||Boolean(amount)} sidebar={nav()}>
+    <div className="oyi-security-shell"><ConsumerShell title="Wallet" hideStrip>
+      <div className="oyi-living-page mx-auto w-full max-w-[860px] space-y-4 pb-8">
+      {nav(true)}
+      <header className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{SECTIONS.find(x=>x.key===view)?.label}</h1><p className="mt-1 text-xs text-white/55">Financial workspace for your active home.</p></header>
+      {view==="overview"?<>
       <section className="rounded-[26px] border border-white/10 bg-white/[0.035] p-5">
         <div className="text-[11px] uppercase tracking-[0.18em] text-white/40">Available balance</div>
         <div className="mt-1.5 text-[34px] font-semibold tracking-[-0.04em] text-white">
@@ -204,9 +232,7 @@ export default function WalletPage() {
             <span className="text-white/35">—</span>
           )}
         </div>
-        {latestAwareness?.summary ? (
-          <div className="mt-2 text-xs leading-5 text-white/45">{String(latestAwareness.summary)}</div>
-        ) : null}
+
       </section>
 
       {info && (
@@ -272,18 +298,20 @@ export default function WalletPage() {
         </div>
       </section>
 
-      <section className="rounded-[24px] border border-white/10 bg-white/[0.035] p-4">
+      </>:null}
+      {view==="overview"||view==="transactions"?<section className={sectionClass}>
         <div className="flex items-center justify-between gap-3">
           <div>
             <div className="text-sm font-medium text-white">Home expenses</div>
             <div className="text-xs text-white/40 mt-1">
-              Recent wallet-paid services tied to this account.
+              Wallet-paid services for this account. Funding history is not included in this view.
             </div>
           </div>
         </div>
+        {view==="transactions"?<input aria-label="Search service payments" placeholder="Search service payments" value={query} onChange={e=>setQuery(e.target.value)} className="mt-3 w-full rounded-xl border border-white/10 bg-black/20 p-2 text-sm"/>:null}
         <div className="mt-3 space-y-2">
-          {servicePayments.length ? (
-            servicePayments.map((p) => (
+          {historyLoading?<p className="text-xs text-white/50">Loading activity…</p>:historyError?<p role="alert" className="text-xs text-red-200">{historyError}</p>:visiblePayments.length ? (
+            (view==="overview"?visiblePayments.slice(0,5):visiblePayments).map((p) => (
               <button key={p.id} type="button" onClick={() => setSelectedPayment(p)} className="oyi-presence-row w-full rounded-[16px] px-3 py-2 text-left">
                 <div className="text-xs text-white/90">
                   {(p.service_title || p.service_key.replaceAll("_", " "))} • {formatMoney(p.amount, currency)}
@@ -306,7 +334,11 @@ export default function WalletPage() {
             <div className="text-xs text-white/40">No service payments yet.</div>
           )}
         </div>
-      </section>
+      </section>:null}
+      {view==="bills"?<section className={sectionClass}><h2 className="text-sm font-medium">Estate obligations</h2>{registryError?<p className="mt-2 text-xs text-red-200">{registryError}</p>:registry?.estate_fees?.enabled?<div className="mt-3 space-y-2 text-sm"><p>Outstanding: {registry.estate_fees.outstanding==null?"Not reported":formatMoney(registry.estate_fees.outstanding,currency)}</p><p className="text-white/60">Due date: {registry.estate_fees.due_date||"Not reported"}</p><p className="text-white/60">Status: {registry.estate_fees.status}</p><Link href="/services" className="inline-block rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">Open service payments</Link></div>:<p className="mt-2 text-xs text-white/50">{registry?"No enabled estate fee account reported.":"Awaiting verified service account data."}</p>}<p className="mt-3 text-xs text-white/45">Account obligations are not itemized invoices.</p></section>:null}
+      {view==="utilities"?<section className={sectionClass}><h2 className="text-sm font-medium">Home utilities</h2>{registryError?<p className="mt-2 text-xs text-red-200">{registryError}</p>:registry?<div className="mt-3 space-y-2">{([["Electricity",registry.electricity],["Water",registry.water],["Gas",registry.gas],["Internet",registry.internet],["Generator",registry.generator_recovery],["Solar / battery",registry.solar_battery]] as const).filter(([,entry])=>entry?.enabled).map(([label,entry])=><div key={label} className="rounded-xl border border-white/10 p-3"><div className="text-sm">{label}</div><p className="mt-1 text-xs text-white/55">{entry?.status||"Status not reported"} · {entry?.provider||"Provider not reported"}</p>{entry?.pricing&&entry.pricing.pricing_type!=="subscription"?<p className="mt-1 text-xs text-sky-200">{formatMoney(entry.pricing.rate_amount,entry.pricing.currency||currency)}{entry.pricing.unit_name?" / "+entry.pricing.unit_name:""}</p>:null}</div>)}</div>:<p className="mt-2 text-xs text-white/50">Awaiting verified utility records.</p>}<Link href="/utilities" className="mt-3 inline-block rounded-lg border border-sky-300/20 px-3 py-2 text-sm text-sky-200">Open utility services</Link></section>:null}
+      {view==="receipts"?<section className={sectionClass}><h2 className="text-sm font-medium">Payment evidence</h2><p className="mt-1 text-xs text-white/50">Service payment details and verified funding receipts by reference.</p>{historyError?<p className="mt-2 text-xs text-red-200">{historyError}</p>:servicePayments.filter(p=>["completed","success","paid"].includes(p.status.toLowerCase())).map(p=><button key={p.id} onClick={()=>setSelectedPayment(p)} className="oyi-presence-row mt-2 w-full rounded-xl px-3 py-2 text-left text-xs">{p.service_title||p.service_key} · {formatMoney(p.amount,currency)}</button>)}<form className="mt-3 flex gap-2" onSubmit={async e=>{e.preventDefault();const ref=query.trim();if(!ref||!contextReady)return;const key=contextKeyRef.current;const result=await walletService.getFundingReceipt(ref,scope);if(key!==contextKeyRef.current)return;if(result.receipt)setSelectedReceipt(result.receipt);else setErr(result.error||"Receipt unavailable");}}><input aria-label="Funding reference" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Funding reference" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/20 p-2 text-xs"/><button className="rounded-xl border border-white/10 px-3 text-xs">Find receipt</button></form>{err?<p className="mt-2 text-xs text-red-200">{err}</p>:null}</section>:null}
+      {view==="insights"?<section className={sectionClass}><h2 className="text-sm font-medium">Recent recorded service expenditure</h2><p className="mt-1 text-xs text-white/50">Based on up to 100 returned service payments; not a complete monthly statement.</p>{historyError?<p className="mt-2 text-xs text-red-200">{historyError}</p>:historyLoading?<p className="mt-2 text-xs text-white/50">Loading records…</p>:Object.entries(servicePayments.filter(p=>["completed","success","paid"].includes(p.status.toLowerCase())).reduce<Record<string,number>>((totals,p)=>{const key=p.service_title||p.service_key;totals[key]=(totals[key]||0)+safeNum(p.amount);return totals;},{})).map(([label,total])=><div key={label} className="mt-2 flex justify-between rounded-xl border border-white/10 p-3 text-sm"><span>{label}</span><span>{formatMoney(total,currency)}</span></div>)}<p className="mt-3 text-xs text-white/45">Ask Oyi for authorized financial explanations.</p></section>:null}
       {selectedPayment ? (
         <div className="fixed inset-0 z-[125]">
           <button type="button" aria-label="Close transaction details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedPayment(null)} />
@@ -319,6 +351,7 @@ export default function WalletPage() {
               <div className="mt-1">Status: <span className="capitalize text-white/82">{selectedPayment.status || "recorded"}</span></div>
               <div className="mt-1">Date: <span className="text-white/82">{selectedPayment.created_at ? new Date(selectedPayment.created_at).toLocaleString() : "—"}</span></div>
             </div>
+            <button type="button" onClick={()=>{setAskTarget(selectedPayment.id);setSelectedPayment(null);}} className="mt-3 w-full rounded-xl border border-sky-300/20 py-2 text-sm text-sky-200">Ask Oyi about this payment</button>
             <button type="button" onClick={() => setSelectedPayment(null)} className="mt-4 h-11 w-full rounded-full bg-white text-sm font-semibold text-black">Close</button>
           </section>
         </div>
@@ -344,5 +377,7 @@ export default function WalletPage() {
       ) : null}
       </div>
     </ConsumerShell>
+    {contextReady&&scope.home_id?<OyiConversationWorkspace key={activeContext.contextKey+":"+view+":"+(askTarget||"all")} embedded embeddedModule="wallet" selectedTransactionId={askTarget}/>:null}</div>
+    </PhysicalWorkspaceChrome>
   );
 }
