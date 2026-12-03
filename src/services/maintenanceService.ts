@@ -14,9 +14,10 @@ export type MaintenanceTicket = {
   updated_at?: string;
   home_id?: string | null;
   estate_id?: string;
+  room_id?: string | null;
 };
 
-export type MaintenanceDetail = { request: MaintenanceTicket & { assigned: boolean; accepted_at?: string|null; completed_at?: string|null; verified_at?: string|null; closed_at?: string|null; cancelled_at?: string|null; completion_summary?: string|null; evidence_count: number; verified_by_resident: boolean; resident_rating?:number|null; resident_feedback?:string|null }; items: Array<{id:string;action:string;from_status:string|null;to_status:string|null;created_at:string}> };
+export type MaintenanceDetail = { request: MaintenanceTicket & { room?: {id:string;name:string}|null; assigned: boolean; accepted_at?: string|null; completed_at?: string|null; verified_at?: string|null; closed_at?: string|null; cancelled_at?: string|null; completion_summary?: string|null; evidence_count: number; verified_by_resident: boolean; resident_rating?:number|null; resident_feedback?:string|null }; items: Array<{id:string;action:string;from_status:string|null;to_status:string|null;created_at:string}> };
 
 function pickError(err: any, fallback: string) {
   const status = Number(err?.response?.status || 0);
@@ -61,6 +62,7 @@ export const maintenanceService = {
    */
   async createTicket(payload: {
     home_id?: string;
+    room_id?: string;
     title: string;
     description?: string;
     category?: string;
@@ -81,6 +83,7 @@ export const maintenanceService = {
 
   createMaintenance(payload: {
     home_id?: string;
+    room_id?: string;
     title: string;
     description?: string;
     category?: string;
