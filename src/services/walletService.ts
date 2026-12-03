@@ -1,6 +1,9 @@
 // src/services/walletService.ts
 import API from "./api";
 
+export type WalletLedgerEntry = { id:string; reference:string; amount:number; direction:string; type:string; status:string; created_at:string|null; currency:string; description:string };
+export type WalletLedgerResult = {transactions:WalletLedgerEntry[];has_more:boolean;error?:string};
+
 export type WalletDTO = {
   id: string;
   user_id: string;
@@ -95,6 +98,10 @@ function pickError(err: any, fallback: string) {
 }
 
 export const walletService = {
+  async history(scope?:ScopeParams|null,offset=0,limit=50):Promise<WalletLedgerResult>{
+    try {const res=await API.get("/wallets/transactions",{params:{...scopeParams(scope),offset,limit}});if(!Array.isArray(res.data?.transactions))throw new Error("Invalid wallet history response");return res.data;}
+    catch(err:any){return {transactions:[],has_more:false,error:pickError(err,"Wallet history unavailable")};}
+  },
   // ✅ GET /wallets
   async getWallet(scope?: ScopeParams | null) {
     try {
