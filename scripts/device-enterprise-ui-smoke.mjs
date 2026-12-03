@@ -112,7 +112,7 @@ expect(
   "Security devices must be scoped through Runtime V2",
 );
 reject(
-  "src/app/utilities/page.tsx",
+  "src/app/wallet/WalletServiceWorkflows.tsx",
   /deviceService\.getRuntimeDevices\(active\.home_id/,
   "Utilities must not trigger full Runtime V2 inventory in the background",
 );
