@@ -7,6 +7,7 @@ import { PhysicalWorkspaceChrome } from "../components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "../components/OyiConversationWorkspace";
 import { LayoutDashboard, ClipboardList, History } from "lucide-react";
 import useActiveContext from "@/hooks/useActiveContext";
+import {roomsService,type RoomDTO} from "@/services/roomsService";
 import { maintenanceService, type MaintenanceTicket, type MaintenanceDetail } from "@/services/maintenanceService";
 import { FiCheckCircle, FiChevronRight, FiDroplet, FiTool, FiWind, FiZap } from "react-icons/fi";
 
@@ -279,6 +280,10 @@ export default function MaintenancePage() {
     setDetailRevision(v=>v+1);await load();
   }
   const [showNew, setShowNew] = useState(false);
+  const [rooms,setRooms]=useState<RoomDTO[]>([]);
+  const [roomId,setRoomId]=useState("");
+  const [roomError,setRoomError]=useState("");
+  useEffect(()=>{setRooms([]);setRoomId("");setRoomError("");if(!contextReady||!activeContext.home_id)return;let alive=true;const home=activeContext.home_id;void roomsService.getRooms(home).then(rows=>{if(alive)setRooms(Array.isArray(rows)?rows.filter(r=>r.home_id===home):[]);}).catch(()=>{if(alive)setRoomError("Rooms unavailable. You may submit a general home request.");});return()=>{alive=false;};},[contextReady,activeContext.contextKey,activeContext.home_id]);
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -336,6 +341,7 @@ export default function MaintenancePage() {
     try {
       const created: any = await maintenanceService.createTicket({
         home_id: activeContext.home_id || undefined,
+        room_id: roomId || undefined,
         title: form.title.trim(),
         description: form.description.trim() || undefined,
         category: form.category,
@@ -347,6 +353,7 @@ export default function MaintenancePage() {
       if (!created?.id) throw new Error("Request confirmation unavailable. Refresh before retrying.");
 
       setShowNew(false);
+      setRoomId("");
       setForm({ title: "", description: "", category: "general", priority: "medium" });
       await load();
     } catch (e: any) {
@@ -519,6 +526,7 @@ export default function MaintenancePage() {
                     </select></label>
                   </div>
 
+                  <label className="block space-y-2 text-xs font-medium text-white/70">Space (optional)<select aria-label="Space" value={roomId} disabled={loading} onChange={e=>setRoomId(e.target.value)} className="w-full rounded-2xl bg-[#111e2d] border border-white/10 px-4 py-3 text-sm text-white"><option value="">General home request</option>{rooms.map(room=><option key={room.id} value={room.id}>{room.name}</option>)}</select></label>{roomError?<p className="text-xs text-white/50">{roomError}</p>:null}
                   {err?<p role="alert" className="rounded-xl border border-red-300/20 bg-red-500/10 p-3 text-xs text-red-100">{err}</p>:null}
                   <div className="flex gap-2 pt-1">
                     <button
@@ -566,7 +574,7 @@ export default function MaintenancePage() {
             </div>
             <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-medium">Facility updates</h3><button type="button" disabled={detailLoading} onClick={()=>setDetailRevision(v=>v+1)} className="text-xs text-sky-200">Refresh</button></div>
             {detailLoading?<p className="mt-2 text-xs text-white/55">Loading verified request details…</p>:detailError?<p role="alert" className="mt-2 text-xs text-red-200">{detailError}</p>:detail?<div className="mt-2 space-y-3">
-              <section className="rounded-xl border border-white/10 p-3 text-xs space-y-2"><p>Current status: {nice(detail.request.status)}</p><p>Technician assignment: {detail.request.assigned?"Assigned":"Not assigned or reported"}</p><p>Accepted: {when(detail.request.accepted_at||undefined)}</p><p>Completed: {when(detail.request.completed_at||undefined)}</p><p>Resident verification: {detail.request.verified_by_resident?"Verified":"Not verified"}</p></section>
+              <section className="rounded-xl border border-white/10 p-3 text-xs space-y-2"><p>Current status: {nice(detail.request.status)}</p><p>Space: {detail.request.room?.name||"General home request"}</p><p>Technician assignment: {detail.request.assigned?"Assigned":"Not assigned or reported"}</p><p>Accepted: {when(detail.request.accepted_at||undefined)}</p><p>Completed: {when(detail.request.completed_at||undefined)}</p><p>Resident verification: {detail.request.verified_by_resident?"Verified":"Not verified"}</p></section>
               <section className="rounded-xl border border-white/10 p-3 space-y-2"><h3 className="text-sm font-medium">Completion evidence</h3><p className="whitespace-pre-line text-xs text-white/65">{detail.request.completion_summary||"No completion summary reported."}</p><p className="text-xs text-white/55">{detail.request.evidence_count?detail.request.evidence_count+" evidence record(s) registered. Secure media retrieval is not available yet.":"No completion evidence registered."}</p></section>
               <section className="rounded-xl border border-white/10 p-3"><h3 className="text-sm font-medium">Request timeline</h3><div className="mt-3 border-l border-white/15 pl-3 space-y-3"><div><p className="text-xs">Request submitted</p><p className="text-[11px] text-white/45">{when(detail.request.created_at)}</p></div>{detail.items.map(item=><div key={item.id}><p className="text-xs">{item.action==="assigned"?"Technician assigned":item.action==="updated"?"Facility updated request":item.to_status?nice(item.to_status):"Status updated"}</p><p className="text-[11px] text-white/45">{when(item.created_at)}</p></div>)}</div></section>
             </div>:null}
