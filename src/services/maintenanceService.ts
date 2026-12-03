@@ -12,6 +12,9 @@ export type MaintenanceTicket = {
   status: MaintenanceStatus;
   created_at?: string;
   updated_at?: string;
+  scheduled_at?: string|null;
+  scheduled_end_at?: string|null;
+  appointment_status?: string|null;
   home_id?: string | null;
   estate_id?: string;
   room_id?: string | null;
@@ -30,6 +33,10 @@ function pickError(err: any, fallback: string) {
 }
 
 export const maintenanceService = {
+  async respondAppointment(id:string,scope:{home_id:string;estate_id?:string|null},payload:{decision:"confirm"|"reschedule";scheduled_at:string;scheduled_end_at:string;expected_updated_at:string;reason?:string}):Promise<{ok?:boolean;error?:string;timeline_recorded?:boolean}>{
+    try {const res=await API.post(`/maintenance/${encodeURIComponent(id)}/appointment`,payload,{params:scope});return res.data;}
+    catch(err:any){return {error:pickError(err,"Unable to save appointment response")};}
+  },
   async uploadMedia(id:string,scope:{home_id:string;estate_id?:string|null},file:File):Promise<{id:string}|{error:string}> {
     try {
       if(file.size>5*1024*1024 || !["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))return {error:"Choose a JPEG, PNG, WebP or PDF up to 5 MB."};
