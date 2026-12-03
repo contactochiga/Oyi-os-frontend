@@ -41,7 +41,7 @@ export default function WalletPage() {
   const [paymentNotice,setPaymentNotice]=useState<string|null>(null);
   const [showAttempts,setShowAttempts]=useState(false);
   const [view,setView]=useState<View>("overview");
-  useEffect(()=>{const section=new URLSearchParams(window.location.search).get("section");if(section==="utilities"||section==="bills")setView(section);},[]);
+  useEffect(()=>{const section=new URLSearchParams(window.location.search).get("section");if(SECTIONS.some(item=>item.key===section))setView(section as View);},[]);
   const [registry,setRegistry]=useState<HomeServiceRegistry|null>(null);
   const [,setRegistryError]=useState<string|null>(null);
   const [historyError,setHistoryError]=useState<string|null>(null);
