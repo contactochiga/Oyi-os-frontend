@@ -285,7 +285,6 @@ export default function MaintenancePage() {
   const [roomError,setRoomError]=useState("");
   useEffect(()=>{setRooms([]);setRoomId("");setRoomError("");if(!contextReady||!activeContext.home_id)return;let alive=true;const home=activeContext.home_id;void roomsService.getRooms(home).then(rows=>{if(alive)setRooms(Array.isArray(rows)?rows.filter(r=>r.home_id===home):[]);}).catch(()=>{if(alive)setRoomError("Rooms unavailable. You may submit a general home request.");});return()=>{alive=false;};},[contextReady,activeContext.contextKey,activeContext.home_id]);
   const [form, setForm] = useState({
-    title: "",
     description: "",
     category: "general",
     priority: "medium",
@@ -331,7 +330,7 @@ export default function MaintenancePage() {
   }
 
   async function create() {
-    if (loading || form.title.trim().length<3) return;
+    if (loading || form.description.trim().length<3) return;
     if (!contextReady || !activeContext.home_id) { setErr("Select a home before creating a maintenance request."); return; }
     const requestId = ++requestRef.current;
 
@@ -342,7 +341,7 @@ export default function MaintenancePage() {
       const created: any = await maintenanceService.createTicket({
         home_id: activeContext.home_id || undefined,
         room_id: roomId || undefined,
-        title: form.title.trim(),
+        title: form.description.trim().replace(/\s+/g," ").slice(0,100),
         description: form.description.trim() || undefined,
         category: form.category,
         priority: form.priority,
@@ -354,7 +353,7 @@ export default function MaintenancePage() {
 
       setShowNew(false);
       setRoomId("");
-      setForm({ title: "", description: "", category: "general", priority: "medium" });
+      setForm({ description: "", category: "general", priority: "medium" });
       await load();
     } catch (e: any) {
       if(requestId===requestRef.current)setErr(pickErr(e, "Failed to create request"));
@@ -363,11 +362,11 @@ export default function MaintenancePage() {
     }
   }
 
-  function startQuickRequest(label: string, category: string) {
+  function startQuickRequest(_label: string, category: string) {
     setForm((current) => ({
       ...current,
       category,
-      title: current.title || `${label} request`,
+
     }));
     setShowNew(true);
   }
@@ -377,7 +376,7 @@ export default function MaintenancePage() {
     setTickets([]);
     setSelectedTicket(null);setAskTarget(null);setQuery("");
     setShowNew(false);
-    setForm({ title: "", description: "", category: "general", priority: "medium" });
+    setForm({ description: "", category: "general", priority: "medium" });
     setErr(null);
   }, [activeContext.contextKey]);
 
@@ -480,57 +479,29 @@ export default function MaintenancePage() {
                 </div>
 
                 <div className="p-5 space-y-4">
-                  <label className="block space-y-2 text-xs font-medium text-white/70">What needs attention?
-                  <input aria-label="Request title" maxLength={200} disabled={loading}
-                    className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none"
-                    placeholder="Title (e.g. Water leak in kitchen)"
-                    value={form.title}
-                    onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-                  /></label>
-
-                  <label className="block space-y-2 text-xs font-medium text-white/70">Issue details (optional)
-                  <textarea aria-label="Issue details" maxLength={10000} disabled={loading}
-                    className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none min-h-[110px] resize-none"
-                    placeholder="Describe the issue (optional)"
-                    value={form.description}
-                    onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                  /></label>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="block space-y-2 text-xs font-medium text-white/70">Service category<select aria-label="Service category" disabled={loading}
-                      className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white outline-none"
-                      value={form.category}
-                      onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
-                    >
-                      <option value="general">General</option>
-                      <option value="electricity">Electricity</option>
-                      <option value="water">Water</option>
-                      <option value="hvac">HVAC</option>
-                      <option value="carpentry">Carpentry</option>
-                      <option value="cleaning">Cleaning</option>
-                      <option value="generator">Generator</option>
-                      <option value="gardening">Garden</option>
-                      <option value="painting">Painting</option>
-                      <option value="security">Security</option>
-                      <option value="device">Device</option>
-                    </select></label>
-
-                    <label className="block space-y-2 text-xs font-medium text-white/70">Priority<select aria-label="Priority" disabled={loading}
-                      className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white outline-none"
-                      value={form.priority}
-                      onChange={(e) => setForm((p) => ({ ...p, priority: e.target.value }))}
-                    >
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                    </select></label>
+                  <div className="overflow-hidden rounded-[22px] border border-white/15 bg-[#111e2d] focus-within:border-sky-300/40">
+                    <textarea aria-label="Describe the issue" autoFocus maxLength={10000} disabled={loading}
+                      className="block w-full min-h-[130px] resize-y bg-transparent px-4 py-4 text-sm leading-6 text-white placeholder:text-white/45 outline-none"
+                      placeholder="Describe the issue..."
+                      value={form.description}
+                      onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+                    />
                   </div>
-
-                  <label className="block space-y-2 text-xs font-medium text-white/70">Space (optional)<select aria-label="Space" value={roomId} disabled={loading} onChange={e=>setRoomId(e.target.value)} className="w-full rounded-2xl bg-[#111e2d] border border-white/10 px-4 py-3 text-sm text-white"><option value="">General home request</option>{rooms.map(room=><option key={room.id} value={room.id}>{room.name}</option>)}</select></label>{roomError?<p className="text-xs text-white/50">{roomError}</p>:null}
+                  <fieldset disabled={loading} className="space-y-2">
+                    <legend className="text-xs font-medium text-white/70">Service category</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {([["Electrical","electricity"],["Plumbing","water"],["HVAC","hvac"],["Carpentry","carpentry"],["Cleaning","cleaning"],["Generator","generator"],["Garden","gardening"],["Painting","painting"],["Security","security"],["Device","device"],["Other","general"]] as const).map(([label,value])=>{const Icon=categoryIcon(value);const selected=form.category===value;return <button key={value} type="button" aria-pressed={selected} onClick={()=>setForm(p=>({...p,category:value}))} className={"inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs transition "+(selected?"border-sky-300/40 bg-sky-400/15 text-sky-100":"border-white/10 bg-white/[0.035] text-white/75 hover:bg-white/[0.07]")}><Icon size={15}/>{label}</button>})}
+                    </div>
+                  </fieldset>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block min-w-0 space-y-2 text-xs font-medium text-white/70">Space (optional)<select aria-label="Space" value={roomId} disabled={loading} onChange={e=>setRoomId(e.target.value)} className="w-full rounded-2xl bg-[#111e2d] border border-white/15 px-3 py-3 text-sm text-white"><option value="">Entire home</option>{rooms.map(room=><option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
+                    <label className="block min-w-0 space-y-2 text-xs font-medium text-white/70">Priority<select aria-label="Priority" disabled={loading} value={form.priority} onChange={e=>setForm(p=>({...p,priority:e.target.value}))} className="w-full rounded-2xl bg-[#111e2d] border border-white/15 px-3 py-3 text-sm text-white"><option value="low">Low</option><option value="medium">Normal</option><option value="high">High</option></select></label>
+                  </div>
+                  {roomError?<p className="text-xs text-white/50">{roomError}</p>:null}
                   {err?<p role="alert" className="rounded-xl border border-red-300/20 bg-red-500/10 p-3 text-xs text-red-100">{err}</p>:null}
                   <div className="flex gap-2 pt-1">
                     <button
-                      className="flex-1 py-3 rounded-2xl bg-white/10 text-white text-sm border border-white/10 hover:bg-white/15 transition disabled:opacity-50"
+                      className="flex-1 py-3 rounded-full bg-white/10 text-white text-sm border border-white/10 hover:bg-white/15 transition disabled:opacity-50"
                       onClick={() => setShowNew(false)}
                       disabled={loading}
                       type="button"
@@ -539,9 +510,9 @@ export default function MaintenancePage() {
                     </button>
 
                     <button
-                      className="flex-1 py-3 rounded-2xl border border-sky-300/25 bg-sky-500/20 text-sky-100 text-sm font-semibold hover:bg-sky-500/30 transition disabled:opacity-40"
+                      className="flex-1 py-3 rounded-full border border-sky-300/25 bg-sky-500/20 text-sky-100 text-sm font-semibold hover:bg-sky-500/30 transition disabled:opacity-40"
                       onClick={create}
-                      disabled={loading || form.title.trim().length<3}
+                      disabled={loading || form.description.trim().length<3}
                       type="button"
                     >
                       {loading ? "Submitting…" : "Submit request"}
