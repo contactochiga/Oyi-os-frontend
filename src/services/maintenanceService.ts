@@ -30,6 +30,18 @@ function pickError(err: any, fallback: string) {
 }
 
 export const maintenanceService = {
+  async uploadMedia(id:string,scope:{home_id:string;estate_id?:string|null},file:File):Promise<{id:string}|{error:string}> {
+    try {
+      if(file.size>5*1024*1024 || !["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))return {error:"Choose a JPEG, PNG, WebP or PDF up to 5 MB."};
+      const content=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=()=>reject(new Error("Unable to read file"));reader.readAsDataURL(file);});
+      const res=await API.post(`/maintenance/${encodeURIComponent(id)}/media`,{mime_type:file.type,content_base64:content},{params:scope});
+      return typeof res.data?.id==="string"?{id:res.data.id}:{error:"Upload confirmation unavailable."};
+    }catch(err:any){return {error:pickError(err,"Unable to upload attachment")};}
+  },
+  async listMedia(id:string,scope:{home_id:string;estate_id?:string|null}):Promise<{items:Array<{id:string;kind:string;url:string;expires_in:number}>}|{error:string}> {
+    try {const res=await API.get(`/maintenance/${encodeURIComponent(id)}/media`,{params:scope});return {items:Array.isArray(res.data?.items)?res.data.items:[]};}catch(err:any){return {error:pickError(err,"Unable to retrieve evidence")};}
+  },
+
   async review(id:string,scope:{home_id:string;estate_id?:string|null},payload:{decision:"resolved"|"unresolved";rating?:number;feedback?:string}):Promise<{ok?:boolean;status?:MaintenanceStatus;timeline_recorded?:boolean;error?:string}>{
     try {const res=await API.post(`/maintenance/${encodeURIComponent(id)}/review`,payload,{params:scope});return res.data;}catch(err:any){return {error:pickError(err,"Unable to save maintenance review")};}
   },
