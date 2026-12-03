@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Menu, UserRound, Bell, ChevronDown, Building2, Check } from "lucide-react";
+import { Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Menu, UserRound, Bell, ChevronDown, Building2, Check, Wrench } from "lucide-react";
 import { OyiOrb } from "oyi-interaction";
 import "oyi-interaction/styles.css";
 import "./consumer-desktop.css";
@@ -21,13 +21,10 @@ export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel =
     { label: "Access", href: href("security") || href("visitors"), Icon: ShieldCheck },
     { label: "Community", href: href("community"), Icon: Users },
     { label: "Wallet", href: href("wallet"), Icon: Wallet },
+    { label: "Maintenance", href: href("maintenance"), Icon: Wrench },
   ];
-  // Keep only secondary destinations that are not already represented by a primary workspace.
-  // Watch remains reachable here until its dedicated destination is agreed.
-  const more = [
-    ["Maintenance", href("maintenance")],
-    ["Watch", href("watch")],
-  ];
+  // Reserved for future capabilities.
+  const more: Array<[string, string | undefined]> = [];
   return <nav className="oyi-desktop-rail" aria-label="Primary navigation">
     <span className="oyi-reference-identity"><OyiOrb size="identity" state="idle" /></span>
     <button type="button" className="oyi-icon-button" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} onClick={onToggle}><Menu size={20}/></button>
@@ -35,7 +32,7 @@ export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel =
       {primary.map(({label, href, Icon}) => href ? <Link key={label} href={href} className="oyi-desktop-nav-link" aria-label={label} title={label} aria-current={active === label ? "page" : undefined}><Icon size={20}/></Link> : null)}
       <details className="oyi-desktop-menu oyi-desktop-more" onToggle={e => { const menu = e.currentTarget; if (menu.open) { const panel = menu.querySelector<HTMLElement>(".oyi-desktop-menu-items"); if (panel) { const rect = menu.getBoundingClientRect(); const height = Math.min(panel.scrollHeight + 2, window.innerHeight - 16); const top = Math.max(8, Math.min(rect.top, window.innerHeight - height - 8)); panel.style.top = top + "px"; panel.style.maxHeight = Math.max(0, window.innerHeight - top - 8) + "px"; } } }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }} onKeyDown={e => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}>
         <summary className="oyi-desktop-nav-link" aria-label="More modules" title="More"><Ellipsis size={20}/></summary>
-        <div className="oyi-desktop-menu-items">{more.map(([label, url]) => url ? <Link key={label} href={url} aria-current={active===label?"page":undefined} onClick={e => { const menu = e.currentTarget.closest("details"); if (menu) menu.open = false; }}>{label}</Link> : null)}</div>
+        <div className="oyi-desktop-menu-items">{more.length === 0 ? <span className="block px-3 py-2 text-xs text-white/50">No additional modules</span> : null}{more.map(([label, url]) => url ? <Link key={label} href={url} aria-current={active===label?"page":undefined} onClick={e => { const menu = e.currentTarget.closest("details"); if (menu) menu.open = false; }}>{label}</Link> : null)}</div>
       </details>
     </div>
     {user ? <details className="oyi-desktop-menu oyi-desktop-account" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }} onKeyDown={e => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}><summary className="oyi-desktop-nav-link" title="Account and settings" aria-label="Account and settings"><UserRound size={20}/></summary><div className="oyi-desktop-menu-items"><Link href="/profile">My profile &amp; home access</Link><Link href="/settings">Settings</Link>{href("maintenance") ? <Link href="/support">Help &amp; support</Link> : null}</div></details> : null}
