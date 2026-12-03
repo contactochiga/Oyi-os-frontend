@@ -98,6 +98,11 @@
   }
   .oyi-desktop-menu-items a { display: block; color: var(--oyi-text, #e0eaf6); text-decoration: none; padding: 10px 12px; border-radius: 7px; font-size: 13px; }
   .oyi-desktop-menu-items a:hover, .oyi-desktop-menu-items a:focus-visible { background: var(--oyi-surface-hover, rgba(255,255,255,.07)); }
+  /* Match the shared physical workspace account menu on the Home surface. */
+  .oyi-desktop-account .oyi-desktop-menu-items > a { display:flex; flex-direction:row; align-items:center; gap:10px; min-height:36px; padding:8px 12px; white-space:nowrap; }
+  .oyi-desktop-account .oyi-desktop-menu-items > a > svg { flex:0 0 15px; width:15px; height:15px; }
+  .oyi-desktop-account .oyi-desktop-menu-items > div:last-child > button { display:flex; flex-direction:row; align-items:center; gap:10px; min-height:36px; white-space:nowrap; }
+  .oyi-desktop-account .oyi-desktop-menu-items > div:last-child > button > svg { flex-shrink:0; }
   .oyi-reference[data-consumer-desktop="true"] .oyi-shell-sidebar { overflow: hidden; padding: 16px 12px; }
   .oyi-reference[data-consumer-desktop="true"] .oyi-shell-sidebar-b { flex: 1; min-height: 0; display: flex; margin: 0; padding: 0; border: 0; }
   .oyi-desktop-history { display: flex; width: 100%; min-height: 0; flex-direction: column; gap: 14px; }
