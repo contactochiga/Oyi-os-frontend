@@ -1,7 +1,7 @@
 // src/services/maintenanceService.ts
 import API from "./api";
 
-export type MaintenanceStatus = "open" | "in_progress" | "resolved";
+export type MaintenanceStatus = "open" | "in_progress" | "resolved" | "assigned" | "accepted" | "completed" | "verified" | "closed" | "cancelled" | "blocked" | "overdue";
 
 export type MaintenanceTicket = {
   id: string;
@@ -11,9 +11,12 @@ export type MaintenanceTicket = {
   priority?: string | null;
   status: MaintenanceStatus;
   created_at?: string;
+  updated_at?: string;
   home_id?: string | null;
   estate_id?: string;
 };
+
+export type MaintenanceDetail = { request: MaintenanceTicket & { assigned: boolean; accepted_at?: string|null; completed_at?: string|null; verified_at?: string|null; closed_at?: string|null; cancelled_at?: string|null; completion_summary?: string|null; evidence_count: number; verified_by_resident: boolean }; items: Array<{id:string;action:string;from_status:string|null;to_status:string|null;created_at:string}> };
 
 function pickError(err: any, fallback: string) {
   const status = Number(err?.response?.status || 0);
@@ -26,6 +29,10 @@ function pickError(err: any, fallback: string) {
 }
 
 export const maintenanceService = {
+  async detail(id:string, scope:{home_id:string;estate_id?:string|null}):Promise<MaintenanceDetail|{error:string}> {
+    try { const res=await API.get(`/maintenance/${encodeURIComponent(id)}`,{params:scope}); return res.data as MaintenanceDetail; }
+    catch(err:any){return {error:pickError(err,"Unable to load request details")};}
+  },
   /**
    * GET /maintenance?status=open
    * backend returns: { requests: [...] }
