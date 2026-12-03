@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Menu, UserRound, Bell, ChevronDown, Building2, Check, Wrench } from "lucide-react";
+import { Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Menu, UserRound, Settings, Plug, CircleHelp, LogOut, Bell, ChevronDown, Building2, Check, Wrench } from "lucide-react";
 import { OyiOrb } from "oyi-interaction";
 import "oyi-interaction/styles.css";
 import "./consumer-desktop.css";
@@ -12,7 +12,13 @@ import { contextScopeKey, useNotificationStore } from "@/store/useNotificationSt
 import MessagesInboxButton from "./MessagesInboxButton";
 
 export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel = "Toggle workspace sidebar" }: { active: string; collapsed: boolean; onToggle: () => void; toggleLabel?: string }) {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const [failedAvatar,setFailedAvatar]=useState("");
+  const [confirmLogout,setConfirmLogout]=useState(false);
+  const name=String(user?.full_name || user?.username || user?.email || "Resident").trim();
+  const words=name.split(/\s+/).filter(Boolean);
+  const initials=(words.length>1?words[0][0]+words[words.length-1][0]:name.slice(0,2)).toUpperCase();
+  const avatar=String(user?.avatar_url || user?.profile_image_url || "").trim();
   const modules = visibleModules(user, CONSUMER_MODULES);
   const href = (key: string) => modules.find(m => m.key === key)?.href;
   const primary = [
@@ -35,7 +41,16 @@ export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel =
         <div className="oyi-desktop-menu-items">{more.length === 0 ? <span className="block px-3 py-2 text-xs text-white/50">No additional modules</span> : null}{more.map(([label, url]) => url ? <Link key={label} href={url} aria-current={active===label?"page":undefined} onClick={e => { const menu = e.currentTarget.closest("details"); if (menu) menu.open = false; }}>{label}</Link> : null)}</div>
       </details>
     </div>
-    {user ? <details className="oyi-desktop-menu oyi-desktop-account" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }} onKeyDown={e => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}><summary className="oyi-desktop-nav-link" title="Account and settings" aria-label="Account and settings"><UserRound size={20}/></summary><div className="oyi-desktop-menu-items"><Link href="/profile">My profile &amp; home access</Link><Link href="/settings">Settings</Link>{href("maintenance") ? <Link href="/support">Help &amp; support</Link> : null}</div></details> : null}
+    {user ? <details className="oyi-desktop-menu oyi-desktop-account" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) {e.currentTarget.open=false;setConfirmLogout(false);} }} onKeyDown={e => { if(e.key==="Escape"){e.currentTarget.open=false;setConfirmLogout(false);e.currentTarget.querySelector("summary")?.focus();} }}>
+      <summary className="oyi-desktop-nav-link" title="Account and settings" aria-label="Account and settings"><span className="relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full border border-sky-200/30 bg-[#203b5d] text-[11px] font-semibold text-sky-100">{initials}{avatar&&failedAvatar!==avatar?<img src={avatar} alt="" className="absolute inset-0 h-full w-full object-cover" onError={()=>setFailedAvatar(avatar)}/>:null}</span></summary>
+      <div className="oyi-desktop-menu-items min-w-[220px]">
+        <div className="border-b border-white/10 px-3 py-2"><p className="truncate text-sm font-semibold text-white">{name}</p><p className="text-xs text-white/50">My account</p></div>
+        <Link href="/profile"><UserRound size={15}/> My profile</Link>
+        <Link href="/settings"><Settings size={15}/> Settings</Link>
+        {href("devices")?<Link href="/devices/integrations"><Plug size={15}/> Connected systems</Link>:null}
+        {href("maintenance")?<Link href="/support"><CircleHelp size={15}/> Help &amp; support</Link>:null}
+        <div className="border-t border-white/10 p-2">{confirmLogout?<div className="space-y-2"><p className="text-xs text-white/70">Log out of Oyi?</p><div className="flex gap-2"><button type="button" className="rounded-lg bg-white/10 px-2 py-2 text-xs" onClick={()=>setConfirmLogout(false)}>Cancel</button><button type="button" className="rounded-lg bg-red-500/15 px-2 py-2 text-xs text-red-200" onClick={()=>logout()}>Log out</button></div></div>:<button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-red-200 hover:bg-white/5" onClick={()=>setConfirmLogout(true)}><LogOut size={15}/> Log out</button>}</div>
+      </div></details> : null}
   </nav>;
 }
 
