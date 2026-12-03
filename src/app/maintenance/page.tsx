@@ -8,6 +8,7 @@ import { PhysicalWorkspaceChrome } from "../components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "../components/OyiConversationWorkspace";
 import { LayoutDashboard, ClipboardList, History, Paperclip, Camera, Image as ImageIcon, X, RefreshCw, ChevronDown } from "lucide-react";
 import useActiveContext from "@/hooks/useActiveContext";
+import { getSocket } from "@/services/socket";
 import {roomsService,type RoomDTO} from "@/services/roomsService";
 import { maintenanceService, type MaintenanceTicket, type MaintenanceDetail } from "@/services/maintenanceService";
 import { FiCheckCircle, FiChevronRight, FiDroplet, FiTool, FiWind, FiZap } from "react-icons/fi";
@@ -375,8 +376,14 @@ export default function MaintenancePage() {
     if(!contextReady||!activeContext.home_id)return;
     const refresh=()=>{if(document.visibilityState!=="visible"||createLock.current||reviewLock.current||appointmentLock.current||showNew)return;void load();if(selectedTicket?.id)setDetailRevision(v=>v+1);};
     const onVisible=()=>{if(document.visibilityState==="visible")refresh()};
+    const socket=getSocket();
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    const queueRefresh=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>{if(createLock.current||reviewLock.current||appointmentLock.current){queueRefresh();return}refresh()},250)};
+    const onMaintenance=(payload:any)=>{const estate=payload?.estate_id||payload?.payload?.estate_id;const home=payload?.home_id||payload?.payload?.home_id;if(estate!==activeContext.estate_id||home!==activeContext.home_id)return;queueRefresh()};
+    const onNotification=(payload:any)=>{if(payload?.type==="maintenance")onMaintenance(payload)};
+    socket?.on("maintenance.updated",onMaintenance);socket?.on("notification:new",onNotification);socket?.on("connect",queueRefresh);
     window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",onVisible);
-    return()=>{window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",onVisible)};
+    return()=>{if(timer)clearTimeout(timer);socket?.off("maintenance.updated",onMaintenance);socket?.off("notification:new",onNotification);socket?.off("connect",queueRefresh);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",onVisible)};
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[contextReady,activeContext.contextKey,activeContext.home_id,selectedTicket?.id,showNew]);
 
