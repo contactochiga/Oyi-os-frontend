@@ -239,8 +239,17 @@ function GroupedServiceCard({
         : hasImplementedAction
           ? "Unavailable"
           : "Coming soon";
+  const reasonDetails: Record<string,string> = {
+    service_disabled: "Your facility has disabled this service.",
+    setup_required: "Your facility must complete the payment configuration.",
+    tariff_not_configured: "Your facility has not configured a tariff.",
+    meter_not_linked: "A valid meter must be linked before purchasing.",
+    resident_purchases_disabled: "Your facility has not enabled resident purchases.",
+    provider_not_configured: "Your facility must configure a payment provider.",
+    provider_not_integrated: "The payment provider is not integrated.",
+  };
   const explanation = hasImplementedAction
-    ? `${item.title}: ${statusLabel.toLowerCase()}.`
+    ? (reasonDetails[String(entry?.unavailable_reason || "")] || `${item.title}: ${statusLabel.toLowerCase()}. Contact your facility for payment availability.`)
     : `${item.title} payments are not available in Consumer yet.`;
 
   const [expanded,setExpanded]=useState(false);
@@ -253,7 +262,7 @@ function GroupedServiceCard({
         <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">{item.title}</h2><p className="mt-1 break-words text-xs text-white/55">{entry?.provider || "Provider not reported"}</p></div>
         <span className={`rounded-full border px-2 py-1 text-[10px] ${toneFor(entry?.status)}`}>{String(entry?.status || "Not reported").replaceAll("_"," ")}</span>
       </div>
-      <p className="mt-3 break-all text-xs text-white/75">{front.primary}</p>
+      {!isFees?<p className="mt-3 break-all text-xs text-white/75">{front.primary}</p>:null}
       <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
         <div><p className="text-[11px] text-white/45">{isFees?"Outstanding":"Account balance"}</p><p className="mt-1 text-sm">{(isFees?entry?.outstanding:entry?.balance)==null?"Not reported":toNaira(isFees?entry.outstanding:entry.balance)}</p></div>
         <div><p className="text-[11px] text-white/45">Last payment</p><p className="mt-1 text-sm">{entry?.last_payment_at?dateText(entry.last_payment_at):"Not reported"}</p></div>
@@ -423,7 +432,7 @@ export default function WalletServiceWorkflows({ section }: { section: "utilitie
   }, [accountForCard, registry]);
 
   const sectionCards = SERVICE_CARDS.filter(item => section === "bills" ? item.key === "estate_fees" : item.key !== "estate_fees");
-  const serviceSummary = `${sectionCards.length} services · ${sectionCards.filter((item) => isProvisioned(item)).length} linked`;
+  const serviceSummary = `${sectionCards.length} ${sectionCards.length===1?"service":"services"} · ${sectionCards.filter((item) => isProvisioned(item)).length} linked`;
 
   const groupedSections = useMemo(() => {
     return DOMAIN_FILTERS.filter((item) => item !== "All")
@@ -604,7 +613,7 @@ export default function WalletServiceWorkflows({ section }: { section: "utilitie
           <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4 text-sm text-white/60">
             I could not load this home’s provisioned services. Your meter and account details were not treated as missing; they are temporarily unavailable.
           </section>
-        ) : <div className="grid gap-3 sm:grid-cols-2">
+        ) : <div className={`grid items-start gap-3 ${section==="bills"?"grid-cols-1":"sm:grid-cols-2"}`}>
               {groupedSections.flatMap(section=>section.cards).filter(item=>{const entry=registryEntryFor(item.serviceKeys[0],registry);return entry?.enabled!==false;}).map((item) => (
                 <GroupedServiceCard
                   key={item.key}
