@@ -3,9 +3,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "../components/ConsumerShell";
+import {OyiStarRating} from "../components/OyiRefreshControls";
 import { PhysicalWorkspaceChrome } from "../components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "../components/OyiConversationWorkspace";
-import { LayoutDashboard, ClipboardList, History, Paperclip, Camera, Image as ImageIcon, X } from "lucide-react";
+import { LayoutDashboard, ClipboardList, History, Paperclip, Camera, Image as ImageIcon, X, RefreshCw, ChevronDown } from "lucide-react";
 import useActiveContext from "@/hooks/useActiveContext";
 import {roomsService,type RoomDTO} from "@/services/roomsService";
 import { maintenanceService, type MaintenanceTicket, type MaintenanceDetail } from "@/services/maintenanceService";
@@ -201,6 +202,8 @@ export default function MaintenancePage() {
   const [mediaError,setMediaError]=useState("");
   const [mediaBusy,setMediaBusy]=useState(false);
   const [mediaLoaded,setMediaLoaded]=useState(false);
+  const [expandedPhoto,setExpandedPhoto]=useState<{id:string;url:string}|null>(null);
+  const [failedPhotos,setFailedPhotos]=useState<Record<string,boolean>>({});
   const createLock=useRef(false);
   const mediaEpoch=useRef(0);
   function addFiles(files:FileList|null){
@@ -210,15 +213,15 @@ export default function MaintenancePage() {
     if(attachments.length+incoming.length>5){setAttachmentError("Attach up to five files at a time.");return;}
     setAttachmentError("");setAttachments(old=>[...old,...incoming]);
   }
-  useEffect(()=>{mediaEpoch.current++;setMediaItems([]);setMediaError("");setMediaBusy(false);setMediaLoaded(false);},[selectedTicket?.id,activeContext.contextKey]);
-  async function retrieveEvidence(){
+  useEffect(()=>{mediaEpoch.current++;setMediaItems([]);setMediaError("");setMediaBusy(false);setMediaLoaded(false);setExpandedPhoto(null);setFailedPhotos({});},[selectedTicket?.id,activeContext.contextKey]);
+  async function retrieveEvidence(openId?:string){
     if(!selectedTicket?.id||!activeContext.home_id||mediaBusy)return;
     const epoch=++mediaEpoch.current;
     setMediaBusy(true);setMediaError("");setMediaItems([]);setMediaLoaded(false);
     const result=await maintenanceService.listMedia(selectedTicket.id,{home_id:activeContext.home_id,estate_id:activeContext.estate_id});
     if(epoch!==mediaEpoch.current)return;
     setMediaBusy(false);
-    if("error" in result)setMediaError(result.error);else {setMediaItems(result.items);setMediaLoaded(true);}
+    if("error" in result)setMediaError(result.error);else {setMediaItems(result.items);setMediaLoaded(true);setFailedPhotos({});if(openId){const item=result.items.find(x=>x.id===openId);if(item)setExpandedPhoto({id:item.id,url:item.url});else setMediaError("Attachment is no longer available.");}}
   }
 
   useEffect(()=>{
@@ -252,6 +255,7 @@ export default function MaintenancePage() {
   const nav=(mobile=false)=><nav aria-label="Maintenance sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{sections.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setQuery("");setSelectedTicket(null);setAskTarget(null);}} className={mobile?"shrink-0 rounded-full border border-white/10 px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-white/60"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
   const matches=(ticket:MaintenanceTicket)=>[ticket.title,ticket.description,ticket.category,ticket.status].join(" ").toLowerCase().includes(query.toLowerCase());
   async function load() {
+    if(createLock.current)return;
     if (!contextReady || !activeContext.home_id) {
       setTickets([]);
       setSelectedTicket(null);
@@ -313,7 +317,7 @@ export default function MaintenancePage() {
       setShowNew(false);
       setRoomId("");
       setForm({ description: "", category: "general", priority: "medium" });
-      await load();
+      createLock.current=false;await load();
     } catch (e: any) {
       if(requestId===requestRef.current)setErr(pickErr(e, "Failed to create request"));
     } finally {
@@ -348,16 +352,25 @@ export default function MaintenancePage() {
     if (found) setSelectedTicket(found);
   }, [tickets]);
 
+  useEffect(()=>{
+    if(!contextReady||!activeContext.home_id)return;
+    const refresh=()=>{if(document.visibilityState!=="visible"||createLock.current||reviewLock.current||showNew)return;void load();if(selectedTicket?.id)setDetailRevision(v=>v+1);};
+    const onVisible=()=>{if(document.visibilityState==="visible")refresh()};
+    window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",onVisible);
+    return()=>{window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",onVisible)};
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[contextReady,activeContext.contextKey,activeContext.home_id,selectedTicket?.id,showNew]);
+
   return (
     <PhysicalWorkspaceChrome view="Maintenance" switchDisabled={loading||showNew||reviewBusy} sidebar={nav()}>
-    <div className="oyi-security-shell"><ConsumerShell title="Maintenance" hideStrip>
+    <div className="oyi-security-shell"><ConsumerShell title="Maintenance" hideStrip onRefresh={load} refreshDisabled={loading||!contextReady||showNew||!!selectedTicket||reviewBusy}>
       <div className="oyi-living-page mx-auto w-full max-w-[860px] xl:max-w-[1100px] space-y-4 pb-24">
       {nav(true)}
       <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-[25px] font-semibold tracking-tight">{sections.find(s=>s.key===view)?.label}</h1><p className="mt-1 text-xs text-white/55">Manage your home’s maintenance and repairs.</p></div><button type="button" disabled={!contextReady||!activeContext.home_id||loading} onClick={()=>setShowNew(true)} className="rounded-xl border border-sky-300/20 bg-sky-400/10 px-4 py-2 text-sm text-sky-100 disabled:opacity-40">New request</button></header>
       {view==="overview"?<section className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[["Active",openCount],["Assigned",assignedCount],["In progress",inProgressCount],["Completed",completedCount]].map(([label,count])=><div key={label} className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><p className="text-xs text-white/55">{label}</p><p className="mt-1 text-xl">{err?"—":loading?"…":count}</p></div>)}</section>:null}
       {overdueCount>0?<p className="text-xs text-amber-200">{overdueCount} request(s) recorded as overdue.</p>:null}
       {view!=="overview"?<input aria-label="Search maintenance requests" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search requests" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm"/>:null}
-      <button type="button" disabled={loading||!contextReady} onClick={()=>void load()} className="text-xs text-sky-200">Refresh requests</button>
+
       {err ? <div className="rounded-[18px] border border-red-300/16 bg-red-500/10 px-3.5 py-3 text-xs text-red-100">{err}</div> : null}
 
       {view!=="history"?<section>
@@ -483,8 +496,8 @@ export default function MaintenancePage() {
       {selectedTicket ? (
         <div className="fixed inset-0 z-[125]">
           <button type="button" aria-label="Close request details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => !reviewBusy&&setSelectedTicket(null)} />
-          <section role="dialog" aria-modal="true" aria-label="Maintenance request details" className="absolute inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-h-[85dvh] overflow-y-auto max-w-lg rounded-2xl border border-sky-100/15 bg-[#0b1422] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
-            <div className="flex items-start justify-between gap-3">
+          <section role="dialog" aria-modal="true" aria-label="Maintenance request details" className="absolute inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-h-[min(85dvh,calc(100dvh-32px))] flex flex-col overflow-hidden max-w-lg rounded-2xl border border-sky-100/15 bg-[#0b1422] shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 bg-[#0b1422] px-5 py-4">
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/54">Maintenance request</div>
                 <h2 className="mt-1 truncate text-lg font-semibold tracking-[-0.04em] text-white">{requestSubject(selectedTicket)}</h2>
@@ -492,20 +505,22 @@ export default function MaintenancePage() {
               </div>
               <div className="flex items-center gap-2"><StatusPill status={detail?.request.status||selectedTicket.status}/><button type="button" aria-label="Close details" disabled={reviewBusy} onClick={()=>setSelectedTicket(null)} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10"><X size={18}/></button></div>
             </div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-5 pt-1">
             {selectedTicket.description&&selectedTicket.description.trim().toLowerCase()!==selectedTicket.title.trim().toLowerCase()?<p className="mt-3 whitespace-pre-line text-sm leading-5 text-white/70">{selectedTicket.description}</p>:null}
             <div className="mt-4"><MaintenanceProgress status={detail?.request.status||selectedTicket.status}/></div>
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-white/10 py-3 text-xs"><div><dt className="text-white/45">Priority</dt><dd className="mt-1 text-white/85">{nice(selectedTicket.priority||"medium")}</dd></div><div><dt className="text-white/45">Location</dt><dd className="mt-1 text-white/85">{detail?.request.room?.name||"Entire home"}</dd></div></dl>
-            <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-semibold text-white">Assigned professional</h3><button type="button" disabled={detailLoading} onClick={()=>setDetailRevision(v=>v+1)} className="text-xs text-sky-200">Refresh</button></div>
+            <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-semibold text-white">Assigned professional</h3><button type="button" aria-label="Refresh request details" title="Refresh request details" disabled={detailLoading||reviewBusy} onClick={()=>{setDetailRevision(v=>v+1);void retrieveEvidence();}} className="rounded-md p-1 text-white/45 hover:text-sky-200"><RefreshCw size={14} className={detailLoading?"animate-spin":""}/></button></div>
             {detailLoading?<p className="mt-2 text-xs text-white/55">Loading verified request details…</p>:detailError?<p role="alert" className="mt-2 text-xs text-red-200">{detailError}</p>:detail?<div className="mt-2 space-y-3">
-              <section className="text-xs">{detail.request.technician?.verified?<div className="flex items-center gap-3 rounded-xl border border-sky-300/15 bg-sky-400/[0.035] p-3"><span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-white/15 bg-sky-950 text-sm font-semibold text-sky-100">{(detail.request.technician.display_name||"Facility technician").trim().split(/\s+/).filter(Boolean).map(part=>part[0]).filter((_,index,all)=>index===0||index===all.length-1).join("").slice(0,2).toUpperCase()}{detail.request.technician.avatar_url?<img src={detail.request.technician.avatar_url} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={e=>{e.currentTarget.style.display="none";}}/>:null}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{detail.request.technician.display_name||"Facility team member"}</p><p className="text-xs text-white/55">{detail.request.technician.specialization||nice(detail.request.technician.role)}</p><p className="mt-1 flex items-center gap-1 text-[10px] text-emerald-200"><FiCheckCircle size={12}/>Verified Facility membership</p></div></div>:<p className="rounded-xl border border-white/10 bg-white/[0.025] px-3 py-3 text-white/60">{detail.request.assigned?"Assigned · identity not yet verified":"Not assigned yet"}</p>}</section>
-              <section className="border-t border-white/10 pt-3"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Attachments & evidence</h3><button type="button" disabled={mediaBusy} onClick={()=>void retrieveEvidence()} className="text-xs text-sky-200">{mediaBusy?"Loading…":"View files"}</button></div>{detail.request.completion_summary?<p className="mt-2 whitespace-pre-line text-xs text-white/65">{detail.request.completion_summary}</p>:null}{mediaError?<p role="alert" className="mt-2 text-xs text-red-200">{mediaError}</p>:null}{mediaLoaded&&!mediaItems.length?<p className="mt-2 text-xs text-white/45">No attachments available.</p>:null}{mediaItems.length?<div className="mt-2 grid gap-2">{mediaItems.map((item,index)=><a key={item.kind+item.id} href={item.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-xs text-sky-200"><Paperclip size={14}/>{item.kind==="completion"?"Completion evidence":"Request attachment"} {index+1}<FiChevronRight className="ml-auto"/></a>)}</div>:null}</section>
+              <section className="text-xs">{detail.request.technician?.verified?<div className="flex items-center gap-3 rounded-xl border border-sky-300/15 bg-sky-400/[0.035] p-3"><span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-white/15 bg-sky-950 text-sm font-semibold text-sky-100">{(detail.request.technician.display_name||"Facility technician").trim().split(/\s+/).filter(Boolean).map(part=>part[0]).filter((_,index,all)=>index===0||index===all.length-1).join("").slice(0,2).toUpperCase()}{detail.request.technician.avatar_url?<img src={detail.request.technician.avatar_url} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={e=>{e.currentTarget.style.display="none";}}/>:null}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{detail.request.technician.display_name||"Facility team member"}</p><p className="text-xs text-white/55">{detail.request.technician.specialization||"Specialization not recorded"}</p><p className="mt-1 flex items-center gap-1 text-[10px] text-emerald-200"><FiCheckCircle size={12}/>Verified Facility membership</p></div></div>:<p className="rounded-xl border border-white/10 bg-white/[0.025] px-3 py-3 text-white/60">{detail.request.assigned?"Assigned · identity not yet verified":"Not assigned yet"}</p>}</section>
+              <section className="border-t border-white/10 pt-3"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Attachments & evidence</h3><span className="text-xs text-white/45">{mediaBusy?"Loading…":mediaLoaded?mediaItems.length+" files":""}</span></div>{detail.request.completion_summary?<p className="mt-2 whitespace-pre-line text-xs text-white/65">{detail.request.completion_summary}</p>:null}{mediaError?<div className="mt-2 flex items-center gap-2"><p role="alert" className="flex-1 text-xs text-red-200">{mediaError}</p><button type="button" onClick={()=>void retrieveEvidence()} className="text-xs text-sky-200">Retry</button></div>:null}{mediaLoaded&&!mediaItems.length?<p className="mt-2 text-xs text-white/45">No attachments available.</p>:null}{mediaItems.length?<div className="mt-3 grid grid-cols-3 gap-2">{mediaItems.map((item,index)=>{const image=/\.(jpg|png|webp)$/i.test(item.id);const label=(item.kind==="completion"?"Completion evidence":"Request attachment")+" "+(index+1);return image?<button key={item.kind+item.id} type="button" disabled={mediaBusy} onClick={()=>void retrieveEvidence(item.id)} className="min-w-0 text-left"><span className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-lg border border-white/10 bg-white/5 text-sky-200"><ImageIcon size={20}/>{!failedPhotos[item.id]?<img src={item.url} alt={label} referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" onError={()=>setFailedPhotos(old=>({...old,[item.id]:true}))}/>:null}</span><span className="mt-1 block truncate text-[10px] text-white/55">{label}</span></button>:<a key={item.kind+item.id} href={item.url} target="_blank" rel="noopener noreferrer" className="min-w-0 text-left"><span className="grid aspect-[4/3] place-items-center rounded-lg border border-white/10 bg-white/5 text-sky-200"><Paperclip size={20}/></span><span className="mt-1 block truncate text-[10px] text-white/55">{label}</span></a>})}</div>:null}</section>
               <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer text-sm font-medium">Request activity</summary><div className="mt-3 border-l border-white/15 pl-3 space-y-3"><div><p className="text-xs">Request submitted</p><p className="text-[11px] text-white/45">{when(detail.request.created_at)}</p></div>{detail.items.map(item=><div key={item.id}><p className="text-xs">{item.action==="assigned"?"Technician assigned":item.action==="updated"?"Facility updated request":item.to_status?nice(item.to_status):"Status updated"}</p><p className="text-[11px] text-white/45">{when(item.created_at)}</p></div>)}</div></details>
             </div>:null}
-            {detail&&["completed","resolved"].includes(detail.request.status)?<section className="mt-3 space-y-3 rounded-xl border border-white/10 p-3"><h3 className="text-sm font-medium">Review completed work</h3><label className="block text-xs text-white/60">Rating (optional)<select value={reviewRating} onChange={e=>setReviewRating(Number(e.target.value))} disabled={reviewBusy} className="mt-1 block w-full rounded-lg border border-white/10 bg-zinc-900 p-2"><option value={0}>No rating</option>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n} / 5</option>)}</select></label><textarea aria-label="Review feedback" value={reviewFeedback} maxLength={2000} disabled={reviewBusy} onChange={e=>setReviewFeedback(e.target.value)} placeholder="Describe your experience or remaining issue" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-xs"/><div className="grid gap-2 sm:grid-cols-2"><button type="button" disabled={reviewBusy} onClick={()=>void submitReview("resolved")} className="rounded-xl bg-white px-3 py-2 text-xs font-medium text-black disabled:opacity-40">Confirm resolved</button><button type="button" disabled={reviewBusy||!reviewFeedback.trim()} onClick={()=>void submitReview("unresolved")} className="rounded-xl border border-white/15 px-3 py-2 text-xs disabled:opacity-40">Still unresolved</button></div></section>:null}
+            {detail&&["completed","resolved"].includes(detail.request.status)?<details className="mt-3 border-t border-white/10 pt-3"><summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">Review completed work<ChevronDown size={16} className="text-white/50"/></summary><div className="mt-3 space-y-3 rounded-xl bg-white/[0.035] p-3"><OyiStarRating value={reviewRating} onChange={setReviewRating} disabled={reviewBusy}/><textarea aria-label="Review feedback" value={reviewFeedback} maxLength={2000} disabled={reviewBusy} onChange={e=>setReviewFeedback(e.target.value)} placeholder="Share your experience or remaining issue" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-xs"/><div className="grid gap-2 sm:grid-cols-2"><button type="button" disabled={reviewBusy||!reviewFeedback.trim()} onClick={()=>void submitReview("unresolved")} className="rounded-xl border border-white/15 px-3 py-2 text-xs disabled:opacity-40">Still unresolved</button><button type="button" disabled={reviewBusy} onClick={()=>void submitReview("resolved")} className="rounded-xl border border-sky-300/20 bg-sky-400/15 px-3 py-2 text-xs font-medium text-sky-100 disabled:opacity-40">Confirm resolved</button></div></div></details>:null}
             {reviewNotice?<p role="status" className="mt-3 text-xs text-sky-200">{reviewNotice}</p>:null}
             <button type="button" disabled={reviewBusy} onClick={()=>{setAskTarget(selectedTicket.id);setSelectedTicket(null);}} className="mt-4 w-full rounded-xl border border-sky-300/20 bg-sky-400/10 py-2.5 text-sm text-sky-200">Ask Oyi about this request</button>
-            
+            </div>
           </section>
+          {expandedPhoto?<div role="dialog" aria-modal="true" aria-label="Attachment preview" className="absolute inset-0 z-10 flex items-center justify-center bg-black/90 p-4" onClick={()=>setExpandedPhoto(null)}><button type="button" aria-label="Close attachment preview" className="absolute right-5 top-5 rounded-full bg-white/10 p-3 text-white" onClick={()=>setExpandedPhoto(null)}><X size={20}/></button><img src={expandedPhoto.url} alt="Maintenance attachment" referrerPolicy="no-referrer" className="max-h-[80dvh] max-w-full rounded-lg object-contain" onClick={e=>e.stopPropagation()}/></div>:null}
         </div>
       ) : null}
       </div>
