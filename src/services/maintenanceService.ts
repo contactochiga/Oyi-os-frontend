@@ -17,7 +17,7 @@ export type MaintenanceTicket = {
   room_id?: string | null;
 };
 
-export type MaintenanceDetail = { request: MaintenanceTicket & { room?: {id:string;name:string}|null; assigned: boolean; accepted_at?: string|null; completed_at?: string|null; verified_at?: string|null; closed_at?: string|null; cancelled_at?: string|null; completion_summary?: string|null; evidence_count: number; verified_by_resident: boolean; resident_rating?:number|null; resident_feedback?:string|null }; items: Array<{id:string;action:string;from_status:string|null;to_status:string|null;created_at:string}> };
+export type MaintenanceDetail = { request: MaintenanceTicket & { room?: {id:string;name:string}|null; assigned: boolean; technician?: {id:string;display_name:string|null;avatar_url:string|null;role:string;specialization:string|null;verified:boolean}|null; accepted_at?: string|null; completed_at?: string|null; verified_at?: string|null; closed_at?: string|null; cancelled_at?: string|null; completion_summary?: string|null; evidence_count: number; verified_by_resident: boolean; resident_rating?:number|null; resident_feedback?:string|null }; items: Array<{id:string;action:string;from_status:string|null;to_status:string|null;created_at:string}> };
 
 function pickError(err: any, fallback: string) {
   const status = Number(err?.response?.status || 0);
