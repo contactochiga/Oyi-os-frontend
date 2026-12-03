@@ -11,16 +11,6 @@ import {roomsService,type RoomDTO} from "@/services/roomsService";
 import { maintenanceService, type MaintenanceTicket, type MaintenanceDetail } from "@/services/maintenanceService";
 import { FiCheckCircle, FiChevronRight, FiDroplet, FiTool, FiWind, FiZap } from "react-icons/fi";
 
-function pill(status?: string) {
-  const s = String(status || "open").toLowerCase();
-  const base = "inline-flex text-[11px] px-2 py-1 rounded-full border";
-
-  if (s === "resolved") return `${base} bg-emerald-500/10 text-emerald-200 border-emerald-500/20`;
-  if (s === "in_progress" || s === "in progress")
-    return `${base} bg-amber-500/10 text-amber-200 border-amber-500/20`;
-  return `${base} bg-white/5 text-white/70 border-white/10`;
-}
-
 function nice(s?: string) {
   const x = String(s || "open").replaceAll("_", " ");
   return x.charAt(0).toUpperCase() + x.slice(1);
@@ -41,23 +31,12 @@ function pickErr(e: any, fallback: string) {
   return e?.response?.data?.error || e?.response?.data?.message || e?.message || fallback;
 }
 
-const QUICK_CATEGORIES = [
-  ["Electrician", "electricity", FiZap],
-  ["Plumber", "water", FiDroplet],
-  ["HVAC", "hvac", FiWind],
-  ["Carpenter", "carpentry", FiTool],
-  ["Cleaning", "cleaning", FiCheckCircle],
-  ["Gardening", "gardening", FiCheckCircle],
-  ["Generator", "generator", FiZap],
-  ["Water System", "water", FiDroplet],
-] as const;
-
 function isTerminal(status?: string) { return ["resolved","completed","verified","closed","cancelled","canceled"].includes(String(status||"").toLowerCase()); }
 function progressIndex(status?: string) {
   const s = String(status || "open").toLowerCase();
   if (/resolved|completed|verified|closed/.test(s)) return 3;
   if (/in_progress|in progress|working/.test(s)) return 2;
-  if (/assigned|accepted/.test(s)) return 1;
+  if (/assigned|accepted|scheduled/.test(s)) return 1;
   return 0;
 }
 
@@ -116,7 +95,7 @@ function statusTone(status?: string, overdue = false) {
   };
   if (active === 1) return {
     key: "assigned",
-    text: "Assigned",
+    text: nice(status),
     accent: "text-amber-200",
     line: "bg-amber-300/68",
     dot: "border-amber-200 bg-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.38)]",
@@ -125,7 +104,7 @@ function statusTone(status?: string, overdue = false) {
   };
   return {
     key: "requested",
-    text: "Open",
+    text: nice(status),
     accent: "text-sky-200",
     line: "bg-sky-300/70",
     dot: "border-sky-100 bg-sky-300 shadow-[0_0_10px_rgba(56,189,248,0.44)]",
@@ -142,37 +121,10 @@ function categoryIcon(category?: string) {
   return FiTool;
 }
 
-function MaintenanceProgress({ status, overdue = false }: { status?: string; overdue?: boolean }) {
-  const active = progressIndex(status);
-  const labels = ["Requested", "Assigned", "In Progress", "Completed"];
-  if (["cancelled","canceled","blocked"].includes(String(status||"").toLowerCase())) return <p className="mt-3 text-xs text-white/60">{nice(status)}</p>;
-  const tone = statusTone(status, overdue);
-  return (
-    <div className="mt-3.5 w-full max-w-[240px]">
-      <div className="flex items-center">
-        {labels.map((label, index) => (
-          <div key={label} className="flex flex-1 items-center last:flex-none">
-            <span className={`relative z-10 h-2.5 w-2.5 rounded-full border transition ${index === active || active >= 3 ? tone.dot : index < active ? "border-white/42 bg-transparent" : "border-white/20 bg-[#07101a]"}`} />
-            {index < labels.length - 1 ? <span className={`-mx-px h-px flex-1 transition ${index < active || active >= 3 ? tone.line : "bg-white/14"}`} /> : null}
-          </div>
-        ))}
-      </div>
-      <div className={`mt-1.5 text-[11px] font-medium tracking-[-0.025em] ${tone.accent}`}>{overdue ? "Overdue" : nice(status)}</div>
-    </div>
-  );
-}
-
-function QuickRequestChip({ label, category, Icon, onClick }: { label: string; category: string; Icon: any; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex h-11 shrink-0 snap-start items-center gap-1.5 rounded-full border border-white/[0.075] bg-[linear-gradient(145deg,rgba(255,255,255,0.046),rgba(255,255,255,0.014))] px-3.5 text-[12px] font-semibold text-white/80 shadow-[0_10px_26px_rgba(0,0,0,0.22)] backdrop-blur-2xl transition hover:border-sky-300/20 hover:bg-sky-400/[0.052] active:scale-[0.98]"
-    >
-      <Icon className={`h-3.5 w-3.5 ${/water/.test(category) ? "text-cyan-200" : /hvac/.test(category) ? "text-sky-200" : /clean|garden/.test(category) ? "text-violet-200" : "text-amber-200"}`} />
-      {label}
-    </button>
-  );
+function MaintenanceProgress({status,overdue=false}:{status?:string;overdue?:boolean}){
+ const active=progressIndex(status), tone=statusTone(status,overdue);
+ if(["cancelled","canceled","blocked","waiting_for_resident","waiting_for_parts"].includes(String(status||"").toLowerCase()))return null;
+ return <div className="grid grid-cols-4 gap-1.5" aria-label="Request progress">{["Requested","Assigned","In progress","Completed"].map((label,index)=><div key={label} className="min-w-0"><div className={`h-1 rounded-full ${index<=active?tone.line:"bg-white/10"}`}/><span className={`mt-1.5 block text-[10px] ${index===active?"text-white/85 font-medium":"text-white/40"}`}>{label}</span></div>)}</div>;
 }
 
 function StatusPill({ status, overdue = false }: { status?: string; overdue?: boolean }) {
@@ -180,53 +132,15 @@ function StatusPill({ status, overdue = false }: { status?: string; overdue?: bo
   return <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${tone.pill}`}>{overdue ? "Overdue" : tone.text}</span>;
 }
 
-function RequestFeatureCard({ ticket, onOpen }: { ticket: MaintenanceTicket; onOpen: () => void }) {
-  const overdue = isOverdue(ticket);
-  const tone = statusTone(ticket.status, overdue);
-  const Icon = categoryIcon(ticket.category || cleanRequestTitle(ticket));
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="group w-full rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.048),rgba(255,255,255,0.012))] p-3.5 text-left shadow-[0_14px_44px_rgba(0,0,0,0.30)] backdrop-blur-2xl transition hover:border-sky-300/16 hover:bg-white/[0.052] hover:shadow-[0_0_28px_rgba(56,189,248,0.08),0_16px_48px_rgba(0,0,0,0.32)] active:scale-[0.99]"
-    >
-      <div className="flex items-center gap-3">
-        <span className={`grid h-[48px] w-[48px] shrink-0 place-items-center rounded-[16px] border ${tone.icon} shadow-[0_0_18px_rgba(56,189,248,0.07)]`}>
-          <Icon className="h-5 w-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold leading-tight tracking-[-0.035em] text-white">{requestSubject(ticket)}</span>
-          <span className="mt-1 block truncate text-[11.5px] text-white/42">{ticket.category ? nice(String(ticket.category)) : "General"} • {when(ticket.created_at)}</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2">
-          <StatusPill status={ticket.status} overdue={overdue} />
-          <FiChevronRight className="h-4 w-4 text-white/42 transition group-hover:translate-x-0.5 group-hover:text-sky-100/74" />
-        </span>
-      </div>
-      <div className="pl-[60px]">
-        <MaintenanceProgress status={ticket.status} overdue={overdue} />
-      </div>
-    </button>
-  );
+function RequestFeatureCard({ticket,onOpen}:{ticket:MaintenanceTicket;onOpen:()=>void}){
+ const overdue=isOverdue(ticket),tone=statusTone(ticket.status,overdue),Icon=categoryIcon(ticket.category||cleanRequestTitle(ticket));
+ return <button type="button" onClick={onOpen} className="group flex min-w-0 w-full items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5 text-left transition hover:border-sky-300/20 hover:bg-white/[0.05]">
+ <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tone.icon}`}><Icon size={16}/></span>
+ <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium text-white">{requestSubject(ticket)}</span><span className="mt-0.5 block truncate text-[11px] text-white/48">{ticket.category?nice(ticket.category):"General"} · {when(ticket.created_at)}</span></span>
+ <StatusPill status={ticket.status} overdue={overdue}/><FiChevronRight size={14} className="shrink-0 text-white/35"/>
+ </button>;
 }
-
-function RecentRequestCard({ ticket, onOpen }: { ticket: MaintenanceTicket; onOpen: () => void }) {
-  const Icon = categoryIcon(ticket.category || cleanRequestTitle(ticket));
-  const tone = statusTone(ticket.status, false);
-  return (
-    <button type="button" onClick={onOpen} className="group flex w-full items-center gap-3 rounded-[22px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.045),rgba(255,255,255,0.012))] p-3 text-left shadow-[0_12px_38px_rgba(0,0,0,0.26)] backdrop-blur-2xl transition hover:bg-white/[0.055] active:scale-[0.99]">
-      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[14px] border ${tone.icon}`}>
-        <Icon className="h-4 w-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold tracking-[-0.035em] text-white">{requestSubject(ticket)}</span>
-        <span className="mt-1 block truncate text-[12px] text-white/44">{ticket.category ? nice(String(ticket.category)) : "General"} • {when(ticket.created_at)}</span>
-      </span>
-      <span className={`shrink-0 text-[11px] font-medium ${tone.accent}`}>{tone.text}</span>
-      <FiChevronRight className="h-4 w-4 shrink-0 text-white/42 transition group-hover:translate-x-0.5 group-hover:text-white/70" />
-    </button>
-  );
-}
+function RecentRequestCard(props:{ticket:MaintenanceTicket;onOpen:()=>void}){return <RequestFeatureCard {...props}/>}
 
 export default function MaintenancePage() {
   const activeContext = useActiveContext();
@@ -400,14 +314,7 @@ export default function MaintenancePage() {
     }
   }
 
-  function startQuickRequest(_label: string, category: string) {
-    setForm((current) => ({
-      ...current,
-      category,
 
-    }));
-    setShowNew(true);
-  }
 
   useEffect(() => {
     requestRef.current += 1;
@@ -445,19 +352,11 @@ export default function MaintenancePage() {
       <button type="button" disabled={loading||!contextReady} onClick={()=>void load()} className="text-xs text-sky-200">Refresh requests</button>
       {err ? <div className="rounded-[18px] border border-red-300/16 bg-red-500/10 px-3.5 py-3 text-xs text-red-100">{err}</div> : null}
 
-      {view==="overview"?<section className="overflow-hidden rounded-[22px] border border-white/[0.06] bg-[linear-gradient(145deg,rgba(255,255,255,0.04),rgba(255,255,255,0.012))] px-2.5 py-2.5 shadow-[0_14px_44px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
-        <div className="flex snap-x snap-mandatory gap-1.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {QUICK_CATEGORIES.map(([label, category, Icon]) => (
-            <QuickRequestChip key={label} label={label} category={category} Icon={Icon} onClick={() => startQuickRequest(label, category)} />
-          ))}
-        </div>
-      </section>:null}
-
       {view!=="history"?<section>
         <div className="flex items-end justify-between gap-3">
           <div>
-            <div className="text-[17px] font-semibold tracking-[-0.04em] text-white">Active Requests</div>
-            <div className="mt-1 text-xs text-white/40">Ongoing requests appear first.</div>
+            <div className="text-sm font-semibold text-white">Active requests</div>
+            
           </div>
         </div>
 
@@ -466,7 +365,7 @@ export default function MaintenancePage() {
             No matching active requests.
           </div>
         ) : (
-          <div className="mt-2.5 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-2 grid gap-2 md:grid-cols-2">
             {ongoingTickets.filter(matches).map((t) => (
               <RequestFeatureCard key={t.id} ticket={t} onOpen={() => setSelectedTicket(t)} />
             ))}
@@ -478,7 +377,7 @@ export default function MaintenancePage() {
         <section>
           <div className="px-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/38">{view==="history"?"Request history":"Recent requests"}</div>
           {!loading&&!err&&!recentTickets.filter(matches).length?<p className="mt-3 text-xs text-white/55">No matching completed or closed requests.</p>:null}
-          <div className="mt-2.5 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-2 grid gap-2 md:grid-cols-2">
             {(view==="overview"?recentTickets.slice(0,5):recentTickets.filter(matches)).map((t) => (
               <RecentRequestCard key={t.id} ticket={t} onOpen={() => setSelectedTicket(t)} />
             ))}
@@ -576,31 +475,28 @@ export default function MaintenancePage() {
       {selectedTicket ? (
         <div className="fixed inset-0 z-[125]">
           <button type="button" aria-label="Close request details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => !reviewBusy&&setSelectedTicket(null)} />
-          <section className="absolute inset-x-4 bottom-[calc(16px+var(--sab))] mx-auto max-h-[80vh] overflow-y-auto max-w-xl rounded-[26px] border border-white/10 bg-zinc-950 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+          <section role="dialog" aria-modal="true" aria-label="Maintenance request details" className="absolute inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-h-[85dvh] overflow-y-auto max-w-lg rounded-2xl border border-sky-100/15 bg-[#0b1422] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/54">Maintenance request</div>
-                <h2 className="mt-1 truncate text-lg font-semibold tracking-[-0.04em] text-white">{selectedTicket.title || "Maintenance request"}</h2>
+                <h2 className="mt-1 truncate text-lg font-semibold tracking-[-0.04em] text-white">{requestSubject(selectedTicket)}</h2>
                 <div className="mt-1 text-xs text-white/42">{when(selectedTicket.created_at)} · {selectedTicket.category ? String(selectedTicket.category).toUpperCase() : "GENERAL"}</div>
               </div>
-              <span className={pill(detail?.request.status||selectedTicket.status)}>{nice(detail?.request.status||selectedTicket.status)}</span>
+              <div className="flex items-center gap-2"><StatusPill status={detail?.request.status||selectedTicket.status}/><button type="button" aria-label="Close details" disabled={reviewBusy} onClick={()=>setSelectedTicket(null)} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10"><X size={18}/></button></div>
             </div>
-            <p className="mt-4 whitespace-pre-line text-sm leading-6 text-white/62">{selectedTicket.description || "No description provided."}</p>
-            <MaintenanceProgress status={detail?.request.status||selectedTicket.status} />
-            <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><div className="text-white/38">Priority</div><div className="mt-1 font-medium uppercase text-white/76">{selectedTicket.priority || "—"}</div></div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><div className="text-white/38">Updated</div><div className="mt-1 font-medium text-white/76">{when((selectedTicket as any).updated_at || selectedTicket.created_at)}</div></div>
-            </div>
-            <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-medium">Facility updates</h3><button type="button" disabled={detailLoading} onClick={()=>setDetailRevision(v=>v+1)} className="text-xs text-sky-200">Refresh</button></div>
+            {selectedTicket.description&&selectedTicket.description.trim().toLowerCase()!==selectedTicket.title.trim().toLowerCase()?<p className="mt-3 whitespace-pre-line text-sm leading-5 text-white/70">{selectedTicket.description}</p>:null}
+            <div className="mt-4"><MaintenanceProgress status={detail?.request.status||selectedTicket.status}/></div>
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-white/10 py-3 text-xs"><div><dt className="text-white/45">Priority</dt><dd className="mt-1 text-white/85">{nice(selectedTicket.priority||"medium")}</dd></div><div><dt className="text-white/45">Location</dt><dd className="mt-1 text-white/85">{detail?.request.room?.name||"Entire home"}</dd></div></dl>
+            <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-semibold text-white">Assigned professional</h3><button type="button" disabled={detailLoading} onClick={()=>setDetailRevision(v=>v+1)} className="text-xs text-sky-200">Refresh</button></div>
             {detailLoading?<p className="mt-2 text-xs text-white/55">Loading verified request details…</p>:detailError?<p role="alert" className="mt-2 text-xs text-red-200">{detailError}</p>:detail?<div className="mt-2 space-y-3">
-              <section className="rounded-xl border border-white/10 p-3 text-xs space-y-2"><p>Current status: {nice(detail.request.status)}</p><p>Space: {detail.request.room?.name||"General home request"}</p>{detail.request.technician?.verified?<div className="flex items-center gap-3 rounded-xl border border-sky-300/15 bg-sky-400/[0.035] p-3"><span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-white/15 bg-sky-950 text-sm font-semibold text-sky-100">{(detail.request.technician.display_name||"Facility technician").trim().split(/\s+/).filter(Boolean).map(part=>part[0]).filter((_,index,all)=>index===0||index===all.length-1).join("").slice(0,2).toUpperCase()}{detail.request.technician.avatar_url?<img src={detail.request.technician.avatar_url} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={e=>{e.currentTarget.style.display="none";}}/>:null}</span><div className="min-w-0 flex-1"><p className="text-[10px] uppercase tracking-wide text-sky-200/70">Assigned professional</p><p className="truncate text-sm font-semibold text-white">{detail.request.technician.display_name||"Facility team member"}</p><p className="text-xs text-white/55">{detail.request.technician.specialization||nice(detail.request.technician.role)}</p><p className="mt-1 flex items-center gap-1 text-[10px] text-emerald-200"><FiCheckCircle size={12}/>Verified Facility membership</p></div></div>:<p>Technician assignment: {detail.request.assigned?"Assigned · identity not yet verified":"Not assigned yet"}</p>}<p>Accepted: {when(detail.request.accepted_at||undefined)}</p><p>Completed: {when(detail.request.completed_at||undefined)}</p><p>Resident verification: {detail.request.verified_by_resident?"Verified":"Not verified"}</p></section>
-              <section className="rounded-xl border border-white/10 p-3 space-y-2"><h3 className="text-sm font-medium">Completion evidence</h3><p className="whitespace-pre-line text-xs text-white/65">{detail.request.completion_summary||"No completion summary reported."}</p><p className="text-xs text-white/55">{detail.request.evidence_count?detail.request.evidence_count+" evidence record(s) registered. Select View evidence to retrieve available private files.":"No completion evidence registered."}</p><button type="button" disabled={mediaBusy} onClick={()=>void retrieveEvidence()} className="rounded-full border border-sky-300/20 px-3 py-2 text-xs text-sky-100">{mediaBusy?"Retrieving…":"View evidence"}</button>{mediaError?<p role="alert" className="text-xs text-red-200">{mediaError}</p>:null}{mediaItems.map(item=><a key={item.kind+item.id} href={item.url} target="_blank" rel="noopener noreferrer" className="block text-xs text-sky-200 underline">{item.kind==="completion"?"Completion":"Request"} evidence · {item.id.slice(-8)}</a>)}{mediaItems.length?<p className="text-xs text-white/45">Links expire after 60 seconds. Select View evidence again to refresh.</p>:null}</section>
-              <section className="rounded-xl border border-white/10 p-3"><h3 className="text-sm font-medium">Request timeline</h3><div className="mt-3 border-l border-white/15 pl-3 space-y-3"><div><p className="text-xs">Request submitted</p><p className="text-[11px] text-white/45">{when(detail.request.created_at)}</p></div>{detail.items.map(item=><div key={item.id}><p className="text-xs">{item.action==="assigned"?"Technician assigned":item.action==="updated"?"Facility updated request":item.to_status?nice(item.to_status):"Status updated"}</p><p className="text-[11px] text-white/45">{when(item.created_at)}</p></div>)}</div></section>
+              <section className="text-xs">{detail.request.technician?.verified?<div className="flex items-center gap-3 rounded-xl border border-sky-300/15 bg-sky-400/[0.035] p-3"><span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-white/15 bg-sky-950 text-sm font-semibold text-sky-100">{(detail.request.technician.display_name||"Facility technician").trim().split(/\s+/).filter(Boolean).map(part=>part[0]).filter((_,index,all)=>index===0||index===all.length-1).join("").slice(0,2).toUpperCase()}{detail.request.technician.avatar_url?<img src={detail.request.technician.avatar_url} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={e=>{e.currentTarget.style.display="none";}}/>:null}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{detail.request.technician.display_name||"Facility team member"}</p><p className="text-xs text-white/55">{detail.request.technician.specialization||nice(detail.request.technician.role)}</p><p className="mt-1 flex items-center gap-1 text-[10px] text-emerald-200"><FiCheckCircle size={12}/>Verified Facility membership</p></div></div>:<p className="rounded-xl border border-white/10 bg-white/[0.025] px-3 py-3 text-white/60">{detail.request.assigned?"Assigned · identity not yet verified":"Not assigned yet"}</p>}</section>
+              <section className="border-t border-white/10 pt-3"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Attachments & evidence</h3><button type="button" disabled={mediaBusy} onClick={()=>void retrieveEvidence()} className="text-xs text-sky-200">{mediaBusy?"Loading…":"View files"}</button></div>{detail.request.completion_summary?<p className="mt-2 whitespace-pre-line text-xs text-white/65">{detail.request.completion_summary}</p>:null}{mediaError?<p role="alert" className="mt-2 text-xs text-red-200">{mediaError}</p>:null}{mediaItems.length?<div className="mt-2 grid gap-2">{mediaItems.map((item,index)=><a key={item.kind+item.id} href={item.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-xs text-sky-200"><Paperclip size={14}/>{item.kind==="completion"?"Completion evidence":"Request attachment"} {index+1}<FiChevronRight className="ml-auto"/></a>)}</div>:null}</section>
+              <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer text-sm font-medium">Request activity</summary><div className="mt-3 border-l border-white/15 pl-3 space-y-3"><div><p className="text-xs">Request submitted</p><p className="text-[11px] text-white/45">{when(detail.request.created_at)}</p></div>{detail.items.map(item=><div key={item.id}><p className="text-xs">{item.action==="assigned"?"Technician assigned":item.action==="updated"?"Facility updated request":item.to_status?nice(item.to_status):"Status updated"}</p><p className="text-[11px] text-white/45">{when(item.created_at)}</p></div>)}</div></details>
             </div>:null}
             {detail&&["completed","resolved"].includes(detail.request.status)?<section className="mt-3 space-y-3 rounded-xl border border-white/10 p-3"><h3 className="text-sm font-medium">Review completed work</h3><label className="block text-xs text-white/60">Rating (optional)<select value={reviewRating} onChange={e=>setReviewRating(Number(e.target.value))} disabled={reviewBusy} className="mt-1 block w-full rounded-lg border border-white/10 bg-zinc-900 p-2"><option value={0}>No rating</option>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n} / 5</option>)}</select></label><textarea aria-label="Review feedback" value={reviewFeedback} maxLength={2000} disabled={reviewBusy} onChange={e=>setReviewFeedback(e.target.value)} placeholder="Describe your experience or remaining issue" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-xs"/><div className="grid gap-2 sm:grid-cols-2"><button type="button" disabled={reviewBusy} onClick={()=>void submitReview("resolved")} className="rounded-xl bg-white px-3 py-2 text-xs font-medium text-black disabled:opacity-40">Confirm resolved</button><button type="button" disabled={reviewBusy||!reviewFeedback.trim()} onClick={()=>void submitReview("unresolved")} className="rounded-xl border border-white/15 px-3 py-2 text-xs disabled:opacity-40">Still unresolved</button></div></section>:null}
             {reviewNotice?<p role="status" className="mt-3 text-xs text-sky-200">{reviewNotice}</p>:null}
-            <button type="button" disabled={reviewBusy} onClick={()=>{setAskTarget(selectedTicket.id);setSelectedTicket(null);}} className="mt-4 w-full rounded-xl border border-sky-300/20 py-2 text-sm text-sky-200">Ask Oyi about this request</button>
-            <button type="button" disabled={reviewBusy} onClick={() => setSelectedTicket(null)} className="mt-4 h-11 w-full rounded-full bg-white text-sm font-semibold text-black">Close</button>
+            <button type="button" disabled={reviewBusy} onClick={()=>{setAskTarget(selectedTicket.id);setSelectedTicket(null);}} className="mt-4 w-full rounded-xl border border-sky-300/20 bg-sky-400/10 py-2.5 text-sm text-sky-200">Ask Oyi about this request</button>
+            
           </section>
         </div>
       ) : null}
