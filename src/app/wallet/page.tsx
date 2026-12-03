@@ -9,7 +9,7 @@ import Link from "next/link";
 import { LayoutDashboard, ArrowLeftRight, Receipt, Zap, FileText, ChartNoAxesCombined } from "lucide-react";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
-import { walletService, type WalletDTO, type WalletReceipt } from "@/services/walletService";
+import { walletService, type WalletDTO, type WalletReceipt, type WalletLedgerEntry } from "@/services/walletService";
 import { servicesService, type ServicePayment, type HomeServiceRegistry } from "@/services/servicesService";
 
 function formatMoney(amount: number, currency = "NGN") {
@@ -32,6 +32,11 @@ function safeNum(v: any) {
 const SECTIONS = [{key:"overview",label:"Overview",Icon:LayoutDashboard},{key:"transactions",label:"Transactions",Icon:ArrowLeftRight},{key:"bills",label:"Bills & Dues",Icon:Receipt},{key:"utilities",label:"Utilities",Icon:Zap},{key:"receipts",label:"Receipts",Icon:FileText},{key:"insights",label:"Insights",Icon:ChartNoAxesCombined}] as const;
 type View = typeof SECTIONS[number]["key"];
 export default function WalletPage() {
+  const [ledger,setLedger]=useState<WalletLedgerEntry[]>([]);
+  const [ledgerError,setLedgerError]=useState<string|null>(null);
+  const [ledgerLoading,setLedgerLoading]=useState(false);
+  const [ledgerMore,setLedgerMore]=useState(false);
+  const [selectedLedger,setSelectedLedger]=useState<WalletLedgerEntry|null>(null);
   const [view,setView]=useState<View>("overview");
   const [registry,setRegistry]=useState<HomeServiceRegistry|null>(null);
   const [registryError,setRegistryError]=useState<string|null>(null);
@@ -94,6 +99,7 @@ export default function WalletPage() {
     setRegistryError(null);
     setHistoryError(null);
     setAskTarget(null);
+    setLedger([]);setLedgerMore(false);setLedgerError(null);setSelectedLedger(null);
     setSelectedPayment(null);
     setSelectedReceipt(null);
     setErr(null);
@@ -148,6 +154,19 @@ export default function WalletPage() {
       setHistoryLoading(false);
     })();
   }, [contextReady, activeContext.contextKey, activeContext.estate_id, activeContext.home_id, scope]);
+
+  async function loadLedger(append=false){
+    if(!contextReady||!scope.home_id||!user?.id)return;
+    const key=contextKeyRef.current;
+    setLedgerLoading(true);setLedgerError(null);
+    const result=await walletService.history(scope,append?ledger.length:0,50);
+    if(key!==contextKeyRef.current)return;
+    setLedgerLoading(false);
+    if(result.error){setLedgerError(result.error);return;}
+    setLedger(old=>append?[...old,...result.transactions.filter(row=>!old.some(existing=>existing.id===row.id))]:result.transactions);
+    setLedgerMore(result.has_more);
+  }
+  useEffect(()=>{void loadLedger();},[contextReady,activeContext.contextKey,user?.id]);
 
   async function fund() {
     setErr(null);
@@ -209,8 +228,7 @@ export default function WalletPage() {
 
   const quickAmounts = [1000, 5000, 10000, 20000];
 
-  const visiblePayments=servicePayments.filter(p=>[p.service_title,p.service_key,p.reference,p.status].join(" ").toLowerCase().includes(query.toLowerCase()));
-  const nav=(mobile=false)=><nav aria-label="Wallet sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{SECTIONS.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setAskTarget(null);setSelectedPayment(null);setQuery("");}} className={mobile?"shrink-0 rounded-full border border-white/10 px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-white/60"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
+  const nav=(mobile=false)=><nav aria-label="Wallet sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{SECTIONS.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setAskTarget(null);setSelectedPayment(null);setSelectedLedger(null);setQuery("");}} className={mobile?"shrink-0 rounded-full border border-white/10 px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-white/60"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
   const sectionClass="rounded-[24px] border border-white/10 bg-white/[0.035] p-4";
   return (
     <PhysicalWorkspaceChrome view="Wallet" switchDisabled={funding||Boolean(amount)} sidebar={nav()}>
@@ -300,40 +318,11 @@ export default function WalletPage() {
 
       </>:null}
       {view==="overview"||view==="transactions"?<section className={sectionClass}>
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-sm font-medium text-white">Home expenses</div>
-            <div className="text-xs text-white/40 mt-1">
-              Wallet-paid services for this account. Funding history is not included in this view.
-            </div>
-          </div>
-        </div>
-        {view==="transactions"?<input aria-label="Search service payments" placeholder="Search service payments" value={query} onChange={e=>setQuery(e.target.value)} className="mt-3 w-full rounded-xl border border-white/10 bg-black/20 p-2 text-sm"/>:null}
-        <div className="mt-3 space-y-2">
-          {historyLoading?<p className="text-xs text-white/50">Loading activity…</p>:historyError?<p role="alert" className="text-xs text-red-200">{historyError}</p>:visiblePayments.length ? (
-            (view==="overview"?visiblePayments.slice(0,5):visiblePayments).map((p) => (
-              <button key={p.id} type="button" onClick={() => setSelectedPayment(p)} className="oyi-presence-row w-full rounded-[16px] px-3 py-2 text-left">
-                <div className="text-xs text-white/90">
-                  {(p.service_title || p.service_key.replaceAll("_", " "))} • {formatMoney(p.amount, currency)}
-                </div>
-                <div className="text-[11px] text-white/50">{p.reference}</div>
-                {p.bundle_name ? (
-                  <div className="text-[11px] text-white/45">{p.bundle_name}</div>
-                ) : null}
-                {p.period_label ? (
-                  <div className="text-[11px] text-white/45">{p.period_label}</div>
-                ) : null}
-                {p.computed_units != null && p.unit_name ? (
-                  <div className="text-[11px] text-white/45">
-                    {p.computed_units} {p.unit_name} @ {formatMoney(Number(p.unit_cost || 0), currency)}
-                  </div>
-                ) : null}
-              </button>
-            ))
-          ) : (
-            <div className="text-xs text-white/40">No service payments yet.</div>
-          )}
-        </div>
+        <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-medium">Wallet activity</h2><p className="text-xs text-white/45">Funding, debits and payment status from your ledger.</p></div><button onClick={()=>void loadLedger()} disabled={ledgerLoading} className="text-xs text-sky-200">Refresh</button></div>
+        {view==="transactions"?<input aria-label="Search wallet transactions" placeholder="Search loaded transactions" value={query} onChange={e=>setQuery(e.target.value)} className="mt-3 w-full rounded-xl border border-white/10 bg-black/20 p-2 text-sm"/>:null}
+        {ledgerError?<p role="alert" className="mt-3 text-xs text-red-200">{ledgerError}</p>:ledgerLoading&&!ledger.length?<p className="mt-3 text-xs text-white/50">Loading wallet activity…</p>:ledger.length?<div className="mt-3 space-y-2">{(view==="overview"?ledger.slice(0,5):ledger.filter(p=>[p.description,p.reference,p.status,p.direction].join(" ").toLowerCase().includes(query.toLowerCase()))).map(p=><button type="button" key={p.id} onClick={()=>{setSelectedLedger(p);setAskTarget(p.id);}} className="oyi-presence-row flex w-full items-center justify-between gap-3 rounded-[16px] px-3 py-3 text-left"><span className="min-w-0"><b className="block truncate text-xs font-medium">{p.description}</b><small className="text-white/45">{p.created_at?new Date(p.created_at).toLocaleDateString():"Date unavailable"} · {p.status}</small></span><span className={p.direction==="credit"?"text-emerald-300":"text-white"}>{p.direction==="credit"?"+":p.direction==="debit"?"−":""}{formatMoney(p.amount,p.currency)}</span></button>)}</div>:<p className="mt-3 text-xs text-white/50">No wallet transactions reported.</p>}
+        {view==="transactions"&&ledgerMore&&!ledgerError?<button disabled={ledgerLoading} onClick={()=>void loadLedger(true)} className="mt-3 rounded-xl border border-white/10 px-3 py-2 text-xs">{ledgerLoading?"Loading…":"Load more"}</button>:null}
+        {selectedLedger?<div className="mt-3 rounded-xl border border-sky-300/20 p-3 text-xs space-y-2"><div className="flex justify-between"><b>{selectedLedger.description}</b><button onClick={()=>{setSelectedLedger(null);setAskTarget(null);}}>Close</button></div><p>{formatMoney(selectedLedger.amount,selectedLedger.currency)} · {selectedLedger.status}</p><p className="break-all text-white/55">Reference: {selectedLedger.reference||"Not reported"}</p><p className="text-sky-200">Selected for Oyi</p></div>:null}
       </section>:null}
       {view==="bills"?<section className={sectionClass}><h2 className="text-sm font-medium">Estate obligations</h2>{registryError?<p className="mt-2 text-xs text-red-200">{registryError}</p>:registry?.estate_fees?.enabled?<div className="mt-3 space-y-2 text-sm"><p>Outstanding: {registry.estate_fees.outstanding==null?"Not reported":formatMoney(registry.estate_fees.outstanding,currency)}</p><p className="text-white/60">Due date: {registry.estate_fees.due_date||"Not reported"}</p><p className="text-white/60">Status: {registry.estate_fees.status}</p><Link href="/services" className="inline-block rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">Open service payments</Link></div>:<p className="mt-2 text-xs text-white/50">{registry?"No enabled estate fee account reported.":"Awaiting verified service account data."}</p>}<p className="mt-3 text-xs text-white/45">Account obligations are not itemized invoices.</p></section>:null}
       {view==="utilities"?<section className={sectionClass}><h2 className="text-sm font-medium">Home utilities</h2>{registryError?<p className="mt-2 text-xs text-red-200">{registryError}</p>:registry?<div className="mt-3 space-y-2">{([["Electricity",registry.electricity],["Water",registry.water],["Gas",registry.gas],["Internet",registry.internet],["Generator",registry.generator_recovery],["Solar / battery",registry.solar_battery]] as const).filter(([,entry])=>entry?.enabled).map(([label,entry])=><div key={label} className="rounded-xl border border-white/10 p-3"><div className="text-sm">{label}</div><p className="mt-1 text-xs text-white/55">{entry?.status||"Status not reported"} · {entry?.provider||"Provider not reported"}</p>{entry?.pricing&&entry.pricing.pricing_type!=="subscription"?<p className="mt-1 text-xs text-sky-200">{formatMoney(entry.pricing.rate_amount,entry.pricing.currency||currency)}{entry.pricing.unit_name?" / "+entry.pricing.unit_name:""}</p>:null}</div>)}</div>:<p className="mt-2 text-xs text-white/50">Awaiting verified utility records.</p>}<Link href="/utilities" className="mt-3 inline-block rounded-lg border border-sky-300/20 px-3 py-2 text-sm text-sky-200">Open utility services</Link></section>:null}
