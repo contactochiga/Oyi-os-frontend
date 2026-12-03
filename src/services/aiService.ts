@@ -67,7 +67,7 @@ export type AiChatResponse = {
 function normalize(resp: any): AiChatResponse {
   return {
     message: String(resp?.message || resp?.reply || "").trim(),
-    reply: String(resp?.reply || resp?.message || "").trim() || "Done.",
+    reply: String(resp?.reply || resp?.message || "").trim() || "No response received.",
 
     intent: resp?.intent || "info",
     understood: resp?.understood ? String(resp.understood) : undefined,
