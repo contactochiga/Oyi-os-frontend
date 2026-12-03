@@ -3,6 +3,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "../components/ConsumerShell";
+import { PhysicalWorkspaceChrome } from "../components/ConsumerDesktopRail";
+import OyiConversationWorkspace from "../components/OyiConversationWorkspace";
+import { LayoutDashboard, ClipboardList, History } from "lucide-react";
 import useActiveContext from "@/hooks/useActiveContext";
 import { maintenanceService, type MaintenanceTicket } from "@/services/maintenanceService";
 import { FiCheckCircle, FiChevronRight, FiDroplet, FiTool, FiWind, FiZap } from "react-icons/fi";
@@ -48,9 +51,10 @@ const QUICK_CATEGORIES = [
   ["Water System", "water", FiDroplet],
 ] as const;
 
+function isTerminal(status?: string) { return ["resolved","completed","verified","closed","cancelled","canceled"].includes(String(status||"").toLowerCase()); }
 function progressIndex(status?: string) {
   const s = String(status || "open").toLowerCase();
-  if (/resolved|completed|closed/.test(s)) return 3;
+  if (/resolved|completed|verified|closed/.test(s)) return 3;
   if (/in_progress|in progress|working/.test(s)) return 2;
   if (/assigned|accepted/.test(s)) return 1;
   return 0;
@@ -81,6 +85,7 @@ function requestSubject(ticket: MaintenanceTicket) {
 function statusTone(status?: string, overdue = false) {
   const active = progressIndex(status);
   const done = active >= 3;
+  if (["cancelled","canceled","blocked","verified","closed","accepted"].includes(String(status||"").toLowerCase())) return {key:String(status),text:nice(status),accent:"text-white/65",line:"bg-white/30",dot:"border-white/30 bg-white/30",pill:"border-white/10 bg-white/5 text-white/70",icon:"border-white/10 bg-white/5 text-white/70"};
   if (overdue) return {
     key: "overdue",
     text: "Overdue",
@@ -139,6 +144,7 @@ function categoryIcon(category?: string) {
 function MaintenanceProgress({ status, overdue = false }: { status?: string; overdue?: boolean }) {
   const active = progressIndex(status);
   const labels = ["Requested", "Assigned", "In Progress", "Completed"];
+  if (["cancelled","canceled","blocked"].includes(String(status||"").toLowerCase())) return <p className="mt-3 text-xs text-white/60">{nice(status)}</p>;
   const tone = statusTone(status, overdue);
   return (
     <div className="mt-3.5 w-full max-w-[240px]">
@@ -150,7 +156,7 @@ function MaintenanceProgress({ status, overdue = false }: { status?: string; ove
           </div>
         ))}
       </div>
-      <div className={`mt-1.5 text-[11px] font-medium tracking-[-0.025em] ${tone.accent}`}>{overdue ? "Overdue" : labels[active]}</div>
+      <div className={`mt-1.5 text-[11px] font-medium tracking-[-0.025em] ${tone.accent}`}>{overdue ? "Overdue" : nice(status)}</div>
     </div>
   );
 }
@@ -229,6 +235,9 @@ export default function MaintenancePage() {
   const [err, setErr] = useState<string | null>(null);
   const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<MaintenanceTicket | null>(null);
+  const [askTarget,setAskTarget]=useState<string|null>(null);
+  const [view,setView]=useState<"overview"|"requests"|"history">("overview");
+  const [query,setQuery]=useState("");
 
   const [showNew, setShowNew] = useState(false);
   const [form, setForm] = useState({
@@ -239,39 +248,18 @@ export default function MaintenancePage() {
   });
 
   const openCount = useMemo(
-    () => tickets.filter((t) => !/resolved|completed|closed/i.test(String(t.status || "open"))).length,
+    () => tickets.filter((t) => !isTerminal(t.status)).length,
     [tickets]
   );
   const assignedCount = useMemo(() => tickets.filter((t) => /assigned|accepted/i.test(String(t.status || ""))).length, [tickets]);
   const inProgressCount = useMemo(() => tickets.filter((t) => /in_progress|in progress|working/i.test(String(t.status || ""))).length, [tickets]);
   const overdueCount = useMemo(() => tickets.filter(isOverdue).length, [tickets]);
-  const completedCount = useMemo(() => tickets.filter((ticket) => /resolved|completed|closed/i.test(String(ticket.status || ""))).length, [tickets]);
-  const ongoingTickets = useMemo(() => tickets.filter((ticket) => !/resolved|completed|closed/i.test(String(ticket.status || ""))), [tickets]);
-  const recentTickets = useMemo(() => tickets.filter((ticket) => /resolved|completed|closed/i.test(String(ticket.status || ""))).slice(0, 5), [tickets]);
-  const strip = [
-    { label: "Open", value: openCount },
-    { label: "In progress", value: inProgressCount },
-    { label: "Assigned", value: assignedCount },
-    { label: "Overdue", value: overdueCount },
-    { label: "Completed", value: completedCount },
-  ];
-  const subtitle = overdueCount
-    ? `${overdueCount} request${overdueCount === 1 ? "" : "s"} need faster follow-up.`
-    : openCount
-      ? `${openCount} active request${openCount === 1 ? "" : "s"} are being tracked.`
-      : undefined;
-  const requestAction = (
-    <section className="flex items-center justify-end gap-2">
-      <button
-        onClick={() => setShowNew(true)}
-        className="rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs font-medium text-sky-100 shadow-[0_0_18px_rgba(0,132,255,0.14)] transition active:scale-[0.98]"
-        type="button"
-      >
-        New Request
-      </button>
-    </section>
-  );
-
+  const completedCount = useMemo(() => tickets.filter((ticket) => isTerminal(ticket.status)&&!["cancelled","canceled"].includes(String(ticket.status).toLowerCase())).length, [tickets]);
+  const ongoingTickets = useMemo(() => tickets.filter((ticket) => !isTerminal(ticket.status)), [tickets]);
+  const recentTickets = useMemo(() => tickets.filter((ticket) => isTerminal(ticket.status)), [tickets]);
+  const sections = [{key:"overview",label:"Overview",Icon:LayoutDashboard},{key:"requests",label:"Requests",Icon:ClipboardList},{key:"history",label:"History",Icon:History}] as const;
+  const nav=(mobile=false)=><nav aria-label="Maintenance sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{sections.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setQuery("");setSelectedTicket(null);setAskTarget(null);}} className={mobile?"shrink-0 rounded-full border border-white/10 px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-white/60"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
+  const matches=(ticket:MaintenanceTicket)=>[ticket.title,ticket.description,ticket.category,ticket.status].join(" ").toLowerCase().includes(query.toLowerCase());
   async function load() {
     if (!contextReady || !activeContext.home_id) {
       setTickets([]);
@@ -341,7 +329,7 @@ export default function MaintenancePage() {
   useEffect(() => {
     requestRef.current += 1;
     setTickets([]);
-    setSelectedTicket(null);
+    setSelectedTicket(null);setAskTarget(null);setQuery("");
     setShowNew(false);
     setForm({ title: "", description: "", category: "general", priority: "medium" });
     setErr(null);
@@ -362,26 +350,26 @@ export default function MaintenancePage() {
   }, [tickets]);
 
   return (
-    <ConsumerShell
-      title="Maintenance"
-      subtitle={subtitle}
-      strip={strip}
-      hideStrip
-      preStripSlot={requestAction}
-      wide
-    >
-      <div className="oyi-living-page space-y-2.5 pb-8">
+    <PhysicalWorkspaceChrome view="Maintenance" switchDisabled={loading||showNew} sidebar={nav()}>
+    <div className="oyi-security-shell"><ConsumerShell title="Maintenance" hideStrip>
+      <div className="oyi-living-page mx-auto w-full max-w-[860px] xl:max-w-[1100px] space-y-4 pb-24">
+      {nav(true)}
+      <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-[25px] font-semibold tracking-tight">{sections.find(s=>s.key===view)?.label}</h1><p className="mt-1 text-xs text-white/55">Manage your home's maintenance and repairs.</p></div><button type="button" disabled={!contextReady||!activeContext.home_id||loading} onClick={()=>setShowNew(true)} className="rounded-xl border border-sky-300/20 bg-sky-400/10 px-4 py-2 text-sm text-sky-100 disabled:opacity-40">New request</button></header>
+      {view==="overview"?<section className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[["Active",openCount],["Assigned",assignedCount],["In progress",inProgressCount],["Completed",completedCount]].map(([label,count])=><div key={label} className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><p className="text-xs text-white/55">{label}</p><p className="mt-1 text-xl">{err?"—":loading?"…":count}</p></div>)}</section>:null}
+      {overdueCount>0?<p className="text-xs text-amber-200">{overdueCount} request(s) recorded as overdue.</p>:null}
+      {view!=="overview"?<input aria-label="Search maintenance requests" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search requests" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm"/>:null}
+      <button type="button" disabled={loading||!contextReady} onClick={()=>void load()} className="text-xs text-sky-200">Refresh requests</button>
       {err ? <div className="rounded-[18px] border border-red-300/16 bg-red-500/10 px-3.5 py-3 text-xs text-red-100">{err}</div> : null}
 
-      <section className="overflow-hidden rounded-[22px] border border-white/[0.06] bg-[linear-gradient(145deg,rgba(255,255,255,0.04),rgba(255,255,255,0.012))] px-2.5 py-2.5 shadow-[0_14px_44px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
+      {view==="overview"?<section className="overflow-hidden rounded-[22px] border border-white/[0.06] bg-[linear-gradient(145deg,rgba(255,255,255,0.04),rgba(255,255,255,0.012))] px-2.5 py-2.5 shadow-[0_14px_44px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
         <div className="flex snap-x snap-mandatory gap-1.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {QUICK_CATEGORIES.map(([label, category, Icon]) => (
             <QuickRequestChip key={label} label={label} category={category} Icon={Icon} onClick={() => startQuickRequest(label, category)} />
           ))}
         </div>
-      </section>
+      </section>:null}
 
-      <section>
+      {view!=="history"?<section>
         <div className="flex items-end justify-between gap-3">
           <div>
             <div className="text-[17px] font-semibold tracking-[-0.04em] text-white">Active Requests</div>
@@ -389,24 +377,25 @@ export default function MaintenancePage() {
           </div>
         </div>
 
-        {!tickets.length && !loading ? (
+        {loading ? <p className="mt-3 text-xs text-white/55">Loading requests…</p> : err ? null : !ongoingTickets.filter(matches).length ? (
           <div className="mt-3 rounded-[24px] border border-white/10 bg-white/[0.035] p-5 text-sm text-white/60">
-            No requests yet. Maintenance, diagnostics and technician updates will appear here.
+            No matching active requests.
           </div>
         ) : (
           <div className="mt-2.5 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {ongoingTickets.map((t) => (
+            {ongoingTickets.filter(matches).map((t) => (
               <RequestFeatureCard key={t.id} ticket={t} onOpen={() => setSelectedTicket(t)} />
             ))}
           </div>
         )}
-      </section>
+      </section>:null}
 
-      {recentTickets.length ? (
+      {view!=="requests" ? (
         <section>
-          <div className="px-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/38">Recent requests</div>
+          <div className="px-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/38">{view==="history"?"Request history":"Recent requests"}</div>
+          {!loading&&!err&&!recentTickets.filter(matches).length?<p className="mt-3 text-xs text-white/55">No matching completed or closed requests.</p>:null}
           <div className="mt-2.5 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {recentTickets.map((t) => (
+            {(view==="overview"?recentTickets.slice(0,5):recentTickets.filter(matches)).map((t) => (
               <RecentRequestCard key={t.id} ticket={t} onOpen={() => setSelectedTicket(t)} />
             ))}
           </div>
@@ -533,11 +522,14 @@ export default function MaintenancePage() {
               <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><div className="text-white/38">Priority</div><div className="mt-1 font-medium uppercase text-white/76">{selectedTicket.priority || "—"}</div></div>
               <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><div className="text-white/38">Updated</div><div className="mt-1 font-medium text-white/76">{when((selectedTicket as any).updated_at || selectedTicket.created_at)}</div></div>
             </div>
+            <button type="button" onClick={()=>{setAskTarget(selectedTicket.id);setSelectedTicket(null);}} className="mt-4 w-full rounded-xl border border-sky-300/20 py-2 text-sm text-sky-200">Ask Oyi about this request</button>
             <button type="button" onClick={() => setSelectedTicket(null)} className="mt-4 h-11 w-full rounded-full bg-white text-sm font-semibold text-black">Close</button>
           </section>
         </div>
       ) : null}
       </div>
     </ConsumerShell>
+    {contextReady&&activeContext.home_id?<OyiConversationWorkspace key={activeContext.contextKey+":"+view+":"+(askTarget||"all")} embedded embeddedModule="maintenance" selectedMaintenanceId={askTarget}/>:null}</div>
+    </PhysicalWorkspaceChrome>
   );
 }
