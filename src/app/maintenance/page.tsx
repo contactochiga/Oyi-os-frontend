@@ -57,13 +57,9 @@ function progressIndex(status?: string) {
 }
 
 function isOverdue(ticket: MaintenanceTicket) {
-  const status = String(ticket.status || "open").toLowerCase();
-  if (/resolved|completed|closed/.test(status)) return false;
-  const priority = String((ticket as any).priority || "").toLowerCase();
-  if (priority !== "high" && priority !== "critical") return false;
-  const created = new Date(String(ticket.created_at || ""));
-  if (Number.isNaN(created.getTime())) return false;
-  return Date.now() - created.getTime() > 24 * 60 * 60 * 1000;
+  const status = String(ticket.status || "").toLowerCase();
+  // No local time-based SLA inference. Only a recorded overdue status is evidence.
+  return status === "overdue";
 }
 
 function cleanRequestTitle(ticket: MaintenanceTicket) {
@@ -79,10 +75,6 @@ function cleanRequestTitle(ticket: MaintenanceTicket) {
 
 function requestSubject(ticket: MaintenanceTicket) {
   const title = cleanRequestTitle(ticket);
-  const category = String(ticket.category || "").toLowerCase();
-  if (/\bac\b|hvac|cooling|air conditioning/i.test(`${title} ${category}`)) return "Living Room AC";
-  if (/water|leak|tap|plumb/i.test(`${title} ${category}`)) return "Water Service";
-  if (/electric|power|socket|light/i.test(`${title} ${category}`)) return "Electrical Service";
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
@@ -281,7 +273,7 @@ export default function MaintenancePage() {
   );
 
   async function load() {
-    if (!contextReady) {
+    if (!contextReady || !activeContext.home_id) {
       setTickets([]);
       setSelectedTicket(null);
       setLoading(activeContext.loading || activeContext.switching);
@@ -293,7 +285,7 @@ export default function MaintenancePage() {
     setErr(null);
 
     try {
-      const res: any = await maintenanceService.listMyTickets({ homeId: activeContext.home_id || undefined });
+      const res: any = await maintenanceService.listMyTickets({ estate_id: activeContext.estate_id, homeId: activeContext.home_id || undefined });
       if (requestId !== requestRef.current) return;
       if (res?.error) throw new Error(res.error);
       setTickets(Array.isArray(res) ? res : []);
@@ -307,7 +299,9 @@ export default function MaintenancePage() {
   }
 
   async function create() {
-    if (!form.title.trim()) return;
+    if (loading || !form.title.trim()) return;
+    if (!contextReady || !activeContext.home_id) { setErr("Select a home before creating a maintenance request."); return; }
+    const requestId = ++requestRef.current;
 
     setLoading(true);
     setErr(null);
@@ -321,15 +315,17 @@ export default function MaintenancePage() {
         priority: form.priority,
       });
 
+      if (requestId !== requestRef.current) return;
       if (created?.error) throw new Error(created.error);
+      if (!created?.id) throw new Error("Request confirmation unavailable. Refresh before retrying.");
 
       setShowNew(false);
       setForm({ title: "", description: "", category: "general", priority: "medium" });
       await load();
     } catch (e: any) {
-      setErr(pickErr(e, "Failed to create request"));
+      if(requestId===requestRef.current)setErr(pickErr(e, "Failed to create request"));
     } finally {
-      setLoading(false);
+      if(requestId===requestRef.current)setLoading(false);
     }
   }
 
@@ -346,6 +342,8 @@ export default function MaintenancePage() {
     requestRef.current += 1;
     setTickets([]);
     setSelectedTicket(null);
+    setShowNew(false);
+    setForm({ title: "", description: "", category: "general", priority: "medium" });
     setErr(null);
   }, [activeContext.contextKey]);
 
