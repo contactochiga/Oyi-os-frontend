@@ -69,8 +69,8 @@ function isOverdue(ticket: MaintenanceTicket) {
 function cleanRequestTitle(ticket: MaintenanceTicket) {
   const raw = String(ticket.title || ticket.description || "Maintenance request").trim();
   return raw
-    .replace(/^create\s+(a\s+)?maintenance\s+request\s+(for\s+)?/i, "")
-    .replace(/^maintenance\s+request\s+(for\s+)?/i, "")
+    .replace(/^create\s+(a\s+)?(?:maintenance|maintainance)\s+request\s+(for\s+)?/i, "")
+    .replace(/^(?:maintenance|maintainance)\s+request\s+(for\s+)?/i, "")
     .replace(/\s+/g, " ")
     .replace(/^ac\b/i, "AC")
     .replace(/^hvac\b/i, "HVAC")
@@ -326,7 +326,7 @@ export default function MaintenancePage() {
   }
 
   async function create() {
-    if (loading || !form.title.trim()) return;
+    if (loading || form.title.trim().length<3) return;
     if (!contextReady || !activeContext.home_id) { setErr("Select a home before creating a maintenance request."); return; }
     const requestId = ++requestRef.current;
 
@@ -449,17 +449,17 @@ export default function MaintenancePage() {
             onClick={() => !loading && setShowNew(false)}
           />
 
-          <div className="absolute left-0 right-0 top-20 px-4">
-            <div className="max-w-3xl mx-auto">
-              <div className="rounded-3xl border border-white/10 bg-zinc-950 overflow-hidden">
-                <div className="px-4 py-3 border-b border-white/10 flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium text-white truncate">
-                      New request
+          <div className="absolute inset-x-4 top-4 bottom-4 flex items-center justify-center pointer-events-none">
+            <div className="w-full max-w-xl max-h-full overflow-y-auto rounded-[28px] pointer-events-auto shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
+              <div role="dialog" aria-modal="true" aria-labelledby="maintenance-new-title" className="rounded-[28px] border border-sky-200/15 bg-[#0b1422] overflow-hidden">
+                <div className="px-5 py-4 border-b border-white/10 flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-sky-300/20 bg-sky-400/10 text-sky-200"><FiTool size={20}/></span><div>
+                    <div id="maintenance-new-title" className="text-lg font-semibold tracking-tight text-white">
+                      New maintenance request
                     </div>
                     <div className="text-xs text-white/40 mt-1">
-                      Facility ops will be notified and you’ll get updates.
-                    </div>
+                      Facility will receive your request and keep you updated.
+                    </div></div>
                   </div>
 
                   <button
@@ -472,23 +472,25 @@ export default function MaintenancePage() {
                   </button>
                 </div>
 
-                <div className="p-4 space-y-3">
-                  <input
+                <div className="p-5 space-y-4">
+                  <label className="block space-y-2 text-xs font-medium text-white/70">What needs attention?
+                  <input aria-label="Request title" maxLength={200} disabled={loading}
                     className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none"
                     placeholder="Title (e.g. Water leak in kitchen)"
                     value={form.title}
                     onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-                  />
+                  /></label>
 
-                  <textarea
+                  <label className="block space-y-2 text-xs font-medium text-white/70">Issue details (optional)
+                  <textarea aria-label="Issue details" maxLength={10000} disabled={loading}
                     className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none min-h-[110px] resize-none"
                     placeholder="Describe the issue (optional)"
                     value={form.description}
                     onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                  />
+                  /></label>
 
                   <div className="grid grid-cols-2 gap-3">
-                    <select
+                    <label className="block space-y-2 text-xs font-medium text-white/70">Service category<select aria-label="Service category" disabled={loading}
                       className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white outline-none"
                       value={form.category}
                       onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
@@ -504,9 +506,9 @@ export default function MaintenancePage() {
                       <option value="painting">Painting</option>
                       <option value="security">Security</option>
                       <option value="device">Device</option>
-                    </select>
+                    </select></label>
 
-                    <select
+                    <label className="block space-y-2 text-xs font-medium text-white/70">Priority<select aria-label="Priority" disabled={loading}
                       className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white outline-none"
                       value={form.priority}
                       onChange={(e) => setForm((p) => ({ ...p, priority: e.target.value }))}
@@ -514,9 +516,10 @@ export default function MaintenancePage() {
                       <option value="low">Low</option>
                       <option value="medium">Medium</option>
                       <option value="high">High</option>
-                    </select>
+                    </select></label>
                   </div>
 
+                  {err?<p role="alert" className="rounded-xl border border-red-300/20 bg-red-500/10 p-3 text-xs text-red-100">{err}</p>:null}
                   <div className="flex gap-2 pt-1">
                     <button
                       className="flex-1 py-3 rounded-2xl bg-white/10 text-white text-sm border border-white/10 hover:bg-white/15 transition disabled:opacity-50"
@@ -528,12 +531,12 @@ export default function MaintenancePage() {
                     </button>
 
                     <button
-                      className="flex-1 py-3 rounded-2xl bg-white text-black text-sm font-medium hover:opacity-90 transition disabled:opacity-40"
+                      className="flex-1 py-3 rounded-2xl border border-sky-300/25 bg-sky-500/20 text-sky-100 text-sm font-semibold hover:bg-sky-500/30 transition disabled:opacity-40"
                       onClick={create}
-                      disabled={loading || !form.title.trim()}
+                      disabled={loading || form.title.trim().length<3}
                       type="button"
                     >
-                      {loading ? "Submitting…" : "Submit"}
+                      {loading ? "Submitting…" : "Submit request"}
                     </button>
                   </div>
 
@@ -570,7 +573,7 @@ export default function MaintenancePage() {
             {detail&&["completed","resolved"].includes(detail.request.status)?<section className="mt-3 space-y-3 rounded-xl border border-white/10 p-3"><h3 className="text-sm font-medium">Review completed work</h3><label className="block text-xs text-white/60">Rating (optional)<select value={reviewRating} onChange={e=>setReviewRating(Number(e.target.value))} disabled={reviewBusy} className="mt-1 block w-full rounded-lg border border-white/10 bg-zinc-900 p-2"><option value={0}>No rating</option>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n} / 5</option>)}</select></label><textarea aria-label="Review feedback" value={reviewFeedback} maxLength={2000} disabled={reviewBusy} onChange={e=>setReviewFeedback(e.target.value)} placeholder="Describe your experience or remaining issue" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-xs"/><div className="grid gap-2 sm:grid-cols-2"><button type="button" disabled={reviewBusy} onClick={()=>void submitReview("resolved")} className="rounded-xl bg-white px-3 py-2 text-xs font-medium text-black disabled:opacity-40">Confirm resolved</button><button type="button" disabled={reviewBusy||!reviewFeedback.trim()} onClick={()=>void submitReview("unresolved")} className="rounded-xl border border-white/15 px-3 py-2 text-xs disabled:opacity-40">Still unresolved</button></div></section>:null}
             {reviewNotice?<p role="status" className="mt-3 text-xs text-sky-200">{reviewNotice}</p>:null}
             <button type="button" disabled={reviewBusy} onClick={()=>{setAskTarget(selectedTicket.id);setSelectedTicket(null);}} className="mt-4 w-full rounded-xl border border-sky-300/20 py-2 text-sm text-sky-200">Ask Oyi about this request</button>
-            <button type="button" onClick={() => setSelectedTicket(null)} className="mt-4 h-11 w-full rounded-full bg-white text-sm font-semibold text-black">Close</button>
+            <button type="button" disabled={reviewBusy} onClick={() => setSelectedTicket(null)} className="mt-4 h-11 w-full rounded-full bg-white text-sm font-semibold text-black">Close</button>
           </section>
         </div>
       ) : null}
