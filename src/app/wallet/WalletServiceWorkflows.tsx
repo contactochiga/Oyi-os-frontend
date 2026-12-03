@@ -200,6 +200,8 @@ function GroupedServiceCard({
   latestPayment,
   busy,
   onAction,
+  onSelect,
+  selectedAccountId,
   actionRef,
 }: {
   item: (typeof SERVICE_CARDS)[number];
@@ -208,6 +210,8 @@ function GroupedServiceCard({
   latestPayment?: ServicePayment | null;
   busy?: boolean;
   onAction: () => void;
+  onSelect: (id: string | null) => void;
+  selectedAccountId: string | null;
   actionRef?: Ref<HTMLButtonElement>;
 }) {
   const Icon = item.icon;
@@ -268,8 +272,9 @@ function GroupedServiceCard({
         <div><p className="text-[11px] text-white/45">Last payment</p><p className="mt-1 text-sm">{entry?.last_payment_at?dateText(entry.last_payment_at):"Not reported"}</p></div>
       </div>
       <p className="mt-3 text-xs text-white/60">Payments: <span className={actionEnabled?"text-emerald-200":"text-amber-100/80"}>{actionEnabled?"Available":statusLabel}</span></p>
-      <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded} className="mt-3 flex w-full items-center justify-between rounded-xl border border-sky-300/15 bg-sky-400/5 px-3 py-2 text-xs text-sky-200">{expanded?"Hide details":`View ${item.title.toLowerCase()}`}<FiChevronRight className={expanded?"rotate-90":""}/></button>
+      <button type="button" onClick={()=>{setExpanded(!expanded);if(!expanded)onSelect(account?.id||null);else if(selectedAccountId===account?.id)onSelect(null);}} aria-expanded={expanded} className="mt-3 flex w-full items-center justify-between rounded-xl border border-sky-300/15 bg-sky-400/5 px-3 py-2 text-xs text-sky-200">{expanded?"Hide details":`View ${item.title.toLowerCase()}`}<FiChevronRight className={expanded?"rotate-90":""}/></button>
       {expanded?<div className="mt-3 space-y-3 border-t border-white/10 pt-3">
+        {account?.id?<button type="button" onClick={()=>onSelect(account.id)} aria-pressed={selectedAccountId===account.id} className="text-xs text-sky-200">{selectedAccountId===account.id?"Selected for Oyi":"Ask Oyi about this service"}</button>:null}
         <div className="flex flex-wrap gap-2">{(["account","usage","history"] as const).filter(tab=>!isFees||tab!=="usage").map(tab=><button key={tab} type="button" onClick={()=>setDetailTab(tab)} className={`rounded-full px-3 py-1 text-xs capitalize ${detailTab===tab?"bg-sky-400/15 text-sky-200":"text-white/55"}`}>{tab}</button>)}</div>
         {detailTab==="account"?<><Field label="Account" value={front.primary}/><Field label="Tariff / plan" value={pricingRateText(entry?.pricing)||entry?.plan||"Not reported"}/>{isFees?<Field label="Due date" value={entry?.due_date||"Not reported"}/>:null}<p className="text-xs text-white/55">{actionEnabled?"Payment workflow available.":explanation}</p><button ref={actionRef} disabled={busy||!actionEnabled} type="button" onClick={onAction} className="w-full rounded-xl bg-white px-3 py-2 text-sm font-medium text-black disabled:bg-white/5 disabled:text-white/40">{item.cta}</button></>:detailTab==="usage"?<p className="text-xs text-white/55">No verified consumption readings are available in this view.</p>:<p className="text-xs text-white/55">{latestPayment?`Latest recorded activity: ${toNaira(latestPayment.amount)} · ${dateText(latestPayment.created_at)} · ${latestPayment.status}`:"No service activity recorded."}</p>}
       </div>:null}
@@ -278,7 +283,7 @@ function GroupedServiceCard({
 
 }
 
-export default function WalletServiceWorkflows({ section }: { section: "utilities" | "bills" }) {
+export default function WalletServiceWorkflows({ section, onSelect, selectedAccountId }: { section: "utilities" | "bills"; onSelect:(id:string|null)=>void; selectedAccountId:string|null }) {
   const activeContext = useActiveContext();
   const { estate_id: estateId } = activeContext;
   const contextReady = activeContext.ready;
@@ -623,6 +628,8 @@ export default function WalletServiceWorkflows({ section }: { section: "utilitie
                   latestPayment={latestPaymentForCard(item)}
                   busy={busyKey === item.key}
                   onAction={() => void handleCardAction(item)}
+                  onSelect={onSelect}
+                  selectedAccountId={selectedAccountId}
                   actionRef={item.key === "electricity" ? electricityActionRef : item.key === "estate_fees" ? feeActionRef : undefined}
                 />
               ))}
