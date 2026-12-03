@@ -651,12 +651,12 @@ function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation
   );
 }
 
-type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; selectedCameraId?: string | null; selectedPostId?: string | null; selectedTransactionId?: string | null; selectedServiceId?: string | null; embeddedModule?: "security" | "visitors" | "cameras" | "community" | "wallet" };
-function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, embeddedModule = "security" }: WorkspaceProps) {
+type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; selectedCameraId?: string | null; selectedPostId?: string | null; selectedTransactionId?: string | null; selectedServiceId?: string | null; selectedMaintenanceId?: string | null; embeddedModule?: "security" | "visitors" | "cameras" | "community" | "wallet" | "maintenance" };
+function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, selectedMaintenanceId = null, embeddedModule = "security" }: WorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
   const routeSearchParams = useSearchParams();
-  const searchParams = useMemo(() => { if (!embedded) return routeSearchParams; const params = new URLSearchParams(); if (selectedDeviceId) params.set("deviceId", selectedDeviceId); else if (embeddedModule === "wallet" && selectedServiceId) params.set("serviceId", selectedServiceId); else if (embeddedModule === "wallet" && selectedTransactionId) params.set("transactionId", selectedTransactionId); else if (embeddedModule === "community" && selectedPostId) params.set("postId", selectedPostId); else if (embeddedModule === "cameras" && selectedCameraId) params.set("cameraId", selectedCameraId); else if (embeddedModule === "visitors" && selectedVisitorId) params.set("visitorId", selectedVisitorId); return params; }, [embedded, selectedDeviceId, selectedVisitorId, selectedCameraId, selectedPostId, selectedTransactionId, selectedServiceId, embeddedModule, routeSearchParams]);
+  const searchParams = useMemo(() => { if (!embedded) return routeSearchParams; const params = new URLSearchParams(); if (selectedDeviceId) params.set("deviceId", selectedDeviceId); else if (embeddedModule === "maintenance" && selectedMaintenanceId) params.set("ticketId", selectedMaintenanceId); else if (embeddedModule === "wallet" && selectedServiceId) params.set("serviceId", selectedServiceId); else if (embeddedModule === "wallet" && selectedTransactionId) params.set("transactionId", selectedTransactionId); else if (embeddedModule === "community" && selectedPostId) params.set("postId", selectedPostId); else if (embeddedModule === "cameras" && selectedCameraId) params.set("cameraId", selectedCameraId); else if (embeddedModule === "visitors" && selectedVisitorId) params.set("visitorId", selectedVisitorId); return params; }, [embedded, selectedDeviceId, selectedVisitorId, selectedCameraId, selectedPostId, selectedTransactionId, selectedServiceId, selectedMaintenanceId, embeddedModule, routeSearchParams]);
   const { user } = useAuth() as any;
   const activeContext = useActiveContext();
   const notificationScope = contextScopeKey({ userId: user?.id || null, estateId: activeContext.estate_id, homeId: activeContext.home_id });
@@ -766,7 +766,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         home_id: activeContext.home_id || (user as any)?.home_id || null,
         searchParams,
       };
-      const currentRegisteredContext = embedded && (embeddedModule === "community" || embeddedModule === "wallet") ? null : latestRegisteredContext();
+      const currentRegisteredContext = embedded && (embeddedModule === "community" || embeddedModule === "wallet" || embeddedModule === "maintenance") ? null : latestRegisteredContext();
       const registeredObject = operationalObjectFromActiveContext(currentRegisteredContext);
       const registeredTarget = targetFromActiveContext(currentRegisteredContext);
       const selectedUiObject = currentRegisteredContext?.selected_subobject || currentRegisteredContext?.primary_object || null;
@@ -1628,10 +1628,10 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   );
 }
 
-export default function OyiAiCommandCenter({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, embeddedModule = "security" }: WorkspaceProps) {
+export default function OyiAiCommandCenter({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, selectedMaintenanceId = null, embeddedModule = "security" }: WorkspaceProps) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#02060b]" />}>
-      <OyiAiCommandCenterContent embedded={embedded} selectedDeviceId={selectedDeviceId} selectedVisitorId={selectedVisitorId} selectedCameraId={selectedCameraId} selectedPostId={selectedPostId} selectedTransactionId={selectedTransactionId} selectedServiceId={selectedServiceId} embeddedModule={embeddedModule} />
+      <OyiAiCommandCenterContent embedded={embedded} selectedDeviceId={selectedDeviceId} selectedVisitorId={selectedVisitorId} selectedCameraId={selectedCameraId} selectedPostId={selectedPostId} selectedTransactionId={selectedTransactionId} selectedServiceId={selectedServiceId} selectedMaintenanceId={selectedMaintenanceId} embeddedModule={embeddedModule} />
     </Suspense>
   );
 }
