@@ -7,7 +7,7 @@ import { PhysicalWorkspaceChrome } from "../components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "../components/OyiConversationWorkspace";
 import { LayoutDashboard, ClipboardList, History } from "lucide-react";
 import useActiveContext from "@/hooks/useActiveContext";
-import { maintenanceService, type MaintenanceTicket } from "@/services/maintenanceService";
+import { maintenanceService, type MaintenanceTicket, type MaintenanceDetail } from "@/services/maintenanceService";
 import { FiCheckCircle, FiChevronRight, FiDroplet, FiTool, FiWind, FiZap } from "react-icons/fi";
 
 function pill(status?: string) {
@@ -235,9 +235,28 @@ export default function MaintenancePage() {
   const [err, setErr] = useState<string | null>(null);
   const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<MaintenanceTicket | null>(null);
+  const [detail,setDetail]=useState<MaintenanceDetail|null>(null);
+  const [detailError,setDetailError]=useState<string|null>(null);
+  const [detailLoading,setDetailLoading]=useState(false);
+  const [detailRevision,setDetailRevision]=useState(0);
   const [askTarget,setAskTarget]=useState<string|null>(null);
   const [view,setView]=useState<"overview"|"requests"|"history">("overview");
   const [query,setQuery]=useState("");
+
+  useEffect(()=>{
+    setDetail(null);setDetailError(null);setDetailLoading(false);
+    if(!selectedTicket?.id||!contextReady||!activeContext.home_id)return;
+    let alive=true;
+    setDetailLoading(true);
+    void maintenanceService.detail(selectedTicket.id,{home_id:activeContext.home_id,estate_id:activeContext.estate_id}).then(result=>{
+      if(!alive)return;
+      setDetailLoading(false);
+      if("error" in result)setDetailError(result.error);
+      else if(result.request?.id===selectedTicket.id)setDetail(result);
+      else setDetailError("Request detail confirmation unavailable.");
+    });
+    return()=>{alive=false;};
+  },[selectedTicket?.id,contextReady,activeContext.contextKey,activeContext.home_id,activeContext.estate_id,detailRevision]);
 
   const [showNew, setShowNew] = useState(false);
   const [form, setForm] = useState({
@@ -354,7 +373,7 @@ export default function MaintenancePage() {
     <div className="oyi-security-shell"><ConsumerShell title="Maintenance" hideStrip>
       <div className="oyi-living-page mx-auto w-full max-w-[860px] xl:max-w-[1100px] space-y-4 pb-24">
       {nav(true)}
-      <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-[25px] font-semibold tracking-tight">{sections.find(s=>s.key===view)?.label}</h1><p className="mt-1 text-xs text-white/55">Manage your home's maintenance and repairs.</p></div><button type="button" disabled={!contextReady||!activeContext.home_id||loading} onClick={()=>setShowNew(true)} className="rounded-xl border border-sky-300/20 bg-sky-400/10 px-4 py-2 text-sm text-sky-100 disabled:opacity-40">New request</button></header>
+      <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-[25px] font-semibold tracking-tight">{sections.find(s=>s.key===view)?.label}</h1><p className="mt-1 text-xs text-white/55">Manage your home’s maintenance and repairs.</p></div><button type="button" disabled={!contextReady||!activeContext.home_id||loading} onClick={()=>setShowNew(true)} className="rounded-xl border border-sky-300/20 bg-sky-400/10 px-4 py-2 text-sm text-sky-100 disabled:opacity-40">New request</button></header>
       {view==="overview"?<section className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[["Active",openCount],["Assigned",assignedCount],["In progress",inProgressCount],["Completed",completedCount]].map(([label,count])=><div key={label} className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><p className="text-xs text-white/55">{label}</p><p className="mt-1 text-xl">{err?"—":loading?"…":count}</p></div>)}</section>:null}
       {overdueCount>0?<p className="text-xs text-amber-200">{overdueCount} request(s) recorded as overdue.</p>:null}
       {view!=="overview"?<input aria-label="Search maintenance requests" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search requests" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm"/>:null}
@@ -507,7 +526,7 @@ export default function MaintenancePage() {
       {selectedTicket ? (
         <div className="fixed inset-0 z-[125]">
           <button type="button" aria-label="Close request details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedTicket(null)} />
-          <section className="absolute inset-x-4 bottom-[calc(16px+var(--sab))] mx-auto max-w-xl rounded-[26px] border border-white/10 bg-zinc-950 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+          <section className="absolute inset-x-4 bottom-[calc(16px+var(--sab))] mx-auto max-h-[80vh] overflow-y-auto max-w-xl rounded-[26px] border border-white/10 bg-zinc-950 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/54">Maintenance request</div>
@@ -517,11 +536,17 @@ export default function MaintenancePage() {
               <span className={pill(selectedTicket.status)}>{nice(selectedTicket.status)}</span>
             </div>
             <p className="mt-4 whitespace-pre-line text-sm leading-6 text-white/62">{selectedTicket.description || "No description provided."}</p>
-            <MaintenanceProgress status={selectedTicket.status} />
+            <MaintenanceProgress status={detail?.request.status||selectedTicket.status} />
             <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
               <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><div className="text-white/38">Priority</div><div className="mt-1 font-medium uppercase text-white/76">{selectedTicket.priority || "—"}</div></div>
               <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><div className="text-white/38">Updated</div><div className="mt-1 font-medium text-white/76">{when((selectedTicket as any).updated_at || selectedTicket.created_at)}</div></div>
             </div>
+            <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-medium">Facility updates</h3><button type="button" disabled={detailLoading} onClick={()=>setDetailRevision(v=>v+1)} className="text-xs text-sky-200">Refresh</button></div>
+            {detailLoading?<p className="mt-2 text-xs text-white/55">Loading verified request details…</p>:detailError?<p role="alert" className="mt-2 text-xs text-red-200">{detailError}</p>:detail?<div className="mt-2 space-y-3">
+              <section className="rounded-xl border border-white/10 p-3 text-xs space-y-2"><p>Current status: {nice(detail.request.status)}</p><p>Technician assignment: {detail.request.assigned?"Assigned":"Not assigned or reported"}</p><p>Accepted: {when(detail.request.accepted_at||undefined)}</p><p>Completed: {when(detail.request.completed_at||undefined)}</p><p>Resident verification: {detail.request.verified_by_resident?"Verified":"Not verified"}</p></section>
+              <section className="rounded-xl border border-white/10 p-3 space-y-2"><h3 className="text-sm font-medium">Completion evidence</h3><p className="whitespace-pre-line text-xs text-white/65">{detail.request.completion_summary||"No completion summary reported."}</p><p className="text-xs text-white/55">{detail.request.evidence_count?detail.request.evidence_count+" evidence record(s) registered. Secure media retrieval is not available yet.":"No completion evidence registered."}</p></section>
+              <section className="rounded-xl border border-white/10 p-3"><h3 className="text-sm font-medium">Request timeline</h3><div className="mt-3 border-l border-white/15 pl-3 space-y-3"><div><p className="text-xs">Request submitted</p><p className="text-[11px] text-white/45">{when(detail.request.created_at)}</p></div>{detail.items.map(item=><div key={item.id}><p className="text-xs">{item.action==="assigned"?"Technician assigned":item.action==="updated"?"Facility updated request":item.to_status?nice(item.to_status):"Status updated"}</p><p className="text-[11px] text-white/45">{when(item.created_at)}</p></div>)}</div></section>
+            </div>:null}
             <button type="button" onClick={()=>{setAskTarget(selectedTicket.id);setSelectedTicket(null);}} className="mt-4 w-full rounded-xl border border-sky-300/20 py-2 text-sm text-sky-200">Ask Oyi about this request</button>
             <button type="button" onClick={() => setSelectedTicket(null)} className="mt-4 h-11 w-full rounded-full bg-white text-sm font-semibold text-black">Close</button>
           </section>
