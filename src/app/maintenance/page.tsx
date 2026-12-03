@@ -200,6 +200,7 @@ export default function MaintenancePage() {
   const [mediaItems,setMediaItems]=useState<Array<{id:string;kind:string;url:string;expires_in:number}>>([]);
   const [mediaError,setMediaError]=useState("");
   const [mediaBusy,setMediaBusy]=useState(false);
+  const [mediaLoaded,setMediaLoaded]=useState(false);
   const createLock=useRef(false);
   const mediaEpoch=useRef(0);
   function addFiles(files:FileList|null){
@@ -209,16 +210,23 @@ export default function MaintenancePage() {
     if(attachments.length+incoming.length>5){setAttachmentError("Attach up to five files at a time.");return;}
     setAttachmentError("");setAttachments(old=>[...old,...incoming]);
   }
-  useEffect(()=>{mediaEpoch.current++;setMediaItems([]);setMediaError("");setMediaBusy(false);},[selectedTicket?.id,activeContext.contextKey]);
+  useEffect(()=>{mediaEpoch.current++;setMediaItems([]);setMediaError("");setMediaBusy(false);setMediaLoaded(false);},[selectedTicket?.id,activeContext.contextKey]);
   async function retrieveEvidence(){
     if(!selectedTicket?.id||!activeContext.home_id||mediaBusy)return;
     const epoch=++mediaEpoch.current;
-    setMediaBusy(true);setMediaError("");setMediaItems([]);
+    setMediaBusy(true);setMediaError("");setMediaItems([]);setMediaLoaded(false);
     const result=await maintenanceService.listMedia(selectedTicket.id,{home_id:activeContext.home_id,estate_id:activeContext.estate_id});
     if(epoch!==mediaEpoch.current)return;
     setMediaBusy(false);
-    if("error" in result)setMediaError(result.error);else setMediaItems(result.items);
+    if("error" in result)setMediaError(result.error);else {setMediaItems(result.items);setMediaLoaded(true);}
   }
+
+  useEffect(()=>{
+    if(!selectedTicket?.id||!contextReady||!activeContext.home_id)return;
+    void retrieveEvidence();
+    // Refresh signed file links when the resident reopens the request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[selectedTicket?.id,activeContext.contextKey,contextReady,activeContext.home_id]);
 
   const [rooms,setRooms]=useState<RoomDTO[]>([]);
   const [roomId,setRoomId]=useState("");
@@ -490,7 +498,7 @@ export default function MaintenancePage() {
             <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-semibold text-white">Assigned professional</h3><button type="button" disabled={detailLoading} onClick={()=>setDetailRevision(v=>v+1)} className="text-xs text-sky-200">Refresh</button></div>
             {detailLoading?<p className="mt-2 text-xs text-white/55">Loading verified request details…</p>:detailError?<p role="alert" className="mt-2 text-xs text-red-200">{detailError}</p>:detail?<div className="mt-2 space-y-3">
               <section className="text-xs">{detail.request.technician?.verified?<div className="flex items-center gap-3 rounded-xl border border-sky-300/15 bg-sky-400/[0.035] p-3"><span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-white/15 bg-sky-950 text-sm font-semibold text-sky-100">{(detail.request.technician.display_name||"Facility technician").trim().split(/\s+/).filter(Boolean).map(part=>part[0]).filter((_,index,all)=>index===0||index===all.length-1).join("").slice(0,2).toUpperCase()}{detail.request.technician.avatar_url?<img src={detail.request.technician.avatar_url} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={e=>{e.currentTarget.style.display="none";}}/>:null}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{detail.request.technician.display_name||"Facility team member"}</p><p className="text-xs text-white/55">{detail.request.technician.specialization||nice(detail.request.technician.role)}</p><p className="mt-1 flex items-center gap-1 text-[10px] text-emerald-200"><FiCheckCircle size={12}/>Verified Facility membership</p></div></div>:<p className="rounded-xl border border-white/10 bg-white/[0.025] px-3 py-3 text-white/60">{detail.request.assigned?"Assigned · identity not yet verified":"Not assigned yet"}</p>}</section>
-              <section className="border-t border-white/10 pt-3"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Attachments & evidence</h3><button type="button" disabled={mediaBusy} onClick={()=>void retrieveEvidence()} className="text-xs text-sky-200">{mediaBusy?"Loading…":"View files"}</button></div>{detail.request.completion_summary?<p className="mt-2 whitespace-pre-line text-xs text-white/65">{detail.request.completion_summary}</p>:null}{mediaError?<p role="alert" className="mt-2 text-xs text-red-200">{mediaError}</p>:null}{mediaItems.length?<div className="mt-2 grid gap-2">{mediaItems.map((item,index)=><a key={item.kind+item.id} href={item.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-xs text-sky-200"><Paperclip size={14}/>{item.kind==="completion"?"Completion evidence":"Request attachment"} {index+1}<FiChevronRight className="ml-auto"/></a>)}</div>:null}</section>
+              <section className="border-t border-white/10 pt-3"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Attachments & evidence</h3><button type="button" disabled={mediaBusy} onClick={()=>void retrieveEvidence()} className="text-xs text-sky-200">{mediaBusy?"Loading…":"View files"}</button></div>{detail.request.completion_summary?<p className="mt-2 whitespace-pre-line text-xs text-white/65">{detail.request.completion_summary}</p>:null}{mediaError?<p role="alert" className="mt-2 text-xs text-red-200">{mediaError}</p>:null}{mediaLoaded&&!mediaItems.length?<p className="mt-2 text-xs text-white/45">No attachments available.</p>:null}{mediaItems.length?<div className="mt-2 grid gap-2">{mediaItems.map((item,index)=><a key={item.kind+item.id} href={item.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-xs text-sky-200"><Paperclip size={14}/>{item.kind==="completion"?"Completion evidence":"Request attachment"} {index+1}<FiChevronRight className="ml-auto"/></a>)}</div>:null}</section>
               <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer text-sm font-medium">Request activity</summary><div className="mt-3 border-l border-white/15 pl-3 space-y-3"><div><p className="text-xs">Request submitted</p><p className="text-[11px] text-white/45">{when(detail.request.created_at)}</p></div>{detail.items.map(item=><div key={item.id}><p className="text-xs">{item.action==="assigned"?"Technician assigned":item.action==="updated"?"Facility updated request":item.to_status?nice(item.to_status):"Status updated"}</p><p className="text-[11px] text-white/45">{when(item.created_at)}</p></div>)}</div></details>
             </div>:null}
             {detail&&["completed","resolved"].includes(detail.request.status)?<section className="mt-3 space-y-3 rounded-xl border border-white/10 p-3"><h3 className="text-sm font-medium">Review completed work</h3><label className="block text-xs text-white/60">Rating (optional)<select value={reviewRating} onChange={e=>setReviewRating(Number(e.target.value))} disabled={reviewBusy} className="mt-1 block w-full rounded-lg border border-white/10 bg-zinc-900 p-2"><option value={0}>No rating</option>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n} / 5</option>)}</select></label><textarea aria-label="Review feedback" value={reviewFeedback} maxLength={2000} disabled={reviewBusy} onChange={e=>setReviewFeedback(e.target.value)} placeholder="Describe your experience or remaining issue" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-xs"/><div className="grid gap-2 sm:grid-cols-2"><button type="button" disabled={reviewBusy} onClick={()=>void submitReview("resolved")} className="rounded-xl bg-white px-3 py-2 text-xs font-medium text-black disabled:opacity-40">Confirm resolved</button><button type="button" disabled={reviewBusy||!reviewFeedback.trim()} onClick={()=>void submitReview("unresolved")} className="rounded-xl border border-white/15 px-3 py-2 text-xs disabled:opacity-40">Still unresolved</button></div></section>:null}
