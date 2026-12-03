@@ -766,7 +766,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         home_id: activeContext.home_id || (user as any)?.home_id || null,
         searchParams,
       };
-      const currentRegisteredContext = latestRegisteredContext();
+      const currentRegisteredContext = embedded && embeddedModule === "community" ? null : latestRegisteredContext();
       const registeredObject = operationalObjectFromActiveContext(currentRegisteredContext);
       const registeredTarget = targetFromActiveContext(currentRegisteredContext);
       const selectedUiObject = currentRegisteredContext?.selected_subobject || currentRegisteredContext?.primary_object || null;
@@ -805,7 +805,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         },
       };
     },
-    [activeContext.estate_id, activeContext.home_id, latestRegisteredContext, moduleContext, pathname, searchParams, user],
+    [activeContext.estate_id, activeContext.home_id, latestRegisteredContext, moduleContext, pathname, searchParams, user, embedded, embeddedModule],
   );
 
   // Consumer surface adapter: context, permission-filtered navigation,
