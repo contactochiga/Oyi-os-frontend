@@ -124,5 +124,5 @@ assert(/useActiveContext/.test(doorPanel) && !/localStorage\.getItem\("ochiga_es
 assert(/lastUpdated/.test(doorPanel) && /smartAccessRefreshKeyRef/.test(doorPanel) && /deviceService\.getSmartAccess\(deviceId\)/.test(doorPanel), "door panel refreshes read-only Smart Access details when runtime state updates");
 assert(/confirmingUnlock/.test(doorPanel) && /Unlock this door\?/.test(doorPanel), "door unlock requires contextual resident confirmation");
 assert(/useActiveContext/.test(walletPanel) && /walletService\.getWallet\(scope\)/.test(walletPanel) && !/estateOpsService/.test(walletPanel), "wallet panel reads the active-home wallet");
-assert(/maintenanceService\.listMyTickets\(\{ homeId: activeContext\.home_id/.test(maintenancePage), "maintenance list is scoped to active home");
+assert(/maintenanceService\.listMyTickets\(\{ estate_id: activeContext\.estate_id, homeId: activeContext\.home_id/.test(maintenancePage), "maintenance list is scoped to active home");
 assert(/requestRef/.test(maintenancePage) && /setSelectedTicket\(null\)/.test(maintenancePage), "maintenance clears stale tickets on active-home changes");
