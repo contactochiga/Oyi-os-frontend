@@ -4,14 +4,14 @@ import { type Ref, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import useActiveContext from "@/hooks/useActiveContext";
 import { getSocket } from "@/services/socket";
 import { servicesService, type ElectricityQuote, type HomeServiceRegistry, type ServiceAccount, type ServiceConfig, type ServiceKey, type ServicePayment } from "@/services/servicesService";
-import { FiChevronRight, FiCreditCard, FiDroplet, FiTool, FiWifi, FiZap } from "react-icons/fi";
+import { FiChevronRight, FiCreditCard, FiDroplet, FiTool, FiWifi, FiZap, FiBatteryCharging } from "react-icons/fi";
 
 const SERVICE_CARDS: Array<{
   key: string;
   title: string;
   subtitle: string;
   icon: any;
-  domain: "Electricity" | "Water" | "Internet" | "Gas" | "Estate Fees";
+  domain: "Electricity" | "Water" | "Internet" | "Gas" | "Generator" | "Solar / Battery" | "Estate Fees";
   cta: string;
   transactionType?: string;
   serviceKeys: ServiceKey[];
@@ -20,16 +20,20 @@ const SERVICE_CARDS: Array<{
   { key: "water", title: "Water", subtitle: "", icon: FiDroplet, domain: "Water", cta: "Buy Water", transactionType: "issue_report", serviceKeys: ["water_service"] },
   { key: "internet", title: "Internet", subtitle: "", icon: FiWifi, domain: "Internet", cta: "Renew Plan", transactionType: "internet_renewal", serviceKeys: ["internet_service"] },
   { key: "gas", title: "Gas", subtitle: "", icon: FiTool, domain: "Gas", cta: "Buy Gas", transactionType: "gas_order", serviceKeys: ["gas_service"] },
+  { key: "generator", title: "Generator", subtitle: "", icon: FiZap, domain: "Generator", cta: "View generator", serviceKeys: ["generator_recovery"] },
+  { key: "solar_battery", title: "Solar / Battery", subtitle: "", icon: FiBatteryCharging, domain: "Solar / Battery", cta: "View energy", serviceKeys: ["solar_battery_service"] },
   { key: "estate_fees", title: "Service Fees", subtitle: "", icon: FiCreditCard, domain: "Estate Fees", cta: "View Bills", transactionType: "estate_fee", serviceKeys: ["service_charge", "other_facility_fees"] },
 ];
 
-const DOMAIN_FILTERS = ["All", "Electricity", "Water", "Internet", "Gas", "Estate Fees"] as const;
+const DOMAIN_FILTERS = ["All", "Electricity", "Water", "Internet", "Gas", "Generator", "Solar / Battery", "Estate Fees"] as const;
 const FILTER_LABELS: Record<(typeof DOMAIN_FILTERS)[number], string> = {
   All: "All",
   Electricity: "Electricity",
   Water: "Water",
   Internet: "Internet",
   Gas: "Gas",
+  Generator: "Generator",
+  "Solar / Battery": "Solar / Battery",
   "Estate Fees": "Fees",
 };
 
@@ -180,8 +184,9 @@ function frontDetailsFor(item: (typeof SERVICE_CARDS)[number], account?: Service
     };
   }
 
+  if (item.key === "generator" || item.key === "solar_battery") return {primary: safeIdentifier || "Account not linked", secondary: rateText, status: state.label, tone: state.tone};
   return {
-    primary: registry?.estate_fees?.outstanding ? `Outstanding ${toNaira(Number(registry.estate_fees.outstanding || 0))}` : "No balance due",
+    primary: registry?.estate_fees?.outstanding == null ? "Outstanding not reported" : registry.estate_fees.outstanding ? `Outstanding ${toNaira(Number(registry.estate_fees.outstanding || 0))}` : "No balance due",
     secondary: latestPayment ? `Last activity ${dateText(latestPayment.created_at)}` : rateText,
     status: state.label,
     tone: state.tone,
@@ -195,7 +200,6 @@ function GroupedServiceCard({
   latestPayment,
   busy,
   onAction,
-  onExplain,
   actionRef,
 }: {
   item: (typeof SERVICE_CARDS)[number];
@@ -204,7 +208,6 @@ function GroupedServiceCard({
   latestPayment?: ServicePayment | null;
   busy?: boolean;
   onAction: () => void;
-  onExplain: (reason: string) => void;
   actionRef?: Ref<HTMLButtonElement>;
 }) {
   const Icon = item.icon;
@@ -240,33 +243,30 @@ function GroupedServiceCard({
     ? `${item.title}: ${statusLabel.toLowerCase()}.`
     : `${item.title} payments are not available in Consumer yet.`;
 
+  const [expanded,setExpanded]=useState(false);
+  const isFees=item.key==="estate_fees";
+  const [detailTab,setDetailTab]=useState<"account"|"usage"|"history">("account");
   return (
-    <button
-      type="button"
-      ref={actionRef}
-      disabled={busy}
-      onClick={() => (actionEnabled ? onAction() : onExplain(explanation))}
-      aria-label={actionEnabled ? `Open ${item.title}` : explanation}
-      className="flex w-full items-start gap-3 rounded-[18px] border border-white/[0.075] bg-white/[0.026] px-3.5 py-3 text-left shadow-[0_8px_22px_rgba(0,0,0,0.12)] transition active:scale-[0.99] disabled:opacity-60"
-    >
-      <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[12px] border border-white/[0.08] bg-white/[0.035] text-white/72">
-        <Icon className="h-4 w-4" />
+    <article className="min-w-0 rounded-[20px] border border-white/10 bg-white/[0.035] p-4">
+      <div className="flex items-start gap-3">
+        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-400/10 text-sky-200"><Icon className="h-5 w-5"/></div>
+        <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">{item.title}</h2><p className="mt-1 break-words text-xs text-white/55">{entry?.provider || "Provider not reported"}</p></div>
+        <span className={`rounded-full border px-2 py-1 text-[10px] ${toneFor(entry?.status)}`}>{String(entry?.status || "Not reported").replaceAll("_"," ")}</span>
       </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/42">{item.title}</h2>
-            <p className="mt-1 truncate text-[17px] font-semibold tracking-[-0.035em] text-white">{busy ? "Working…" : front.primary}</p>
-            {front.secondary ? <p className="mt-0.5 truncate text-[11px] text-white/48">{front.secondary}</p> : null}
-          </div>
-          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${toneFor(statusLabel)}`}>
-            {statusLabel}
-          </span>
-        </div>
+      <p className="mt-3 break-all text-xs text-white/75">{front.primary}</p>
+      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
+        <div><p className="text-[11px] text-white/45">{isFees?"Outstanding":"Account balance"}</p><p className="mt-1 text-sm">{(isFees?entry?.outstanding:entry?.balance)==null?"Not reported":toNaira(isFees?entry.outstanding:entry.balance)}</p></div>
+        <div><p className="text-[11px] text-white/45">Last payment</p><p className="mt-1 text-sm">{entry?.last_payment_at?dateText(entry.last_payment_at):"Not reported"}</p></div>
       </div>
-      <FiChevronRight className="mt-1 shrink-0 text-white/28" />
-    </button>
+      <p className="mt-3 text-xs text-white/60">Payments: <span className={actionEnabled?"text-emerald-200":"text-amber-100/80"}>{actionEnabled?"Available":statusLabel}</span></p>
+      <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded} className="mt-3 flex w-full items-center justify-between rounded-xl border border-sky-300/15 bg-sky-400/5 px-3 py-2 text-xs text-sky-200">{expanded?"Hide details":`View ${item.title.toLowerCase()}`}<FiChevronRight className={expanded?"rotate-90":""}/></button>
+      {expanded?<div className="mt-3 space-y-3 border-t border-white/10 pt-3">
+        <div className="flex flex-wrap gap-2">{(["account","usage","history"] as const).filter(tab=>!isFees||tab!=="usage").map(tab=><button key={tab} type="button" onClick={()=>setDetailTab(tab)} className={`rounded-full px-3 py-1 text-xs capitalize ${detailTab===tab?"bg-sky-400/15 text-sky-200":"text-white/55"}`}>{tab}</button>)}</div>
+        {detailTab==="account"?<><Field label="Account" value={front.primary}/><Field label="Tariff / plan" value={pricingRateText(entry?.pricing)||entry?.plan||"Not reported"}/>{isFees?<Field label="Due date" value={entry?.due_date||"Not reported"}/>:null}<p className="text-xs text-white/55">{actionEnabled?"Payment workflow available.":explanation}</p><button ref={actionRef} disabled={busy||!actionEnabled} type="button" onClick={onAction} className="w-full rounded-xl bg-white px-3 py-2 text-sm font-medium text-black disabled:bg-white/5 disabled:text-white/40">{item.cta}</button></>:detailTab==="usage"?<p className="text-xs text-white/55">No verified consumption readings are available in this view.</p>:<p className="text-xs text-white/55">{latestPayment?`Latest recorded activity: ${toNaira(latestPayment.amount)} · ${dateText(latestPayment.created_at)} · ${latestPayment.status}`:"No service activity recorded."}</p>}
+      </div>:null}
+    </article>
   );
+
 }
 
 export default function WalletServiceWorkflows({ section }: { section: "utilities" | "bills" }) {
@@ -604,10 +604,8 @@ export default function WalletServiceWorkflows({ section }: { section: "utilitie
           <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4 text-sm text-white/60">
             I could not load this home’s provisioned services. Your meter and account details were not treated as missing; they are temporarily unavailable.
           </section>
-        ) : groupedSections.map((section) => (
-          <section key={section.title} className="space-y-3">
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {section.cards.map((item) => (
+        ) : <div className="grid gap-3 sm:grid-cols-2">
+              {groupedSections.flatMap(section=>section.cards).filter(item=>{const entry=registryEntryFor(item.serviceKeys[0],registry);return entry?.enabled!==false;}).map((item) => (
                 <GroupedServiceCard
                   key={item.key}
                   item={item}
@@ -616,13 +614,10 @@ export default function WalletServiceWorkflows({ section }: { section: "utilitie
                   latestPayment={latestPaymentForCard(item)}
                   busy={busyKey === item.key}
                   onAction={() => void handleCardAction(item)}
-                  onExplain={(reason) => setMessage(reason)}
                   actionRef={item.key === "electricity" ? electricityActionRef : item.key === "estate_fees" ? feeActionRef : undefined}
                 />
               ))}
-            </div>
-          </section>
-        ))}
+            </div>}
 
         <section className="rounded-[20px] border border-white/[0.075] bg-white/[0.026] p-3.5">
           <div className="text-[11px] uppercase tracking-[0.18em] text-white/36">Recent service activity</div>
