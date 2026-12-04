@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plug, Watch, Home, Speaker, Cloud, Cpu } from "lucide-react";
 
 import ConsumerShell from "@/app/components/ConsumerShell";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import useAuth from "@/hooks/useAuth";
 import API from "@/services/api";
 import { formatTuyaSyncSummary, getGenericIntegration, getStoredTuyaSyncSummary, getTuyaIntegration, saveTuyaIntegration, syncTuyaDevices, type TuyaSyncSummary } from "@/services/integrationsService";
@@ -130,7 +131,9 @@ export default function DeviceIntegrationsPage() {
   }, [ready, token]);
 
   return (
-    <ConsumerShell title="Connected Systems" backHref="/profile">
+    <PhysicalWorkspaceChrome view="Integrations" sidebar={null} switchDisabled={loading || syncingTuya || savingTuya || watchBusy}>
+    <div className="oyi-security-shell"><ConsumerShell title="Connected Systems" backHref="/profile" hideStrip>
+      <header className="mb-4"><h1 className="text-[25px] font-semibold tracking-tight">Integrations</h1><p className="mt-1 text-xs text-white/55">Manage connected systems and device providers.</p></header>
       <section className="overflow-hidden rounded-[22px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl">
         {loading ? <div className="px-4 py-5 text-sm text-white/50">Loading integrations…</div> : null}
         {!loading && items.map((item, index) => {
@@ -192,6 +195,7 @@ export default function DeviceIntegrationsPage() {
         {watchMessage ? <p className="mt-2 text-xs leading-5 text-white/48">{watchMessage}</p> : null}
         <button type="button" onClick={() => router.push("/watch")} className="mt-3 rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs text-sky-100">Open Watch</button>
       </section>
-    </ConsumerShell>
+    </ConsumerShell></div>
+    </PhysicalWorkspaceChrome>
   );
 }
