@@ -512,7 +512,12 @@ function ActionLifecycleCard({ execution, hasConfirmationPrompt = false }: { exe
   const truthView = actionResultView({ execution });
   // A pending approval is presented once, by the ConfirmationCard.
   if (truthView?.awaiting_user && hasConfirmationPrompt) return null;
-  if (truthView) return <div className="mt-3"><OyiActionResult view={truthView} showTerminalNote /></div>;
+  if (truthView) {
+    const canonicalAction = execution?.action;
+    const operation = String(canonicalAction?.requested_operation || "");
+    const verifiedLabel = ({ "maintenance.appointment.confirm": "Appointment confirmed", "maintenance.appointment.reschedule": "Rescheduling requested", "maintenance.review.verify": "Resolution confirmed", "maintenance.review.reopen": "Maintenance request reopened" } as Record<string, string>)[operation];
+    return <div className="mt-3">{canonicalAction?.status === "confirmed" && verifiedLabel ? <p className="mb-2 flex items-center gap-2 text-sm font-medium text-emerald-200"><Check className="h-4 w-4" />{verifiedLabel}</p> : null}<OyiActionResult view={truthView} showTerminalNote /></div>;
+  }
   const action = execution?.action && typeof execution.action === "object" ? execution.action as Record<string, any> : null;
   const workflow = execution?.workflow && typeof execution.workflow === "object" ? execution.workflow as Record<string, any> : null;
   if (!action && !workflow) return null;
@@ -1491,7 +1496,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                           ) : null}
                         </>
                       ) : null}
-                      {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
+                      {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.filter(confirmation => !messages.some(later => { const action = later.execution?.action; return Boolean(confirmation.action_id && action?.action_id === confirmation.action_id && terminalActionStatus(String(action.status || ""))); })).map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
                       {message.role === "assistant" && !message.pending ? (
                         <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/[0.055] pt-2">
                           <button type="button" onClick={() => void copyResponse(displayContent)} className="grid h-7 w-7 place-items-center rounded-full text-white/30 transition hover:bg-white/[0.055] hover:text-white/72 active:scale-95" aria-label="Copy Oyi response"><Copy className="h-3.5 w-3.5" /></button>
