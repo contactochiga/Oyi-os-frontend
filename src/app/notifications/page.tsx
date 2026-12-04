@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, Activity, Check, Settings2, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { consumerNotificationDestination } from "@/lib/consumerNotificationDestination";
@@ -30,6 +30,10 @@ function NotificationCenter() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<string | null>(null);
+  const lock = useRef(false);
+  const mounted = useRef(false);
+  const confirmedReads = useRef(new Set<string>());
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { if (new URLSearchParams(window.location.search).get("view") === "activity") setTab("activity"); }, []);
   const scope = { userId: user?.id, estateId: context.estate_id, homeId: context.home_id };
   useEffect(() => {
@@ -39,10 +43,10 @@ function NotificationCenter() {
     async function refresh() {
       const seq = ++request;
       try {
-        const result = await listMyNotifications({ estate_id: context.estate_id, home_id: context.home_id });
+        const result = await listMyNotifications({ actor_id: user?.id, estate_id: context.estate_id, home_id: context.home_id });
         if (!alive || seq !== request) return;
         if (!Array.isArray(result)) { setError("Notifications temporarily unavailable."); return; }
-        setItems(result.filter(item => item.user_id === user?.id && isInActiveScope(item, scope, { allowUnscoped: true })));
+        setItems(result.filter(item => item.user_id === user?.id && isInActiveScope(item, scope, { allowUnscoped: true })).map(item => confirmedReads.current.has(item.id) && item.status === "unread" ? {...item,status:"read" as const} : item));
         setError("");
       } catch { if (alive && seq === request) setError("Notifications temporarily unavailable."); }
       finally { if (alive && seq === request) setLoading(false); }
@@ -55,17 +59,20 @@ function NotificationCenter() {
     return () => { alive = false; window.clearInterval(timer); socket?.off("notification:new", onNotification); };
   }, [context.ready, context.contextKey, user?.id]);
   async function read(item: AppNotification) {
-    if (pending || !context.ready || !isInActiveScope(item, scope, {allowUnscoped:true})) return;
+    if (lock.current || !mounted.current || !context.ready || item.user_id !== user?.id || !isInActiveScope(item, scope, {allowUnscoped:true})) return;
+    lock.current = true;
     setPending(item.id);
     try {
-      const result = await acknowledgeNotification(item.id);
-      if (result?.id !== item.id || result.status !== "read") { setError("Unable to mark notification as read."); return; }
+      const result = await acknowledgeNotification(item.id, {actor_id:user?.id,estate_id:context.estate_id,home_id:context.home_id});
+      if (!mounted.current) return;
+      if (result?.id !== item.id || result.status !== "read" || result.user_id !== user?.id || !isInActiveScope(result,scope,{allowUnscoped:true})) { setError("Unable to mark notification as read."); return; }
+      confirmedReads.current.add(item.id);
       setItems(old => old.map(row => row.id === item.id ? {...row,status:"read"} : row));
       const store = useNotificationStore.getState();
       const key = [scope.userId || "user",scope.estateId || "estate",scope.homeId || "home"].join(":");
       if (store.scopeKey === key) store.markNotificationsRead([item.id]);
-    } catch { setError("Unable to mark notification as read."); }
-    finally { setPending(null); }
+    } catch { if(mounted.current)setError("Unable to mark notification as read."); }
+    finally { lock.current=false; if(mounted.current)setPending(null); }
   }
   return <ConsumerShell title="Notifications" hideStrip wide>
     <div className="space-y-4 pb-8">
