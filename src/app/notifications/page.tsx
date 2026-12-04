@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Bell, Activity, Check } from "lucide-react";
+import { Bell, Activity, Check, Settings2 } from "lucide-react";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
@@ -8,18 +8,19 @@ import { listMyNotifications, acknowledgeNotification, type AppNotification } fr
 import { isInActiveScope, isUnreadNotification } from "@/lib/footerBadges";
 import { getSocket } from "@/services/socket";
 import { useNotificationStore } from "@/store/useNotificationStore";
+import NotificationPreferences from "./NotificationPreferences";
 import { ActivityContent } from "../activity/ActivityContent";
 
 export default function NotificationsPage() {
   const context = useActiveContext();
   const { user } = useAuth();
-  return <NotificationCenter key={String(user?.id || "") + ":" + context.contextKey} />;
+  return <NotificationCenter key={String(user?.id || "") + ":" + context.contextKey + ":" + String(context.ready)} />;
 }
 
 function NotificationCenter() {
   const context = useActiveContext();
   const { user } = useAuth();
-  const [tab, setTab] = useState<"notifications" | "activity">("notifications");
+  const [tab, setTab] = useState<"notifications" | "activity" | "preferences">("notifications");
   const [unread, setUnread] = useState(false);
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -64,10 +65,10 @@ function NotificationCenter() {
   }
   return <ConsumerShell title="Notifications" hideStrip wide>
     <div className="space-y-4 pb-8">
-      <div className="flex gap-2 border-b border-white/[0.07] pb-3" aria-label="Notification views">
-        {([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity}] as const).map(({key,label,Icon}) => <button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${tab===key?"border-sky-400/70 bg-sky-400/10 text-sky-200":"border-white/10 text-white/60"}`}><Icon size={16}/>{label}</button>)}
+      <div className="flex flex-wrap gap-2 border-b border-white/[0.07] pb-3" aria-label="Notification views">
+        {([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity},{key:"preferences",label:"Preferences",Icon:Settings2}] as const).map(({key,label,Icon}) => <button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${tab===key?"border-sky-400/70 bg-sky-400/10 text-sky-200":"border-white/10 text-white/60"}`}><Icon size={16}/>{label}</button>)}
       </div>
-      {tab==="activity" ? <ActivityContent/> : <>
+      {tab==="activity" ? <ActivityContent/> : tab==="preferences" ? <NotificationPreferences/> : <>
         <div className="flex gap-2">{[false,true].map(value=><button key={String(value)} type="button" aria-pressed={unread===value} onClick={()=>setUnread(value)} className={`rounded-full px-3 py-1.5 text-xs ${unread===value?"bg-sky-400/10 text-sky-200":"text-white/50"}`}>{value?"Unread":"All"}</button>)}</div>
         {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
         {loading || !context.ready ? <p className="text-sm text-white/50">Syncing notifications…</p> : null}
