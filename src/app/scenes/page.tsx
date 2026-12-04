@@ -950,8 +950,8 @@ function SceneResultSurface({ result, onClose, onRunAgain, kind }: { result: Sce
           <div className="mt-3 space-y-2">
             {(result.actions || []).map((action, index) => (
               <div key={`${action.device_id || index}:${index}`} className="flex items-center gap-3 rounded-[16px] border border-white/[0.06] bg-white/[0.03] p-3">
-                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${successStatuses.includes(action.status) ? "bg-emerald-400/12 text-emerald-100" : "bg-red-500/10 text-red-100"}`}>
-                  {successStatuses.includes(action.status) ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${action.status === "completed" ? "bg-emerald-400/12 text-emerald-100" : ["accepted","pending_confirmation","skipped"].includes(action.status) ? "bg-amber-400/10 text-amber-100" : "bg-red-500/10 text-red-100"}`}>
+                  {action.status === "completed" ? <Check className="h-3.5 w-3.5" /> : ["accepted","pending_confirmation","skipped"].includes(action.status) ? <Clock3 className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{action.device_name || "Device"}</span>
