@@ -521,8 +521,8 @@ export default function ScenesPage() {
                   if (editing?.id) await sceneService.updateScene(editing.id, { name: input.name, description: input.description, actions: input.actions });
                   else await sceneService.createScene({ name: input.name, description: input.description, actions: input.actions });
                 } else {
-                  if (editing?.id) await sceneService.updateAutomation(editing.id, { name: input.name, trigger: input.trigger, condition: {}, actions: input.actions });
-                  else await sceneService.createAutomation({ name: input.name, trigger: input.trigger, condition: {}, actions: input.actions, enabled: true });
+                  if (editing?.id) await sceneService.updateAutomation(editing.id, { name: input.name, trigger: input.trigger, actions: input.actions });
+                  else await sceneService.createAutomation({ name: input.name, trigger: input.trigger, condition: {}, actions: input.actions, enabled: false });
                 }
                 await refresh();
                 returnToList();
