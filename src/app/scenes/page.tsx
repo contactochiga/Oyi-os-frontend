@@ -11,6 +11,7 @@ import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import { normalizeRuntimeContract } from "@/lib/deviceRuntimeContract";
 import { deviceService } from "@/services/deviceService";
+import API from "@/services/api";
 import { sceneService, type AutomationCapabilities, type ConsumerAutomation, type ConsumerScene, type SceneAction, type SceneRunResult, type SceneValidationIssue } from "@/services/sceneService";
 
 type Tab = "scenes" | "automations";
@@ -268,7 +269,7 @@ export default function ScenesPage() {
   const [deletingItem, setDeletingItem] = useState<ConsumerScene | ConsumerAutomation | null>(null);
   const [ideasOpen, setIdeasOpen] = useState(false);
   const [capabilities,setCapabilities]=useState<AutomationCapabilities|null>(null);
-  const [automationView,setAutomationView]=useState<"overview"|"rules"|"history">("overview");
+  const [automationView,setAutomationView]=useState<"overview"|"rules"|"history"|"approvals">("overview");
 
   async function refresh() {
     setCapabilities(null);
@@ -411,7 +412,7 @@ export default function ScenesPage() {
   const configuredSceneNames = useMemo(() => new Set(scenes.map((scene) => scene.name.trim().toLowerCase())), [scenes]);
   const sceneBlueprints = useMemo(() => SCENE_TEMPLATES.filter((template) => !configuredSceneNames.has(template.name.toLowerCase())), [configuredSceneNames]);
 
-  const automationNav=(mobile=false)=><nav aria-label="Automation sections" className={mobile?"flex flex-wrap gap-2 md:hidden":""}>{([["overview","Overview"],["rules","My automations"],["history","Execution history"]] as const).map(([key,label])=><button key={key} type="button" aria-current={automationView===key?"page":undefined} onClick={()=>setAutomationView(key)} className="oyi-security-section-link">{label}</button>)}</nav>;
+  const automationNav=(mobile=false)=><nav aria-label="Automation sections" className={mobile?"flex flex-wrap gap-2 md:hidden":""}>{([["overview","Overview"],["rules","My automations"],["approvals","Approvals"],["history","Execution history"]] as const).map(([key,label])=><button key={key} type="button" aria-current={automationView===key?"page":undefined} onClick={()=>setAutomationView(key)} className="oyi-security-section-link">{label}</button>)}</nav>;
   return (
     <PhysicalWorkspaceChrome view={tab === "scenes" ? "Scenes" : "Automation"} switchDisabled={surfaceActive || loading} sidebar={tab === "automations" ? automationNav() : null}>
       <div className="oyi-security-shell">
@@ -456,7 +457,8 @@ export default function ScenesPage() {
             {tab === "automations" && automationView === "overview" ? <section className="grid grid-cols-3 gap-3">{[["Active",automations.filter(a=>a.enabled).length],["Paused",automations.filter(a=>!a.enabled).length],["Saved",automations.length]].map(([label,count])=><div key={label} className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><p className="text-xs text-white/55">{label}</p><p className="mt-1 text-xl">{loading||error?"—":count}</p></div>)}</section>:null}
             {error ? <p role="alert" className="rounded-xl border border-amber-300/20 p-3 text-xs text-amber-100">{error}</p> : null}
             {tab === "automations" && automationView === "history" ? <section className="rounded-2xl border border-white/10 p-4"><h2 className="text-sm font-semibold">Execution history</h2><p className="mt-1 text-xs text-white/55">Select an automation to inspect its recorded runs.</p>{!loading&&!error&&!automations.length?<p className="mt-3 text-xs text-white/50">No saved automations to inspect.</p>:null}{!error&&automations.map(a=><button key={a.id} type="button" onClick={()=>void openAutomationHistory(a)} className="mt-2 block w-full rounded-xl bg-white/5 p-3 text-left text-sm">{a.name} · {a.last_run_status||"No recorded run"}</button>)}</section>:null}
-            {tab==="scenes" || automationView!=="history" ? <button type="button" disabled={!contextReady || !homeId || loading || (tab==="automations" && !capabilities)} onClick={() => setPresentation({ mode: "editor", tab, scene: null, template: null })} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-semibold text-black shadow-[0_16px_40px_rgba(255,255,255,0.1)] active:scale-[0.99] md:w-auto">
+            {tab==="automations"&&automationView==="approvals"?<ApprovalInbox key={activeContext.contextKey} homeId={homeId} estateId={estateId} ready={contextReady&&!activeContext.switching} onReview={threadId=>router.push("/ai?module=home&threadId="+encodeURIComponent(threadId))}/>:null}
+            {tab==="scenes" || automationView==="overview" || automationView==="rules" ? <button type="button" disabled={!contextReady || !homeId || loading || (tab==="automations" && !capabilities)} onClick={() => setPresentation({ mode: "editor", tab, scene: null, template: null })} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-semibold text-black shadow-[0_16px_40px_rgba(255,255,255,0.1)] active:scale-[0.99] md:w-auto">
               <Plus className="h-4 w-4" /> Create {tab === "scenes" ? "scene" : "automation"}
             </button>:null}
             {tab==="automations"&&automationView==="overview"&&!error&&!loading?<section className="rounded-xl border border-white/10 p-4"><h2 className="text-sm font-semibold">Your routines</h2><p className="mt-1 text-xs text-white/50">Review saved rules and their triggers.</p><button className="mt-3 text-sm text-sky-200" onClick={()=>setAutomationView("rules")}>View my automations</button></section>:null}
@@ -571,6 +573,36 @@ export default function ScenesPage() {
       </div>
     </PhysicalWorkspaceChrome>
   );
+}
+
+type PendingApproval={workflow_id:string;thread_id:string;action_id:string;domain:string;operation:string;target_label?:string|null;status:string;expires_at:string};
+const APPROVAL_OPERATION_LABELS:Record<string,string>={"automation.create":"Save automation","automation.edit":"Edit automation","automation.resume":"Activate automation","automation.pause":"Pause automation","automation.test":"Test automation","automation.delete":"Delete automation","scene.create":"Create scene","scene.edit":"Edit scene","scene.delete":"Delete scene","scene.run":"Run scene","scene.execute":"Run scene"};
+function ApprovalInbox({homeId,estateId,ready,onReview}:{homeId:string;estateId:string;ready:boolean;onReview:(id:string)=>void}){
+  const [rows,setRows]=useState<PendingApproval[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [truncated,setTruncated]=useState(false);
+  const [reload,setReload]=useState(0);
+  const [now,setNow]=useState(()=>Date.now());
+  useEffect(()=>{const id=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(id);},[]);
+  useEffect(()=>{
+    let alive=true;
+    setRows([]);setError("");setTruncated(false);setLoading(true);
+    if(!ready||!homeId||!estateId)return()=>{alive=false;};
+    void API.get("/oyi/approvals").then(({data})=>{
+      if(!alive)return;
+      if(data?.ok!==true||data.scope?.home_id!==homeId||data.scope?.estate_id!==estateId||!Array.isArray(data.approvals))throw new Error("Approval scope unavailable");
+      setRows(data.approvals.filter((r:PendingApproval)=>r.status==="awaiting_approval"&&typeof r.workflow_id==="string"&&typeof r.thread_id==="string"&&typeof r.action_id==="string"&&Number.isFinite(Date.parse(r.expires_at))));
+      setTruncated(data.truncated===true);
+    }).catch(()=>{if(alive)setError("Approvals could not be retrieved for this home.");}).finally(()=>{if(alive)setLoading(false);});
+    return()=>{alive=false;};
+  },[ready,homeId,estateId,reload]);
+  const visible=rows.filter(r=>Date.parse(r.expires_at)>now);
+  return <section className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.025] p-4" aria-label="Pending approvals">
+    <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Pending approvals</h2><p className="mt-1 text-xs text-white/55">Review actions in their original conversation before deciding.</p></div><button type="button" disabled={!ready||loading} onClick={()=>setReload(n=>n+1)} className="text-xs text-sky-200 disabled:opacity-40">Refresh</button></div>
+    {!ready||loading?<p role="status" className="text-xs text-white/50">Checking pending requests...</p>:error?<p role="alert" className="text-xs text-amber-100">{error}</p>:!visible.length?<Empty title="You're up to date" body="No unexpired pending approvals in this home."/>:<div className="space-y-2">{visible.map(r=><article key={r.workflow_id} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 p-3"><ShieldCheck className="h-5 w-5 shrink-0 text-sky-200"/><div className="min-w-0 flex-1"><h3 className="text-sm font-medium">{APPROVAL_OPERATION_LABELS[r.operation]||"Review requested action"}</h3><p className="mt-1 break-words text-xs text-white/55">{r.target_label||"Pending request"}</p><p className="mt-1 text-[11px] text-white/40">Expires {new Date(r.expires_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</p></div><button type="button" onClick={()=>{if(ready&&Date.parse(r.expires_at)>Date.now())onReview(r.thread_id);}} className="rounded-full border border-white/15 bg-white/5 px-3 py-2 text-xs">Review</button></article>)}</div>}
+    {truncated&&!error?<p className="text-xs text-white/50">Showing the latest 50 pending requests.</p>:null}
+  </section>;
 }
 
 function Empty({ title, body }: { title: string; body: string }) {
