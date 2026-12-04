@@ -101,9 +101,10 @@ function MessagesWorkspace() {
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   function selectThread(thread: InboxThread | null) {
-    if (threadRef.current === (thread?.id || null)) return;
+    if (thread && threadRef.current === thread.id) return;
     threadRef.current = thread?.id || null;
-    setActiveThread(thread);
+    if (thread) setActiveThread(thread);
+    else setActiveThread(null);
     setMessages([]); setPeerLastReadAt(null); setCompose(""); setPendingAttachment(null); setErr(null);
   }
 
@@ -132,6 +133,7 @@ function MessagesWorkspace() {
   }
 
   async function loadThreadMessages(thread: InboxThread | null) {
+    if (!contextReady || !alive.current) return;
     if (!thread?.id) {
       setMessages([]);
       setPeerLastReadAt(null);
@@ -152,7 +154,7 @@ function MessagesWorkspace() {
   }
 
   async function openThreadFromResident(peerId: string) {
-    if (!peerId) return;
+    if (!contextReady || !alive.current || !peerId) return;
     setErr(null);
     const contextKey = activeContext.contextKey;
     const res: any = await messagesService.createOrGetDirectThread(peerId, scope);
@@ -343,7 +345,7 @@ function MessagesWorkspace() {
       : undefined;
 
   async function send() {
-    if (!contextReady || !activeThread?.id || sendLock.current || uploadLock.current) return;
+    if (!contextReady || !alive.current || !activeThread?.id || threadRef.current !== activeThread.id || sendLock.current || uploadLock.current) return;
     const threadId = activeThread.id;
     const text = compose.trim();
     if (!text && !pendingAttachment) return;
@@ -366,8 +368,8 @@ function MessagesWorkspace() {
     if (!alive.current) return;
     setSending(false);
     if (threadRef.current !== threadId) return;
-    if (res?.error) {
-      setErr(String(res.error));
+    if (res?.error || !res?.message?.id || res.message.thread_id !== threadId) {
+      setErr(String(res?.error || "Message delivery could not be confirmed."));
       return;
     }
     setCompose("");
@@ -389,15 +391,17 @@ function MessagesWorkspace() {
 
   async function onPickMedia(files: FileList | null) {
     const file = files?.[0];
-    if (!file || !contextReady || !activeThread?.id || uploadLock.current || sendLock.current) return;
+    if (!file || !contextReady || !alive.current || !activeThread?.id || threadRef.current !== activeThread.id || uploadLock.current || sendLock.current) return;
     const threadId = activeThread.id;
     uploadLock.current = true;
     setUploadingMedia(true);
     setErr(null);
     try {
       const mediaType = file.type.startsWith("video/") ? "video" : "image";
+      const base64 = await toBase64(file);
+      if (!alive.current || threadRef.current !== threadId) return;
       const uploaded: any = await messagesService.uploadMedia({
-        base64: await toBase64(file),
+        base64,
         mime: file.type || (mediaType === "video" ? "video/mp4" : "image/jpeg"),
         filename: file.name,
         mediaType,
@@ -409,7 +413,7 @@ function MessagesWorkspace() {
       }
       setPendingAttachment({ url: uploaded.url, type: mediaType, name: file.name });
     } catch (e: any) {
-      setErr(e?.message || "Failed to upload media");
+      if (alive.current && threadRef.current === threadId) setErr(e?.message || "Failed to upload media");
     } finally {
       uploadLock.current = false;
       if (alive.current) setUploadingMedia(false);
