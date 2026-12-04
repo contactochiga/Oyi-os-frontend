@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Check, CircleDashed, Clock3, Copy, History, Menu, Plus, Search, ThumbsUp, UserRound, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench } from "lucide-react";
 
 import useAuth from "@/hooks/useAuth";
+import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/lib/automationSuggestionReview";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
 import { ConsumerDesktopRail } from "./ConsumerDesktopRail";
@@ -37,6 +38,7 @@ type AiMessage = {
   state?: "idle" | "preparing" | "informational" | "report_ready" | "recommendation" | "clarification_required" | "approval_required" | "executing" | "action_confirmed" | "action_failed" | "failed" | "denied" | "partial" | "unavailable";
   pending?: boolean;
   confirmations?: Array<Record<string, any>>;
+  automation_suggestion?: Record<string, any>;
   cards?: Array<Record<string, any>>;
   sources?: Array<Record<string, any>>;
   suggested_actions?: Array<Record<string, any>>;
@@ -349,6 +351,7 @@ function messageFromThread(row: OyiThreadMessage): AiMessage {
     state: row.role === "user" ? undefined : (consumerMessageStateForAction(actionResultView({ execution })) || (metadata.display_mode === "report" ? "report_ready" : "informational")),
     cards,
     sources,
+    confirmations: row.role!=="user"&&Array.isArray(metadata.confirmations)?metadata.confirmations.filter((c:any)=>c&&typeof c.workflow_id==="string"&&typeof c.action_id==="string"):[],
     suggested_actions: row.suggested_actions || [],
     intent: typeof metadata.intent === "string" ? metadata.intent : undefined,
     understood: typeof metadata.understood === "string" ? metadata.understood : undefined,
@@ -661,7 +664,7 @@ function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation
   );
 }
 
-type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; selectedCameraId?: string | null; selectedPostId?: string | null; selectedTransactionId?: string | null; selectedServiceId?: string | null; selectedMaintenanceId?: string | null; embeddedModule?: "security" | "visitors" | "cameras" | "community" | "wallet" | "maintenance" };
+type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; selectedCameraId?: string | null; selectedPostId?: string | null; selectedTransactionId?: string | null; selectedServiceId?: string | null; selectedMaintenanceId?: string | null; embeddedModule?: "security" | "visitors" | "cameras" | "community" | "wallet" | "maintenance" | "scenes" | "automations" | "integrations" };
 function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, selectedMaintenanceId = null, embeddedModule = "security" }: WorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -776,7 +779,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         home_id: activeContext.home_id || (user as any)?.home_id || null,
         searchParams,
       };
-      const currentRegisteredContext = embedded && (embeddedModule === "community" || embeddedModule === "wallet" || embeddedModule === "maintenance") ? null : latestRegisteredContext();
+      const currentRegisteredContext = embedded && (embeddedModule === "community" || embeddedModule === "wallet" || embeddedModule === "maintenance" || embeddedModule === "scenes" || embeddedModule === "automations" || embeddedModule === "integrations") ? null : latestRegisteredContext();
       const registeredObject = operationalObjectFromActiveContext(currentRegisteredContext);
       const registeredTarget = targetFromActiveContext(currentRegisteredContext);
       const selectedUiObject = currentRegisteredContext?.selected_subobject || currentRegisteredContext?.primary_object || null;
@@ -1072,7 +1075,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       const state = responseState(resp);
       if (["informational", "report_ready", "recommendation", "action_confirmed"].includes(String(state))) remember(options?.usageLabel || command);
       const navigationRoute = embedded ? null : navigationRouteFromResponse(resp);
-      const nextMessages = baseMessages.map((item) => item.id === pendingId ? { ...item, pending: false, content, state, confirmations: resp.confirmations || [], cards: awarenessCards(resp), sources: resp.sources || [], suggested_actions: resp.suggested_actions || [], warnings: resp.warnings || [], persistence_saved: resp.persistence_saved, resolved_turn: resp.resolved_turn, presentation_policy: resp.presentation_policy, navigation_route: navigationRoute, intent: resp.intent, understood: resp.understood, execution: resp.execution, display_mode: resp.display_mode || "conversation", executionSummary: resp.executionSummary, executionHistory: resp.executionHistory, approvalRequired: resp.approvalRequired, trustScore: resp.trustScore, initiatorType: resp.initiatorType, approvedBy: resp.approvedBy } : item);
+      const nextMessages = baseMessages.map((item) => item.id === pendingId ? { ...item, pending: false, content, state, confirmations: resp.confirmations || [], automation_suggestion: resp.automation_suggestion, cards: awarenessCards(resp), sources: resp.sources || [], suggested_actions: resp.suggested_actions || [], warnings: resp.warnings || [], persistence_saved: resp.persistence_saved, resolved_turn: resp.resolved_turn, presentation_policy: resp.presentation_policy, navigation_route: navigationRoute, intent: resp.intent, understood: resp.understood, execution: resp.execution, display_mode: resp.display_mode || "conversation", executionSummary: resp.executionSummary, executionHistory: resp.executionHistory, approvalRequired: resp.approvalRequired, trustScore: resp.trustScore, initiatorType: resp.initiatorType, approvedBy: resp.approvedBy } : item);
       setMessages(nextMessages);
       persistConversation(nextMessages, nextThreadId || undefined, nextActiveWorkflow);
       if (navigationRoute && !resp.approvalRequired && !resp.requiresConfirmation) {
@@ -1220,7 +1223,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   }
 
   async function decideConfirmation(confirmation: Record<string, any>, decision: "confirm" | "cancel") {
-    if (busy) return;
+    if (busy || activeContext.switching || !activeContext.ready) return;
+    if(confirmation?.workflow_id && (!canonicalActiveThreadId || confirmation.workflow_id!==activeConversation.activeWorkflow?.workflow_id || confirmation.action_id!==activeConversation.activeWorkflow?.action_id || !Number.isFinite(Date.parse(String(confirmation.expires_at||""))) || Date.parse(String(confirmation.expires_at))<=Date.now())){setTargetError("This approval is no longer current. Refresh the conversation before deciding.");return;}
     const workflow = activeWorkflowFromUnknown(confirmation) || activeWorkflowFromUnknown(activeConversation.activeWorkflow);
     const workflowId = workflow?.workflow_id || String(confirmation?.workflow_id || "").trim();
     if (workflowId) {
@@ -1294,6 +1298,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       if (restoreSequenceRef.current !== restoreSeq) return false;
       if (res.ok === false) throw new Error("thread_restore_rejected");
       if (res.thread?.id && String(res.thread.id) !== requestedThreadId) throw new Error("thread_restore_mismatch");
+      const scopedThread=res.thread as Record<string,any>|undefined;
+      if(!scopedThread||scopedThread.home_id!==activeContext.home_id||scopedThread.estate_id!==activeContext.estate_id||scopedThread.surface!=="consumer")throw new Error("thread_scope_mismatch");
       if (!res.messages?.length) throw new Error("thread_empty");
       const rows = (res.messages || []).slice().sort((a, b) => {
         const at = toTimestamp(a.created_at);
@@ -1304,6 +1310,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       if (Number(res.thread?.message_count || 0) > 0 && rows.length === 0) throw new Error("thread_message_count_mismatch");
       const nextMessages = rows.map(messageFromThread);
       const restoredWorkflow = activeWorkflowFromThread(res.thread);
+      for(const message of nextMessages){message.confirmations=(message.confirmations||[]).filter(c=>c.workflow_id===restoredWorkflow?.workflow_id&&c.action_id===restoredWorkflow?.action_id&&Number.isFinite(Date.parse(String(c.expires_at||"")))&&Date.parse(String(c.expires_at))>Date.now()&&!isTerminalOyiWorkflowStatus(restoredWorkflow?.status));}
       dispatchInteraction({ type: "thread.restored", latestAssistant: latestAssistantMessage(rows) });
       setMessages(nextMessages);
       setBackendThreadId(requestedThreadId);
@@ -1464,6 +1471,13 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       </div>
     </div>
   );
+  function reviewAutomationSuggestion(message:AiMessage){
+    const draft=message.automation_suggestion;
+    const expiry=suggestionExpiry(draft?.expires_at);
+    if(!isSuggestionCurrent(expiry)){setTargetError("This suggestion has expired. Ask Oyi to generate a new one.");return;}
+    if(!draft||!user?.id||!isSuggestionInScope(draft,user.id,activeContext.home_id,activeContext.estate_id)||activeContext.switching)return;
+    try{sessionStorage.setItem("oyi:automation-review",JSON.stringify({actor_id:user.id,home_id:draft.home_id,estate_id:draft.estate_id,expires_at:expiry,proposal:draft.proposal}));window.location.assign("/automation?review=1");}catch{setTargetError("Could not open the suggestion review. Nothing was saved.");}
+  }
   const renderMessage = (message: AiMessage) => {
     const displayContent = message.role === "assistant" && desktop && /^I understand the request, but Oyi does not have an enabled governed capability for it on this surface yet\.?$/i.test(message.content.trim()) ? "I can’t help with that request just yet." : message.content;
                   return (
@@ -1501,6 +1515,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                           ) : null}
                         </>
                       ) : null}
+                      {message.role==="assistant"&&!message.pending&&message.automation_suggestion?.home_id===activeContext.home_id&&message.automation_suggestion?.estate_id===activeContext.estate_id&&message.automation_suggestion?.proposal?.enabled===false?<button type="button" disabled={controlsBusy} onClick={()=>reviewAutomationSuggestion(message)} className="mt-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-sky-100 disabled:opacity-40">Review automation suggestion</button>:null}
                       {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.filter(confirmation => !messages.some(later => { const action = later.execution?.action; return Boolean(confirmation.action_id && action?.action_id === confirmation.action_id && terminalActionStatus(String(action.status || ""))); })).map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
                       {message.role === "assistant" && !message.pending ? (
                         <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/[0.055] pt-2">

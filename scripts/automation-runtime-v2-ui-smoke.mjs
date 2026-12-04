@@ -21,7 +21,7 @@ const required = [
   ["weekday selector", "[\"S\", \"M\", \"T\", \"W\", \"T\", \"F\", \"S\"].map"],
   ["automation test result label", "Automation test"],
   ["automation history surface", "AutomationHistorySurface"],
-  ["Runtime V2 ready wording", "Scheduled automations use Runtime V2"],
+  ["Paused rule wording", "New rules are saved paused."],
   ["automation unavailable wording", 'Unavailable in {tab === "automations" ? "automations" : "scenes"}'],
   ["lock exclusion preserved", "Lock actions are unavailable"],
   ["TV/IR exclusion preserved", "TV and IR remote actions are not enabled"],
@@ -44,4 +44,7 @@ if (exposed.length) {
   process.exit(1);
 }
 
+for (const needle of ["automationCapabilities()", "Automation capability context mismatch", "conditionValid", "Only run within a time window", "This executes real device actions, not a simulation.", "enabled: false"]) {
+ if (!combined.includes(needle)) throw new Error("Missing governed rule editor invariant: "+needle);
+}
 console.log("Automation Runtime V2 UI smoke passed.");

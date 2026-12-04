@@ -61,6 +61,7 @@ export type AiChatResponse = {
   initiatorType?: string | null;
   approvedBy?: string | null;
 
+  automation_suggestion?: Record<string, any>;
   requiresConfirmation?: boolean;
 };
 
@@ -106,6 +107,7 @@ function normalize(resp: any): AiChatResponse {
     initiatorType: typeof resp?.initiatorType === "string" ? resp.initiatorType : null,
     approvedBy: typeof resp?.approvedBy === "string" ? resp.approvedBy : null,
 
+    automation_suggestion: resp?.metadata?.requires_review===true&&resp?.metadata?.proposal?.surface==="consumer" ? resp.metadata : undefined,
     requiresConfirmation: Boolean(resp?.requiresConfirmation || resp?.approvalRequired || (Array.isArray(resp?.confirmations) && resp.confirmations.length)),
   };
 }
