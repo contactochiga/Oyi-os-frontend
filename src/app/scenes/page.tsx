@@ -139,6 +139,7 @@ function selectionKey(deviceIdValue: string, commandCode: string) {
 }
 
 function describeAction(action: SceneAction) {
+  if(action.action_type==="registered_action")return action.action_id==="notification.notify"?"Notify me: "+String(action.command?.title||"Personal notification"):"Unsupported action";
   const [code, value] = commandEntries(action.command)[0] || ["switch", true];
   return action.action_label || action.label || `${titleCase(String(code), "Power")} -> ${value ? "On" : "Off"}`;
 }
@@ -417,7 +418,7 @@ export default function ScenesPage() {
     <PhysicalWorkspaceChrome view={tab === "scenes" ? "Scenes" : "Automation"} switchDisabled={surfaceActive || loading} sidebar={tab === "automations" ? automationNav() : null}>
       <div className="oyi-security-shell">
         <ConsumerShell title={tab === "scenes" ? "Scenes" : "Automation"} hideStrip onRefresh={refresh} refreshDisabled={loading || surfaceActive || !contextReady}>
-          {presentation.mode === "editor" || presentation.mode === "saving" ? (
+          {presentation.mode==="result"?<SceneResultSurface result={presentation.result} onClose={returnToList} onRunAgain={presentation.canRunAgain?()=>void runScene(presentation.canRunAgain!):undefined} kind={presentation.resultKind}/>:presentation.mode==="history"?<AutomationHistorySurface automation={presentation.automation} runs={presentation.runs} onClose={returnToList}/>:presentation.mode === "editor" || presentation.mode === "saving" ? (
           <SceneEditor
             mode={presentation}
             devices={devices}
@@ -486,8 +487,8 @@ export default function ScenesPage() {
                         </div>
                         {tab === "automations" ? (
                           <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-white/40">
-                            <span>Timezone: {automation.timezone || automation.trigger?.timezone || "Africa/Lagos"}</span>
-                            <span>Next: {automation.next_run_at ? new Date(automation.next_run_at).toLocaleString() : "Not scheduled"}</span>
+                            <span>{automation.trigger?.type==="event"?"Event-driven":`Timezone: ${automation.timezone||automation.trigger?.timezone||"Unknown"}`}</span>
+                            <span>Next: {!automation.enabled?"Paused":automation.trigger?.type==="event"?"Waiting for event":automation.next_run_at?new Date(automation.next_run_at).toLocaleString():"Not scheduled"}</span>
                             <span>Last: {automation.last_run_status || "No runs yet"}</span>
                           </div>
                         ) : null}
@@ -544,17 +545,6 @@ export default function ScenesPage() {
             </section>:null}
           </div>)}
         </ConsumerShell>
-        {presentation.mode === "result" ? (
-          <SceneResultSurface
-            result={presentation.result}
-            onClose={returnToList}
-            onRunAgain={presentation.canRunAgain ? () => void runScene(presentation.canRunAgain!) : undefined}
-            kind={presentation.resultKind}
-          />
-        ) : null}
-        {presentation.mode === "history" ? (
-          <AutomationHistorySurface automation={presentation.automation} runs={presentation.runs} onClose={returnToList} />
-        ) : null}
         {deletingItem ? (
           <div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/55 px-4 pb-[calc(16px+var(--sab))] backdrop-blur-md">
             <button className="absolute inset-0" onClick={returnToList} aria-label="Cancel delete" />
@@ -569,7 +559,7 @@ export default function ScenesPage() {
             </section>
           </div>
         ) : null}
-        {contextReady && homeId && (!surfaceActive || presentation.mode==="editor" || presentation.mode==="saving") ? <OyiConversationWorkspace key={activeContext.contextKey+":"+tab} embedded embeddedModule={tab === "scenes" ? "scenes" : "automations"}/> : null}
+        {contextReady && homeId && (!surfaceActive || ["editor","saving","result","history"].includes(presentation.mode)) ? <OyiConversationWorkspace key={activeContext.contextKey+":"+tab} embedded embeddedModule={tab === "scenes" ? "scenes" : "automations"}/> : null}
       </div>
     </PhysicalWorkspaceChrome>
   );
@@ -981,19 +971,19 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
 }
 
 function SceneResultSurface({ result, onClose, onRunAgain, kind }: { result: SceneRunResult; onClose: () => void; onRunAgain?: () => void; kind?: "scene" | "automation_test" }) {
-  const successful = result.actions.filter(action => action.status === "completed").length;
-  const pending = result.actions.filter(action => ["accepted","pending_confirmation"].includes(action.status)).length;
+  const successful = result.actions.filter(action => ["completed","executed","verified"].includes(action.status)).length;
+  const pending = result.actions.filter(action => ["accepted","pending_confirmation","unobservable","unknown"].includes(action.status)).length;
   const failed = result.actions.filter(action => ["failed","denied","timed_out"].includes(action.status)).length;
+  const other=result.actions.length-successful-pending-failed;
   const headline = result.status === "skipped" ? (result.error_message || "Execution was skipped.")
     : result.status === "failed" ? (result.error_message || "Execution could not be completed.")
-    : pending > 0 ? `${successful} verified, ${pending} awaiting device confirmation, ${failed} failed.`
-    : ["completed","succeeded","partially_completed","partially_succeeded"].includes(result.status) ? `${successful} verified action(s), ${failed} failed.`
+    : pending > 0 ? `${successful} verified, ${pending} not yet verified, ${failed} failed.`
+    : ["completed","succeeded","partially_completed","partially_succeeded"].includes(result.status) ? `${successful} completed action(s), ${failed} failed, ${other} skipped or unknown.`
     : "Execution outcome is not yet verified.";
   return (
-    <div className="fixed inset-0 z-[150] flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-[#02060b] text-white" role="dialog" aria-modal="true" aria-labelledby="scene-result-title" aria-describedby="scene-result-description">
-      <div className="oyi-ambient-bg" />
-      <header className="relative z-10 shrink-0 border-b border-white/[0.055] bg-[#02060b]/90 px-5 pb-3 backdrop-blur-xl" style={{ paddingTop: "max(env(safe-area-inset-top), 16px)" }}>
-        <div className="mx-auto flex max-w-[430px] items-center justify-between gap-3">
+    <div className="mx-auto w-full max-w-[1100px] space-y-4 pb-24 text-white" role="region" aria-labelledby="scene-result-title" aria-describedby="scene-result-description">
+      <header className="border-b border-white/10 pb-4">
+        <div className="mx-auto flex max-w-[900px] items-center justify-between gap-3">
           <button type="button" onClick={onClose} className="rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-xs text-white/72">Back</button>
           <div className="min-w-0 flex-1 text-center">
             <h2 id="scene-result-title" className="truncate text-[16px] font-semibold tracking-[-0.03em]">{kind === "automation_test" ? "Automation test" : "Scene result"}</h2>
@@ -1002,26 +992,27 @@ function SceneResultSurface({ result, onClose, onRunAgain, kind }: { result: Sce
           <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06]" aria-label="Close scene result"><X className="h-4 w-4" /></button>
         </div>
       </header>
-      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3 [-webkit-overflow-scrolling:touch]">
-        <div className="mx-auto max-w-[430px]">
+      <div className="py-2">
+        <div className="mx-auto max-w-[900px]">
           <section className="rounded-[26px] border border-white/[0.08] bg-white/[0.04] p-4">
-            <div className="text-[10px] uppercase tracking-[0.2em] text-sky-100/48">Completed run</div>
+            <div className="text-[10px] uppercase tracking-[0.2em] text-sky-100/48">Recorded outcome</div>
             <h3 className="mt-1 text-xl font-semibold tracking-[-0.04em]">{result.scene_name}</h3>
             <p className="mt-2 text-sm leading-5 text-white/58">{headline}</p>
             <div className="mt-3 grid grid-cols-3 gap-2">
-              <Metric label="Successful" value={successful} tone="emerald" />
-              <Metric label="Pending" value={pending} tone="amber" />
+              <Metric label="Completed" value={successful} tone="emerald" />
+              <Metric label="Unverified" value={pending} tone="amber" />
               <Metric label="Failed" value={failed} tone="red" />
             </div>
+            {other>0?<p className="mt-2 text-xs text-white/55">{other} skipped or other outcomes</p>:null}
           </section>
           <div className="mt-3 space-y-2">
             {(result.actions || []).map((action, index) => (
               <div key={`${action.device_id || index}:${index}`} className="flex items-center gap-3 rounded-[16px] border border-white/[0.06] bg-white/[0.03] p-3">
-                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${action.status === "completed" ? "bg-emerald-400/12 text-emerald-100" : ["accepted","pending_confirmation","skipped"].includes(action.status) ? "bg-amber-400/10 text-amber-100" : "bg-red-500/10 text-red-100"}`}>
-                  {action.status === "completed" ? <Check className="h-3.5 w-3.5" /> : ["accepted","pending_confirmation","skipped"].includes(action.status) ? <Clock3 className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${["completed","executed","verified"].includes(action.status) ? "bg-emerald-400/12 text-emerald-100" : ["accepted","pending_confirmation","skipped","unobservable","unknown"].includes(action.status) ? "bg-amber-400/10 text-amber-100" : "bg-red-500/10 text-red-100"}`}>
+                  {["completed","executed","verified"].includes(action.status) ? <Check className="h-3.5 w-3.5" /> : ["accepted","pending_confirmation","skipped","unobservable","unknown"].includes(action.status) ? <Clock3 className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{action.device_name || "Device"}</span>
+                  <span className="block truncate text-sm font-medium">{action.device_name || (action.device_id?"Device":"Registered action")}</span>
                   <span className="mt-0.5 block truncate text-[11px] text-white/40">{action.action_label || "Scene action"}</span>
                 </span>
                 <span className="shrink-0 text-[11px] text-white/48">{statusCopy(action.status)}</span>
@@ -1029,9 +1020,9 @@ function SceneResultSurface({ result, onClose, onRunAgain, kind }: { result: Sce
             ))}
           </div>
         </div>
-      </main>
-      <footer className="relative z-10 shrink-0 border-t border-white/[0.055] bg-[#02060b]/92 px-5 pt-3 backdrop-blur-xl" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 14px)" }}>
-        <div className="mx-auto grid max-w-[430px] grid-cols-2 gap-2">
+      </div>
+      <footer className="border-t border-white/10 pt-4">
+        <div className="mx-auto grid max-w-[900px] grid-cols-2 gap-2">
           {onRunAgain ? <button type="button" onClick={onRunAgain} className="rounded-full border border-white/[0.08] bg-white/[0.04] px-4 py-3 text-sm text-white/72">Run again</button> : <span />}
           <button type="button" onClick={onClose} className="rounded-full bg-white px-4 py-3 text-sm font-semibold text-black">Done</button>
         </div>
@@ -1047,10 +1038,9 @@ function Metric({ label, value, tone }: { label: string; value: number; tone: "e
 
 function AutomationHistorySurface({ automation, runs, onClose }: { automation: ConsumerAutomation; runs: SceneRunResult[]; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-[150] flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-[#02060b] text-white" role="dialog" aria-modal="true" aria-labelledby="automation-history-title">
-      <div className="oyi-ambient-bg" />
-      <header className="relative z-10 shrink-0 border-b border-white/[0.055] bg-[#02060b]/90 px-5 pb-3 backdrop-blur-xl" style={{ paddingTop: "max(env(safe-area-inset-top), 16px)" }}>
-        <div className="mx-auto flex max-w-[430px] items-center justify-between gap-3">
+    <div className="mx-auto w-full max-w-[1100px] space-y-4 pb-24 text-white" role="region" aria-labelledby="automation-history-title">
+      <header className="border-b border-white/10 pb-4">
+        <div className="mx-auto flex max-w-[900px] items-center justify-between gap-3">
           <button type="button" onClick={onClose} className="rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-xs text-white/72">Back</button>
           <div className="min-w-0 flex-1 text-center">
             <h2 id="automation-history-title" className="truncate text-[16px] font-semibold tracking-[-0.03em]">Automation history</h2>
@@ -1059,29 +1049,29 @@ function AutomationHistorySurface({ automation, runs, onClose }: { automation: C
           <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06]" aria-label="Close automation history"><X className="h-4 w-4" /></button>
         </div>
       </header>
-      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3 [-webkit-overflow-scrolling:touch]">
-        <div className="mx-auto max-w-[430px] space-y-3">
+      <div className="py-2">
+        <div className="mx-auto max-w-[900px] space-y-3">
           {runs.length ? runs.map((run) => (
             <section key={run.scene_run_id} className="rounded-[20px] border border-white/[0.07] bg-white/[0.035] p-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm font-semibold">{statusCopy(run.status)}</span>
                 <span className="text-[11px] text-white/38">{run.requested_at ? new Date(run.requested_at).toLocaleString() : "Unknown time"}</span>
               </div>
-              {run.error_message ? <p className="mt-2 text-xs text-amber-200">{run.error_message}</p> : null}<div className="mt-2 text-xs text-white/42">{run.counts?.completed || 0} completed · {run.counts?.failed || 0} failed</div>
+              {run.error_message ? <p className="mt-2 text-xs text-amber-200">{run.error_message}</p> : null}<div className="mt-2 text-xs text-white/42">{(run.actions||[]).filter(a=>["completed","executed","verified"].includes(a.status)).length} completed · {(run.actions||[]).filter(a=>["failed","denied","timed_out"].includes(a.status)).length} failed</div>
               <div className="mt-2 space-y-1.5">
-                {(run.actions || []).slice(0, 4).map((action, index) => (
+                {(run.actions || []).map((action, index) => (
                   <div key={`${run.scene_run_id}:${index}`} className="flex justify-between gap-2 rounded-[12px] bg-white/[0.025] px-2 py-1.5 text-[11px]">
-                    <span className="truncate">{action.device_name || "Device"} · {action.action_label || "Automation action"}</span>
+                    <span className="truncate">{action.device_name || (action.device_id?"Device":"Registered action")} · {action.action_label || "Automation action"}</span>
                     <span className="shrink-0 text-white/42">{statusCopy(action.status)}</span>
                   </div>
                 ))}
               </div>
             </section>
-          )) : <Empty title="No automation runs yet." body="Test this automation or wait for its next scheduled run." />}
+          )) : <Empty title="No automation runs yet." body="Test this automation or wait for its configured trigger." />}
         </div>
-      </main>
-      <footer className="relative z-10 shrink-0 border-t border-white/[0.055] bg-[#02060b]/92 px-5 pt-3 backdrop-blur-xl" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 14px)" }}>
-        <div className="mx-auto max-w-[430px]"><button type="button" onClick={onClose} className="w-full rounded-full bg-white px-4 py-3 text-sm font-semibold text-black">Done</button></div>
+      </div>
+      <footer className="border-t border-white/10 pt-4">
+        <div className="mx-auto max-w-[900px]"><button type="button" onClick={onClose} className="w-full rounded-full bg-white px-4 py-3 text-sm font-semibold text-black">Done</button></div>
       </footer>
     </div>
   );
