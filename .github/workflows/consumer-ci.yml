@@ -40,3 +40,6 @@ jobs:
 
       - name: Validate release gate
         run: npm run validate:release
+
+      - name: Security workspace authority regression
+        run: node scripts/security-workspace-authority-smoke.mjs

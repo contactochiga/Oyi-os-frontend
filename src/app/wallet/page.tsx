@@ -3,11 +3,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "@/app/components/ConsumerShell";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
+import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
+import WalletServiceWorkflows from "./WalletServiceWorkflows";
+import { LayoutDashboard, ArrowLeftRight, Receipt, Zap, FileText, ChartNoAxesCombined } from "lucide-react";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
-import { walletService, type WalletDTO, type WalletReceipt } from "@/services/walletService";
-import { servicesService, type ServicePayment } from "@/services/servicesService";
-import { useRuntimeIntelligenceStore } from "@/store/useRuntimeIntelligenceStore";
+import { walletService, type WalletDTO, type WalletReceipt, type WalletLedgerEntry } from "@/services/walletService";
+import { servicesService, type ServicePayment, type HomeServiceRegistry } from "@/services/servicesService";
 
 function formatMoney(amount: number, currency = "NGN") {
   try {
@@ -26,7 +29,30 @@ function safeNum(v: any) {
   return Number.isFinite(n) ? n : 0;
 }
 
+const SECTIONS = [{key:"overview",label:"Overview",Icon:LayoutDashboard},{key:"transactions",label:"Transactions",Icon:ArrowLeftRight},{key:"bills",label:"Bills & Dues",Icon:Receipt},{key:"utilities",label:"Utilities",Icon:Zap},{key:"receipts",label:"Receipts",Icon:FileText},{key:"insights",label:"Insights",Icon:ChartNoAxesCombined}] as const;
+type View = typeof SECTIONS[number]["key"];
 export default function WalletPage() {
+  const [ledger,setLedger]=useState<WalletLedgerEntry[]>([]);
+  const [ledgerError,setLedgerError]=useState<string|null>(null);
+  const [ledgerLoading,setLedgerLoading]=useState(false);
+  const [ledgerMore,setLedgerMore]=useState(false);
+  const [selectedLedger,setSelectedLedger]=useState<WalletLedgerEntry|null>(null);
+  const [checkingReference,setCheckingReference]=useState<string|null>(null);
+  const [paymentNotice,setPaymentNotice]=useState<string|null>(null);
+  const [showAttempts,setShowAttempts]=useState(false);
+  const [view,setView]=useState<View>("overview");
+  useEffect(()=>{const section=new URLSearchParams(window.location.search).get("section");if(SECTIONS.some(item=>item.key===section))setView(section as View);},[]);
+  const [registry,setRegistry]=useState<HomeServiceRegistry|null>(null);
+  const [,setRegistryError]=useState<string|null>(null);
+  const [historyError,setHistoryError]=useState<string|null>(null);
+  const [historyLoading,setHistoryLoading]=useState(false);
+  const [query,setQuery]=useState("");
+  const [direction,setDirection]=useState("all");
+  const [receiptError,setReceiptError]=useState<string|null>(null);
+  const [receiptLoading,setReceiptLoading]=useState(false);
+  const receiptRequest=useRef(0);
+  const [askTarget,setAskTarget]=useState<string|null>(null);
+  const [selectedServiceId,setSelectedServiceId]=useState<string|null>(null);
   const { user } = useAuth();
   const activeContext = useActiveContext();
   const contextReady = activeContext.ready;
@@ -47,7 +73,6 @@ export default function WalletPage() {
   const [servicePayments, setServicePayments] = useState<ServicePayment[]>([]);
   const [selectedPayment, setSelectedPayment] = useState<ServicePayment | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<WalletReceipt | null>(null);
-  const latestAwareness = useRuntimeIntelligenceStore((state) => state.latestAwareness);
 
   async function load() {
     if (!contextReady || !activeContext.home_id) {
@@ -71,7 +96,7 @@ export default function WalletPage() {
       setErr(e?.message || "Failed to load wallet");
       setWallet(null);
     } finally {
-      setLoading(false);
+      if(contextKey===contextKeyRef.current)setLoading(false);
     }
   }
 
@@ -79,8 +104,15 @@ export default function WalletPage() {
     contextKeyRef.current = activeContext.contextKey;
     setWallet(null);
     setServicePayments([]);
+    setRegistry(null);
+    setRegistryError(null);
+    setHistoryError(null);
+    setAskTarget(null);setSelectedServiceId(null);
+    setLedger([]);setLedgerMore(false);setLedgerError(null);setSelectedLedger(null);setCheckingReference(null);setPaymentNotice(null);setShowAttempts(false);
     setSelectedPayment(null);
     setSelectedReceipt(null);
+    receiptRequest.current++;
+    setReceiptLoading(false);setReceiptError(null);setDirection("all");setQuery("");
     setErr(null);
     setInfo(null);
     load();
@@ -96,7 +128,7 @@ export default function WalletPage() {
   }, [servicePayments]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !contextReady || !scope.home_id) return;
     const receiptReference = String(new URLSearchParams(window.location.search).get("receipt") || "").trim();
     if (!receiptReference) return;
     let alive = true;
@@ -113,7 +145,7 @@ export default function WalletPage() {
     return () => {
       alive = false;
     };
-  }, [activeContext.contextKey, scope]);
+  }, [activeContext.contextKey, scope, contextReady]);
 
   useEffect(() => {
     (async () => {
@@ -122,11 +154,30 @@ export default function WalletPage() {
         return;
       }
       const contextKey = activeContext.contextKey;
-      const rows = await servicesService.history({ estate_id: activeContext.estate_id || undefined, home_id: activeContext.home_id || undefined, limit: 5 });
+      setHistoryLoading(true);
+      setHistoryError(null);
+      setRegistryError(null);
+      const [rows,services] = await Promise.all([servicesService.history({ estate_id: activeContext.estate_id || undefined, home_id: activeContext.home_id || undefined, limit: 100 }),servicesService.homeRegistry(scope)]);
       if (contextKey !== contextKeyRef.current) return;
       setServicePayments(Array.isArray(rows) ? rows : []);
+      setHistoryError(Array.isArray(rows)?null:String((rows as any)?.error||"Service activity unavailable"));
+      if((services as any)?.error||services?.home_id!==scope.home_id){setRegistry(null);setRegistryError(String((services as any)?.error||"Home service information unavailable"));}else setRegistry(services);
+      setHistoryLoading(false);
     })();
-  }, [contextReady, activeContext.contextKey, activeContext.estate_id, activeContext.home_id]);
+  }, [contextReady, activeContext.contextKey, activeContext.estate_id, activeContext.home_id, scope]);
+
+  async function loadLedger(append=false){
+    if(!contextReady||!scope.home_id||!user?.id)return;
+    const key=contextKeyRef.current;
+    setLedgerLoading(true);setLedgerError(null);
+    const result=await walletService.history(scope,append?ledger.length:0,50);
+    if(key!==contextKeyRef.current)return;
+    setLedgerLoading(false);
+    if(result.error){setLedgerError(result.error);return;}
+    setLedger(old=>append?[...old,...result.transactions.filter(row=>!old.some(existing=>existing.id===row.id))]:result.transactions);
+    setLedgerMore(result.has_more);
+  }
+  useEffect(()=>{void loadLedger();},[contextReady,activeContext.contextKey,user?.id]);
 
   async function fund() {
     setErr(null);
@@ -155,7 +206,7 @@ export default function WalletPage() {
       if (res?.error) {
         const text = String(res.error || "");
         if (text.toLowerCase().includes("disabled")) {
-          setErr("Wallet funding is disabled on backend. Set WALLET_FUNDING_ENABLED=true and redeploy.");
+          setErr("Wallet funding is temporarily unavailable.");
         } else {
           setErr(text);
         }
@@ -187,10 +238,53 @@ export default function WalletPage() {
   const balanceKnown = Boolean(wallet);
 
   const quickAmounts = [1000, 5000, 10000, 20000];
+  const settled = (status:string) => ["completed","success","paid","confirmed"].includes(status.toLowerCase());
+  const isFundingAttempt=(p:WalletLedgerEntry)=>p.direction==="credit"&&/fund|top.?up/i.test(p.type)&&!settled(p.status);
+  const isClosedAttempt=(p:WalletLedgerEntry)=>["abandoned","cancelled","failed"].includes(p.status.toLowerCase());
+  const activityLedger=ledger.filter(p=>!isFundingAttempt(p));
+  const attempts=ledger.filter(isFundingAttempt);
+  const openAttempts=attempts.filter(p=>!isClosedAttempt(p));
+  const visibleLedger=activityLedger.filter(p=>(direction==="all"||p.direction===direction)&&[p.description,p.reference,p.status,p.direction].join(" ").toLowerCase().includes(query.toLowerCase()));
+  const fundingRows=ledger.filter(p=>p.direction==="credit"&&/fund|top.?up/i.test(p.type)&&settled(p.status)&&p.reference);
+  const settledPayments=servicePayments.filter(p=>settled(p.status));
+  const ledgerTotals=ledger.filter(p=>settled(p.status)).reduce<Record<string,{credit:number;debit:number}>>((acc,p)=>{
+    const unit=p.currency||"NGN";
+    const total=acc[unit]||{credit:0,debit:0};
+    if(p.direction==="credit"||p.direction==="debit")total[p.direction]+=Math.abs(safeNum(p.amount));
+    acc[unit]=total;return acc;
+  },{});
+  async function checkPayment(entry:WalletLedgerEntry){
+    if(checkingReference||!entry.reference||!contextReady||!scope.home_id)return;
+    const key=contextKeyRef.current;
+    setCheckingReference(entry.reference);setPaymentNotice(null);
+    const result=await walletService.getFundingStatus(entry.reference,{...scope,reconcile:true});
+    if(key!==contextKeyRef.current)return;
+    setCheckingReference(null);
+    setPaymentNotice(result.error||result.summary||"Payment status checked.");
+    if(result.status)setSelectedLedger(old=>old?.id===entry.id?{...old,status:result.status!}:old);
+    await Promise.all([load(),loadLedger()]);
+  }
+  async function openReceipt(reference:string){
+    if(!reference||!contextReady||!scope.home_id)return;
+    const key=contextKeyRef.current,request=++receiptRequest.current;
+    setReceiptLoading(true);setReceiptError(null);setSelectedReceipt(null);
+    const result=await walletService.getFundingReceipt(reference,scope);
+    if(key!==contextKeyRef.current||request!==receiptRequest.current)return;
+    setReceiptLoading(false);
+    if(result.receipt)setSelectedReceipt(result.receipt);
+    else setReceiptError(result.error||"Verified receipt unavailable");
+  }
 
+
+  const nav=(mobile=false)=><nav aria-label="Wallet sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{SECTIONS.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setAskTarget(null);setSelectedServiceId(null);setSelectedPayment(null);setSelectedLedger(null);setQuery("");}} className={mobile?"shrink-0 rounded-full border border-white/10 px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-white/60"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
+  const sectionClass="rounded-[24px] border border-white/10 bg-white/[0.035] p-4";
   return (
-    <ConsumerShell title="Wallet">
-      <div className="oyi-living-page space-y-3 pb-8">
+    <PhysicalWorkspaceChrome view="Wallet" switchDisabled={funding||Boolean(amount)||Boolean(checkingReference)} sidebar={nav()}>
+    <div className="oyi-security-shell"><ConsumerShell title="Wallet" hideStrip>
+      <div className="oyi-living-page mx-auto w-full max-w-[860px] xl:max-w-[1100px] space-y-4 pb-24">
+      {nav(true)}
+      <header className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{SECTIONS.find(x=>x.key===view)?.label}</h1><p className="mt-1 text-xs text-white/55">{({overview:"Your balance and recent financial activity.",transactions:"Track funding and payment activity.",bills:"Manage estate charges and obligations.",utilities:"Manage your home’s essential services.",receipts:"Find verified payment evidence.",insights:"Understand your recorded financial activity."})[view]}</p></header>
+      {view==="overview"?<>
       <section className="rounded-[26px] border border-white/10 bg-white/[0.035] p-5">
         <div className="text-[11px] uppercase tracking-[0.18em] text-white/40">Available balance</div>
         <div className="mt-1.5 text-[34px] font-semibold tracking-[-0.04em] text-white">
@@ -204,9 +298,11 @@ export default function WalletPage() {
             <span className="text-white/35">—</span>
           )}
         </div>
-        {latestAwareness?.summary ? (
-          <div className="mt-2 text-xs leading-5 text-white/45">{String(latestAwareness.summary)}</div>
-        ) : null}
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <button type="button" onClick={()=>setView("bills")} className="rounded-xl border border-white/10 p-3 text-left"><span className="block text-xs text-white/50">Estate obligations</span><span className="mt-1 block text-lg">{registry?.estate_fees?.enabled&&registry.estate_fees.outstanding!=null?formatMoney(registry.estate_fees.outstanding,currency):"Not reported"}</span></button>
+          <button type="button" onClick={()=>setView("transactions")} className="rounded-xl border border-white/10 p-3 text-left"><span className="block text-xs text-white/50">Wallet activity</span><span className="mt-1 block text-lg">{ledgerError?"Unavailable":ledgerLoading?"Loading…":activityLedger.length+(ledgerMore?"+":"")+" loaded"}</span></button>
+        </div>
       </section>
 
       {info && (
@@ -272,41 +368,37 @@ export default function WalletPage() {
         </div>
       </section>
 
-      <section className="rounded-[24px] border border-white/10 bg-white/[0.035] p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-sm font-medium text-white">Home expenses</div>
-            <div className="text-xs text-white/40 mt-1">
-              Recent wallet-paid services tied to this account.
-            </div>
-          </div>
-        </div>
-        <div className="mt-3 space-y-2">
-          {servicePayments.length ? (
-            servicePayments.map((p) => (
-              <button key={p.id} type="button" onClick={() => setSelectedPayment(p)} className="oyi-presence-row w-full rounded-[16px] px-3 py-2 text-left">
-                <div className="text-xs text-white/90">
-                  {(p.service_title || p.service_key.replaceAll("_", " "))} • {formatMoney(p.amount, currency)}
-                </div>
-                <div className="text-[11px] text-white/50">{p.reference}</div>
-                {p.bundle_name ? (
-                  <div className="text-[11px] text-white/45">{p.bundle_name}</div>
-                ) : null}
-                {p.period_label ? (
-                  <div className="text-[11px] text-white/45">{p.period_label}</div>
-                ) : null}
-                {p.computed_units != null && p.unit_name ? (
-                  <div className="text-[11px] text-white/45">
-                    {p.computed_units} {p.unit_name} @ {formatMoney(Number(p.unit_cost || 0), currency)}
-                  </div>
-                ) : null}
-              </button>
-            ))
-          ) : (
-            <div className="text-xs text-white/40">No service payments yet.</div>
-          )}
-        </div>
-      </section>
+      </>:null}
+      {view==="overview"||view==="transactions"?<section className={sectionClass}>
+        <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-medium">Wallet activity</h2><p className="text-xs text-white/45">Recorded financial activity. Unfinished funding is managed separately.</p></div><button onClick={()=>void loadLedger()} disabled={ledgerLoading} className="text-xs text-sky-200">Refresh</button></div>
+        {view==="transactions"?<input aria-label="Search wallet transactions" placeholder="Search loaded transactions" value={query} onChange={e=>setQuery(e.target.value)} className="mt-3 w-full rounded-xl border border-white/10 bg-black/20 p-2 text-sm"/>:null}
+        {view==="transactions"?<div className="mt-3 flex flex-wrap gap-2">{["all","credit","debit"].map(d=><button key={d} type="button" aria-pressed={direction===d} onClick={()=>setDirection(d)} className={"rounded-full border border-white/10 px-3 py-2 text-xs "+(direction===d?"bg-sky-900/50 text-sky-200":"text-white/60")}>{d==="all"?"All":d==="credit"?"Credits":"Debits"}</button>)}</div>:null}
+        {ledgerError?<p role="alert" className="mt-3 text-xs text-red-200">{ledgerError}</p>:ledgerLoading&&!ledger.length?<p className="mt-3 text-xs text-white/50">Loading wallet activity…</p>:activityLedger.length?<div className="mt-3 space-y-2">{(view==="overview"?activityLedger.slice(0,5):visibleLedger).map(p=><button type="button" key={p.id} onClick={()=>{setSelectedLedger(p);setPaymentNotice(null);setAskTarget(p.id);}} className="oyi-presence-row flex w-full items-center justify-between gap-3 rounded-[16px] px-3 py-3 text-left"><span className="min-w-0"><b className="block truncate text-xs font-medium">{p.description}</b><small className="text-white/45">{p.created_at?new Date(p.created_at).toLocaleDateString():"Date unavailable"} · {p.status}</small></span><span className={!settled(p.status)?"text-white/55":p.direction==="credit"?"text-emerald-300":"text-white"}>{settled(p.status)?(p.direction==="credit"?"+":p.direction==="debit"?"−":""):""}{formatMoney(p.amount,p.currency)}</span></button>)}</div>:<p className="mt-3 text-xs text-white/50">No wallet transactions reported.</p>}
+        {view==="transactions"&&!ledgerError&&!ledgerLoading&&activityLedger.length>0&&!visibleLedger.length?<p className="mt-3 text-xs text-white/50">No matching loaded transactions.</p>:null}
+        {view==="transactions"&&ledgerMore&&!ledgerError?<button disabled={ledgerLoading} onClick={()=>void loadLedger(true)} className="mt-3 rounded-xl border border-white/10 px-3 py-2 text-xs">{ledgerLoading?"Loading…":"Load more"}</button>:null}
+        {attempts.length?<div className="mt-4 border-t border-white/10 pt-3"><button type="button" aria-expanded={showAttempts} onClick={()=>{setShowAttempts(v=>!v);if(showAttempts&&selectedLedger&&isFundingAttempt(selectedLedger)){setSelectedLedger(null);setAskTarget(null);}}} className="flex w-full items-center justify-between rounded-xl border border-white/10 px-3 py-2 text-left text-xs"><span>Funding attempts{openAttempts.length?` · ${openAttempts.length} awaiting confirmation`:""}</span><span className="text-sky-200">{showAttempts?"Hide":"View history"}</span></button>{showAttempts?<div className="mt-2 space-y-2"><p className="text-xs text-white/50">These attempts are not wallet credits. Closed attempts are retained for payment reconciliation only.</p>{attempts.map(p=><button key={p.id} type="button" onClick={()=>{setSelectedLedger(p);setPaymentNotice(null);setAskTarget(null);}} className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 p-3 text-left text-xs"><span><span className="block">Wallet funding</span><span className="text-white/50">{p.status} · {p.created_at?new Date(p.created_at).toLocaleDateString():"Date unavailable"}</span></span><span className="text-white/60">{formatMoney(p.amount,p.currency)}</span></button>)}</div>:null}</div>:null}
+        {selectedLedger?<div className="mt-3 rounded-xl border border-sky-300/20 p-3 text-xs space-y-2"><div className="flex justify-between"><b>{selectedLedger.description}</b><button onClick={()=>{setSelectedLedger(null);setAskTarget(null);}}>Close</button></div><p>{formatMoney(selectedLedger.amount,selectedLedger.currency)} · {selectedLedger.status}</p><p className="break-all text-white/55">Reference: {selectedLedger.reference||"Not reported"}</p>{selectedLedger.direction==="credit"&&/fund|top.?up/i.test(selectedLedger.type)?<div className="space-y-2">{settled(selectedLedger.status)?<button type="button" onClick={()=>void openReceipt(selectedLedger.reference)} disabled={receiptLoading} className="rounded-lg border border-white/10 px-3 py-2 text-sky-200">View verified receipt</button>:<><p className="text-white/55">{isClosedAttempt(selectedLedger)?"This attempt is closed and is not included in your wallet balance. You can start a new payment if you still wish to fund your wallet.":"Payment is not confirmed. Check its status before attempting another payment."}</p><button type="button" disabled={Boolean(checkingReference)} onClick={()=>void checkPayment(selectedLedger)} className="rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">{checkingReference?"Checking…":"Check payment status"}</button>{isClosedAttempt(selectedLedger)?<div className="flex flex-wrap gap-2"><button type="button" disabled={Boolean(checkingReference)} onClick={()=>{setSelectedLedger(null);setAskTarget(null);setShowAttempts(false);setPaymentNotice(null);}} className="rounded-lg border border-white/10 px-3 py-2">Dismiss attempt</button><button type="button" disabled={Boolean(checkingReference)} onClick={()=>{setAmount(String(selectedLedger.amount));setSelectedLedger(null);setAskTarget(null);setShowAttempts(false);setView("overview");setInfo("Amount selected. Confirm Fund to start a new secure checkout.");}} className="rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">Start new payment</button></div>:null}</>}</div>:null}{paymentNotice?<p role="status" className="text-white/70">{paymentNotice}</p>:null}{askTarget?<p className="text-sky-200">Selected for Oyi</p>:null}</div>:null}
+      </section>:null}
+      {view==="utilities"||view==="bills"?<WalletServiceWorkflows key={view} section={view} selectedAccountId={selectedServiceId} onSelect={id=>{setSelectedServiceId(id);setAskTarget(null);}}/>:null}
+      {view==="receipts"?<section className={sectionClass}>
+        <h2 className="text-sm font-medium">Payment evidence</h2>
+        <p className="mt-1 text-xs text-white/50">Select a recorded payment to inspect its details or retrieve a verified funding receipt.</p>
+        <h3 className="mt-4 text-xs font-medium text-white/70">Wallet funding</h3>
+        {ledgerError?<p className="mt-2 text-xs text-red-200">{ledgerError}</p>:ledgerLoading?<p className="mt-2 text-xs text-white/50">Loading funding records…</p>:fundingRows.length?fundingRows.map(p=><button key={p.id} type="button" disabled={receiptLoading} onClick={()=>void openReceipt(p.reference)} className="oyi-presence-row mt-2 flex w-full justify-between rounded-xl p-3 text-left text-sm"><span>{p.description}</span><span>{formatMoney(p.amount,p.currency)}</span></button>):<p className="mt-2 text-xs text-white/50">No eligible funding records in the loaded ledger.</p>}
+        {ledgerMore?<button type="button" disabled={ledgerLoading} onClick={()=>void loadLedger(true)} className="mt-2 text-xs text-sky-200">Load more ledger records</button>:null}
+        <h3 className="mt-4 text-xs font-medium text-white/70">Service payments</h3>
+        {historyError?<p className="mt-2 text-xs text-red-200">{historyError}</p>:historyLoading?<p className="mt-2 text-xs text-white/50">Loading service payments…</p>:settledPayments.length?settledPayments.map(p=><button key={p.id} onClick={()=>setSelectedPayment(p)} className="oyi-presence-row mt-2 w-full rounded-xl px-3 py-2 text-left text-xs">{p.service_title||p.service_key} · {formatMoney(p.amount,currency)}</button>):<p className="mt-2 text-xs text-white/50">No completed service payments reported.</p>}
+        <form className="mt-4 flex gap-2" onSubmit={e=>{e.preventDefault();void openReceipt(query.trim());}}><input aria-label="Funding reference" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Funding reference" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/20 p-2 text-xs"/><button disabled={receiptLoading||!query.trim()} className="rounded-xl border border-white/10 px-3 text-xs">{receiptLoading?"Retrieving…":"Find receipt"}</button></form>
+        {receiptError?<p role="alert" className="mt-2 text-xs text-red-200">{receiptError}</p>:null}
+      </section>:null}
+      {view==="insights"?<section className={sectionClass}>
+        <h2 className="text-sm font-medium">Recorded wallet activity</h2><p className="mt-1 text-xs text-white/50">Settled entries in the loaded ledger, grouped by currency. Not a complete monthly statement.</p>
+        {ledgerError?<p className="mt-3 text-xs text-red-200">{ledgerError}</p>:ledgerLoading?<p className="mt-3 text-xs text-white/50">Loading records…</p>:Object.keys(ledgerTotals).length?Object.entries(ledgerTotals).map(([unit,total])=><div key={unit} className="mt-3 grid grid-cols-2 gap-3"><div className="rounded-xl border border-white/10 p-3"><p className="text-xs text-white/50">Recorded credits</p><p className="mt-1 text-lg text-emerald-300">{formatMoney(total.credit,unit)}</p></div><div className="rounded-xl border border-white/10 p-3"><p className="text-xs text-white/50">Recorded debits</p><p className="mt-1 text-lg">{formatMoney(total.debit,unit)}</p></div></div>):<p className="mt-3 text-xs text-white/50">No settled ledger records loaded.</p>}
+        {ledgerMore?<button type="button" disabled={ledgerLoading} onClick={()=>void loadLedger(true)} className="mt-3 text-xs text-sky-200">Load more records</button>:null}
+        <h3 className="mt-5 text-sm font-medium">Service expenditure</h3><p className="mt-1 text-xs text-white/50">Up to 100 returned service payments, shown separately to avoid double-counting ledger debits.</p>
+        {historyError?<p className="mt-2 text-xs text-red-200">{historyError}</p>:historyLoading?<p className="mt-2 text-xs text-white/50">Loading records…</p>:settledPayments.length?Object.entries(settledPayments.reduce<Record<string,number>>((totals,p)=>{const key=p.service_title||p.service_key;totals[key]=(totals[key]||0)+safeNum(p.amount);return totals;},{})).map(([label,total])=><div key={label} className="mt-2 flex justify-between rounded-xl border border-white/10 p-3 text-sm"><span>{label}</span><span>{formatMoney(total,currency)}</span></div>):<p className="mt-2 text-xs text-white/50">No completed service payments reported.</p>}
+        <p className="mt-3 text-xs text-white/45">Ask Oyi for authorized financial explanations.</p>
+      </section>:null}
       {selectedPayment ? (
         <div className="fixed inset-0 z-[125]">
           <button type="button" aria-label="Close transaction details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedPayment(null)} />
@@ -319,6 +411,7 @@ export default function WalletPage() {
               <div className="mt-1">Status: <span className="capitalize text-white/82">{selectedPayment.status || "recorded"}</span></div>
               <div className="mt-1">Date: <span className="text-white/82">{selectedPayment.created_at ? new Date(selectedPayment.created_at).toLocaleString() : "—"}</span></div>
             </div>
+            <button type="button" onClick={()=>{setAskTarget(selectedPayment.id);setSelectedPayment(null);}} className="mt-3 w-full rounded-xl border border-sky-300/20 py-2 text-sm text-sky-200">Ask Oyi about this payment</button>
             <button type="button" onClick={() => setSelectedPayment(null)} className="mt-4 h-11 w-full rounded-full bg-white text-sm font-semibold text-black">Close</button>
           </section>
         </div>
@@ -344,5 +437,7 @@ export default function WalletPage() {
       ) : null}
       </div>
     </ConsumerShell>
+    {contextReady&&scope.home_id?<OyiConversationWorkspace key={activeContext.contextKey+":"+view+":"+(askTarget||selectedServiceId||"all")} embedded embeddedModule="wallet" selectedTransactionId={askTarget} selectedServiceId={view==="utilities"||view==="bills"?selectedServiceId:null}/>:null}</div>
+    </PhysicalWorkspaceChrome>
   );
 }

@@ -3,19 +3,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "../components/ConsumerShell";
+import {OyiStarRating} from "../components/OyiRefreshControls";
+import { PhysicalWorkspaceChrome } from "../components/ConsumerDesktopRail";
+import OyiConversationWorkspace from "../components/OyiConversationWorkspace";
+import { LayoutDashboard, ClipboardList, History, Paperclip, Camera, Image as ImageIcon, X, RefreshCw, ChevronDown } from "lucide-react";
 import useActiveContext from "@/hooks/useActiveContext";
-import { maintenanceService, type MaintenanceTicket } from "@/services/maintenanceService";
+import { getSocket } from "@/services/socket";
+import {roomsService,type RoomDTO} from "@/services/roomsService";
+import { maintenanceService, type MaintenanceTicket, type MaintenanceDetail } from "@/services/maintenanceService";
 import { FiCheckCircle, FiChevronRight, FiDroplet, FiTool, FiWind, FiZap } from "react-icons/fi";
-
-function pill(status?: string) {
-  const s = String(status || "open").toLowerCase();
-  const base = "inline-flex text-[11px] px-2 py-1 rounded-full border";
-
-  if (s === "resolved") return `${base} bg-emerald-500/10 text-emerald-200 border-emerald-500/20`;
-  if (s === "in_progress" || s === "in progress")
-    return `${base} bg-amber-500/10 text-amber-200 border-amber-500/20`;
-  return `${base} bg-white/5 text-white/70 border-white/10`;
-}
 
 function nice(s?: string) {
   const x = String(s || "open").replaceAll("_", " ");
@@ -37,40 +33,26 @@ function pickErr(e: any, fallback: string) {
   return e?.response?.data?.error || e?.response?.data?.message || e?.message || fallback;
 }
 
-const QUICK_CATEGORIES = [
-  ["Electrician", "electricity", FiZap],
-  ["Plumber", "water", FiDroplet],
-  ["HVAC", "hvac", FiWind],
-  ["Carpenter", "carpentry", FiTool],
-  ["Cleaning", "cleaning", FiCheckCircle],
-  ["Gardening", "gardening", FiCheckCircle],
-  ["Generator", "generator", FiZap],
-  ["Water System", "water", FiDroplet],
-] as const;
-
+function isTerminal(status?: string) { return ["resolved","completed","verified","closed","cancelled","canceled"].includes(String(status||"").toLowerCase()); }
 function progressIndex(status?: string) {
   const s = String(status || "open").toLowerCase();
-  if (/resolved|completed|closed/.test(s)) return 3;
+  if (/resolved|completed|verified|closed/.test(s)) return 3;
   if (/in_progress|in progress|working/.test(s)) return 2;
-  if (/assigned|accepted/.test(s)) return 1;
+  if (/assigned|accepted|scheduled/.test(s)) return 1;
   return 0;
 }
 
 function isOverdue(ticket: MaintenanceTicket) {
-  const status = String(ticket.status || "open").toLowerCase();
-  if (/resolved|completed|closed/.test(status)) return false;
-  const priority = String((ticket as any).priority || "").toLowerCase();
-  if (priority !== "high" && priority !== "critical") return false;
-  const created = new Date(String(ticket.created_at || ""));
-  if (Number.isNaN(created.getTime())) return false;
-  return Date.now() - created.getTime() > 24 * 60 * 60 * 1000;
+  const status = String(ticket.status || "").toLowerCase();
+  // No local time-based SLA inference. Only a recorded overdue status is evidence.
+  return status === "overdue";
 }
 
 function cleanRequestTitle(ticket: MaintenanceTicket) {
   const raw = String(ticket.title || ticket.description || "Maintenance request").trim();
   return raw
-    .replace(/^create\s+(a\s+)?maintenance\s+request\s+(for\s+)?/i, "")
-    .replace(/^maintenance\s+request\s+(for\s+)?/i, "")
+    .replace(/^create\s+(a\s+)?(?:maintenance|maintainance)\s+request\s+(for\s+)?/i, "")
+    .replace(/^(?:maintenance|maintainance)\s+request\s+(for\s+)?/i, "")
     .replace(/\s+/g, " ")
     .replace(/^ac\b/i, "AC")
     .replace(/^hvac\b/i, "HVAC")
@@ -79,16 +61,13 @@ function cleanRequestTitle(ticket: MaintenanceTicket) {
 
 function requestSubject(ticket: MaintenanceTicket) {
   const title = cleanRequestTitle(ticket);
-  const category = String(ticket.category || "").toLowerCase();
-  if (/\bac\b|hvac|cooling|air conditioning/i.test(`${title} ${category}`)) return "Living Room AC";
-  if (/water|leak|tap|plumb/i.test(`${title} ${category}`)) return "Water Service";
-  if (/electric|power|socket|light/i.test(`${title} ${category}`)) return "Electrical Service";
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
 function statusTone(status?: string, overdue = false) {
   const active = progressIndex(status);
   const done = active >= 3;
+  if (["cancelled","canceled","blocked","verified","closed","accepted"].includes(String(status||"").toLowerCase())) return {key:String(status),text:nice(status),accent:"text-white/65",line:"bg-white/30",dot:"border-white/30 bg-white/30",pill:"border-white/10 bg-white/5 text-white/70",icon:"border-white/10 bg-white/5 text-white/70"};
   if (overdue) return {
     key: "overdue",
     text: "Overdue",
@@ -118,7 +97,7 @@ function statusTone(status?: string, overdue = false) {
   };
   if (active === 1) return {
     key: "assigned",
-    text: "Assigned",
+    text: nice(status),
     accent: "text-amber-200",
     line: "bg-amber-300/68",
     dot: "border-amber-200 bg-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.38)]",
@@ -127,7 +106,7 @@ function statusTone(status?: string, overdue = false) {
   };
   return {
     key: "requested",
-    text: "Open",
+    text: nice(status),
     accent: "text-sky-200",
     line: "bg-sky-300/70",
     dot: "border-sky-100 bg-sky-300 shadow-[0_0_10px_rgba(56,189,248,0.44)]",
@@ -144,36 +123,10 @@ function categoryIcon(category?: string) {
   return FiTool;
 }
 
-function MaintenanceProgress({ status, overdue = false }: { status?: string; overdue?: boolean }) {
-  const active = progressIndex(status);
-  const labels = ["Requested", "Assigned", "In Progress", "Completed"];
-  const tone = statusTone(status, overdue);
-  return (
-    <div className="mt-3.5 w-full max-w-[240px]">
-      <div className="flex items-center">
-        {labels.map((label, index) => (
-          <div key={label} className="flex flex-1 items-center last:flex-none">
-            <span className={`relative z-10 h-2.5 w-2.5 rounded-full border transition ${index === active || active >= 3 ? tone.dot : index < active ? "border-white/42 bg-transparent" : "border-white/20 bg-[#07101a]"}`} />
-            {index < labels.length - 1 ? <span className={`-mx-px h-px flex-1 transition ${index < active || active >= 3 ? tone.line : "bg-white/14"}`} /> : null}
-          </div>
-        ))}
-      </div>
-      <div className={`mt-1.5 text-[11px] font-medium tracking-[-0.025em] ${tone.accent}`}>{overdue ? "Overdue" : labels[active]}</div>
-    </div>
-  );
-}
-
-function QuickRequestChip({ label, category, Icon, onClick }: { label: string; category: string; Icon: any; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex h-11 shrink-0 snap-start items-center gap-1.5 rounded-full border border-white/[0.075] bg-[linear-gradient(145deg,rgba(255,255,255,0.046),rgba(255,255,255,0.014))] px-3.5 text-[12px] font-semibold text-white/80 shadow-[0_10px_26px_rgba(0,0,0,0.22)] backdrop-blur-2xl transition hover:border-sky-300/20 hover:bg-sky-400/[0.052] active:scale-[0.98]"
-    >
-      <Icon className={`h-3.5 w-3.5 ${/water/.test(category) ? "text-cyan-200" : /hvac/.test(category) ? "text-sky-200" : /clean|garden/.test(category) ? "text-violet-200" : "text-amber-200"}`} />
-      {label}
-    </button>
-  );
+function MaintenanceProgress({status,overdue=false}:{status?:string;overdue?:boolean}){
+ const active=progressIndex(status), tone=statusTone(status,overdue);
+ if(["cancelled","canceled","blocked","waiting_for_resident","waiting_for_parts"].includes(String(status||"").toLowerCase()))return null;
+ return <div className="grid grid-cols-4 gap-1.5" aria-label="Request progress">{["Requested","Assigned","In progress","Completed"].map((label,index)=><div key={label} className="min-w-0"><div className={`h-1 rounded-full ${index<=active?tone.line:"bg-white/10"}`}/><span className={`mt-1.5 block text-[10px] ${index===active?"text-white/85 font-medium":"text-white/40"}`}>{label}</span></div>)}</div>;
 }
 
 function StatusPill({ status, overdue = false }: { status?: string; overdue?: boolean }) {
@@ -181,53 +134,15 @@ function StatusPill({ status, overdue = false }: { status?: string; overdue?: bo
   return <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${tone.pill}`}>{overdue ? "Overdue" : tone.text}</span>;
 }
 
-function RequestFeatureCard({ ticket, onOpen }: { ticket: MaintenanceTicket; onOpen: () => void }) {
-  const overdue = isOverdue(ticket);
-  const tone = statusTone(ticket.status, overdue);
-  const Icon = categoryIcon(ticket.category || cleanRequestTitle(ticket));
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="group w-full rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.048),rgba(255,255,255,0.012))] p-3.5 text-left shadow-[0_14px_44px_rgba(0,0,0,0.30)] backdrop-blur-2xl transition hover:border-sky-300/16 hover:bg-white/[0.052] hover:shadow-[0_0_28px_rgba(56,189,248,0.08),0_16px_48px_rgba(0,0,0,0.32)] active:scale-[0.99]"
-    >
-      <div className="flex items-center gap-3">
-        <span className={`grid h-[48px] w-[48px] shrink-0 place-items-center rounded-[16px] border ${tone.icon} shadow-[0_0_18px_rgba(56,189,248,0.07)]`}>
-          <Icon className="h-5 w-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold leading-tight tracking-[-0.035em] text-white">{requestSubject(ticket)}</span>
-          <span className="mt-1 block truncate text-[11.5px] text-white/42">{ticket.category ? nice(String(ticket.category)) : "General"} • {when(ticket.created_at)}</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2">
-          <StatusPill status={ticket.status} overdue={overdue} />
-          <FiChevronRight className="h-4 w-4 text-white/42 transition group-hover:translate-x-0.5 group-hover:text-sky-100/74" />
-        </span>
-      </div>
-      <div className="pl-[60px]">
-        <MaintenanceProgress status={ticket.status} overdue={overdue} />
-      </div>
-    </button>
-  );
+function RequestFeatureCard({ticket,onOpen}:{ticket:MaintenanceTicket;onOpen:()=>void}){
+ const overdue=isOverdue(ticket),tone=statusTone(ticket.status,overdue),Icon=categoryIcon(ticket.category||cleanRequestTitle(ticket));
+ return <button type="button" onClick={onOpen} className="group flex min-w-0 w-full items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5 text-left transition hover:border-sky-300/20 hover:bg-white/[0.05]">
+ <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tone.icon}`}><Icon size={16}/></span>
+ <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium text-white">{requestSubject(ticket)}</span><span className="mt-0.5 block truncate text-[11px] text-white/48">{ticket.category?nice(ticket.category):"General"} · {when(ticket.created_at)}</span></span>
+ <StatusPill status={ticket.status} overdue={overdue}/><FiChevronRight size={14} className="shrink-0 text-white/35"/>
+ </button>;
 }
-
-function RecentRequestCard({ ticket, onOpen }: { ticket: MaintenanceTicket; onOpen: () => void }) {
-  const Icon = categoryIcon(ticket.category || cleanRequestTitle(ticket));
-  const tone = statusTone(ticket.status, false);
-  return (
-    <button type="button" onClick={onOpen} className="group flex w-full items-center gap-3 rounded-[22px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.045),rgba(255,255,255,0.012))] p-3 text-left shadow-[0_12px_38px_rgba(0,0,0,0.26)] backdrop-blur-2xl transition hover:bg-white/[0.055] active:scale-[0.99]">
-      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[14px] border ${tone.icon}`}>
-        <Icon className="h-4 w-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold tracking-[-0.035em] text-white">{requestSubject(ticket)}</span>
-        <span className="mt-1 block truncate text-[12px] text-white/44">{ticket.category ? nice(String(ticket.category)) : "General"} • {when(ticket.created_at)}</span>
-      </span>
-      <span className={`shrink-0 text-[11px] font-medium ${tone.accent}`}>{tone.text}</span>
-      <FiChevronRight className="h-4 w-4 shrink-0 text-white/42 transition group-hover:translate-x-0.5 group-hover:text-white/70" />
-    </button>
-  );
-}
+function RecentRequestCard(props:{ticket:MaintenanceTicket;onOpen:()=>void}){return <RequestFeatureCard {...props}/>}
 
 export default function MaintenancePage() {
   const activeContext = useActiveContext();
@@ -237,51 +152,131 @@ export default function MaintenancePage() {
   const [err, setErr] = useState<string | null>(null);
   const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<MaintenanceTicket | null>(null);
+  const [detail,setDetail]=useState<MaintenanceDetail|null>(null);
+  const [detailError,setDetailError]=useState<string|null>(null);
+  const [detailLoading,setDetailLoading]=useState(false);
+  const [detailRevision,setDetailRevision]=useState(0);
+  const [reviewBusy,setReviewBusy]=useState(false);
+  const [reviewRating,setReviewRating]=useState(0);
+  const [reviewFeedback,setReviewFeedback]=useState("");
+  const [reviewNotice,setReviewNotice]=useState<string|null>(null);
+  const reviewEpoch=useRef(0);
+  const reviewLock=useRef(false);
+  const appointmentLock=useRef(false);
+  const [appointmentBusy,setAppointmentBusy]=useState(false);
+  const [appointmentReason,setAppointmentReason]=useState("");
+  const [appointmentNotice,setAppointmentNotice]=useState<string|null>(null);
+  useEffect(()=>{appointmentLock.current=false;setAppointmentBusy(false);setAppointmentReason("");setAppointmentNotice(null);},[selectedTicket?.id,activeContext.contextKey]);
+  async function respondAppointment(decision:"confirm"|"reschedule"){
+    const row=detail?.request;
+    if(appointmentLock.current||reviewLock.current||!row||row.id!==selectedTicket?.id||!contextReady||!activeContext.home_id||!row.scheduled_at||!row.scheduled_end_at||!row.updated_at)return;
+    if(row.appointment_status!=="proposed"&&!(row.appointment_status==="confirmed"&&decision==="reschedule"))return;
+    if(Date.parse(row.scheduled_end_at)<=Date.now())return;
+    const epoch=reviewEpoch.current;
+    appointmentLock.current=true;setAppointmentBusy(true);setAppointmentNotice(null);
+    const result=await maintenanceService.respondAppointment(row.id,{home_id:activeContext.home_id,estate_id:activeContext.estate_id},{decision,scheduled_at:row.scheduled_at,scheduled_end_at:row.scheduled_end_at,expected_updated_at:row.updated_at,reason:appointmentReason.trim()||undefined});
+    if(epoch!==reviewEpoch.current)return;
+    appointmentLock.current=false;setAppointmentBusy(false);
+    setAppointmentNotice(result.ok?(result.timeline_recorded===false?"Response saved; history synchronization needs attention.":decision==="confirm"?"Appointment confirmed.":"Facility has received your rescheduling request."):result.error||"Response not confirmed. Refresh before retrying.");
+    if(result.ok)setAppointmentReason("");
+    setDetailRevision(v=>v+1);await load();
+  }
+  const [askTarget,setAskTarget]=useState<string|null>(null);
+  const [view,setView]=useState<"overview"|"requests"|"history">("overview");
+  const [query,setQuery]=useState("");
 
+  useEffect(()=>{
+    setDetail(null);setDetailError(null);setDetailLoading(false);
+    if(!selectedTicket?.id||!contextReady||!activeContext.home_id)return;
+    let alive=true;
+    setDetailLoading(true);
+    void maintenanceService.detail(selectedTicket.id,{home_id:activeContext.home_id,estate_id:activeContext.estate_id}).then(result=>{
+      if(!alive)return;
+      setDetailLoading(false);
+      if("error" in result)setDetailError(result.error);
+      else if(result.request?.id===selectedTicket.id)setDetail(result);
+      else setDetailError("Request detail confirmation unavailable.");
+    });
+    return()=>{alive=false;};
+  },[selectedTicket?.id,contextReady,activeContext.contextKey,activeContext.home_id,activeContext.estate_id,detailRevision]);
+
+  useEffect(()=>{reviewEpoch.current++;reviewLock.current=false;setReviewBusy(false);setReviewRating(0);setReviewFeedback("");setReviewNotice(null);},[selectedTicket?.id,activeContext.contextKey]);
+  async function submitReview(decision:"resolved"|"unresolved"){
+    if(reviewLock.current||!selectedTicket?.id||!activeContext.home_id||!contextReady||detail?.request.id!==selectedTicket.id||!["completed","resolved"].includes(detail.request.status))return;
+    if(decision==="unresolved"&&!reviewFeedback.trim()){setReviewNotice("Please describe what remains unresolved.");return;}
+    const epoch=reviewEpoch.current;
+    reviewLock.current=true;setReviewBusy(true);setReviewNotice(null);
+    const result=await maintenanceService.review(selectedTicket.id,{home_id:activeContext.home_id,estate_id:activeContext.estate_id},{decision,rating:reviewRating||undefined,feedback:reviewFeedback.trim()||undefined});
+    if(epoch!==reviewEpoch.current)return;
+    reviewLock.current=false;setReviewBusy(false);
+    if(!result.ok){setReviewNotice(result.error||"Review confirmation unavailable. Refresh before retrying.");return;}
+    setReviewNotice(result.timeline_recorded===false?"Review saved; history synchronization needs attention.":decision==="resolved"?"Resolution confirmed.":"Request reopened for Facility follow-up.");
+    if(result.status)setSelectedTicket(old=>old?{...old,status:result.status!}:old);
+    setDetailRevision(v=>v+1);await load();
+  }
   const [showNew, setShowNew] = useState(false);
+  const [attachments,setAttachments]=useState<File[]>([]);
+  const [attachmentError,setAttachmentError]=useState("");
+  const [uploadTicketId,setUploadTicketId]=useState<string|null>(null);
+  const [mediaItems,setMediaItems]=useState<Array<{id:string;kind:string;url:string;expires_in:number}>>([]);
+  const [mediaError,setMediaError]=useState("");
+  const [mediaBusy,setMediaBusy]=useState(false);
+  const [mediaLoaded,setMediaLoaded]=useState(false);
+  const [expandedPhoto,setExpandedPhoto]=useState<{id:string;url:string}|null>(null);
+  const [failedPhotos,setFailedPhotos]=useState<Record<string,boolean>>({});
+  const createLock=useRef(false);
+  const mediaEpoch=useRef(0);
+  function addFiles(files:FileList|null){
+    if(!files)return;
+    const incoming=Array.from(files);
+    if(incoming.some(file=>file.size>5*1024*1024||!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))){setAttachmentError("Choose JPEG, PNG, WebP or PDF files up to 5 MB each.");return;}
+    if(attachments.length+incoming.length>5){setAttachmentError("Attach up to five files at a time.");return;}
+    setAttachmentError("");setAttachments(old=>[...old,...incoming]);
+  }
+  useEffect(()=>{mediaEpoch.current++;setMediaItems([]);setMediaError("");setMediaBusy(false);setMediaLoaded(false);setExpandedPhoto(null);setFailedPhotos({});},[selectedTicket?.id,activeContext.contextKey]);
+  async function retrieveEvidence(openId?:string){
+    if(!selectedTicket?.id||!activeContext.home_id||mediaBusy)return;
+    const epoch=++mediaEpoch.current;
+    setMediaBusy(true);setMediaError("");setMediaItems([]);setMediaLoaded(false);
+    const result=await maintenanceService.listMedia(selectedTicket.id,{home_id:activeContext.home_id,estate_id:activeContext.estate_id});
+    if(epoch!==mediaEpoch.current)return;
+    setMediaBusy(false);
+    if("error" in result)setMediaError(result.error);else {setMediaItems(result.items);setMediaLoaded(true);setFailedPhotos({});if(openId){const item=result.items.find(x=>x.id===openId);if(item)setExpandedPhoto({id:item.id,url:item.url});else setMediaError("Attachment is no longer available.");}}
+  }
+
+  useEffect(()=>{
+    if(!selectedTicket?.id||!contextReady||!activeContext.home_id)return;
+    void retrieveEvidence();
+    // Refresh signed file links when the resident reopens the request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[selectedTicket?.id,activeContext.contextKey,contextReady,activeContext.home_id]);
+
+  const [rooms,setRooms]=useState<RoomDTO[]>([]);
+  const [roomId,setRoomId]=useState("");
+  const [roomError,setRoomError]=useState("");
+  useEffect(()=>{setRooms([]);setRoomId("");setRoomError("");if(!contextReady||!activeContext.home_id)return;let alive=true;const home=activeContext.home_id;void roomsService.getRooms(home).then(rows=>{if(alive)setRooms(Array.isArray(rows)?rows.filter(r=>r.home_id===home):[]);}).catch(()=>{if(alive)setRoomError("Rooms unavailable. You may submit a general home request.");});return()=>{alive=false;};},[contextReady,activeContext.contextKey,activeContext.home_id]);
   const [form, setForm] = useState({
-    title: "",
     description: "",
     category: "general",
     priority: "medium",
   });
 
   const openCount = useMemo(
-    () => tickets.filter((t) => !/resolved|completed|closed/i.test(String(t.status || "open"))).length,
+    () => tickets.filter((t) => !isTerminal(t.status)).length,
     [tickets]
   );
   const assignedCount = useMemo(() => tickets.filter((t) => /assigned|accepted/i.test(String(t.status || ""))).length, [tickets]);
   const inProgressCount = useMemo(() => tickets.filter((t) => /in_progress|in progress|working/i.test(String(t.status || ""))).length, [tickets]);
   const overdueCount = useMemo(() => tickets.filter(isOverdue).length, [tickets]);
-  const completedCount = useMemo(() => tickets.filter((ticket) => /resolved|completed|closed/i.test(String(ticket.status || ""))).length, [tickets]);
-  const ongoingTickets = useMemo(() => tickets.filter((ticket) => !/resolved|completed|closed/i.test(String(ticket.status || ""))), [tickets]);
-  const recentTickets = useMemo(() => tickets.filter((ticket) => /resolved|completed|closed/i.test(String(ticket.status || ""))).slice(0, 5), [tickets]);
-  const strip = [
-    { label: "Open", value: openCount },
-    { label: "In progress", value: inProgressCount },
-    { label: "Assigned", value: assignedCount },
-    { label: "Overdue", value: overdueCount },
-    { label: "Completed", value: completedCount },
-  ];
-  const subtitle = overdueCount
-    ? `${overdueCount} request${overdueCount === 1 ? "" : "s"} need faster follow-up.`
-    : openCount
-      ? `${openCount} active request${openCount === 1 ? "" : "s"} are being tracked.`
-      : undefined;
-  const requestAction = (
-    <section className="flex items-center justify-end gap-2">
-      <button
-        onClick={() => setShowNew(true)}
-        className="rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs font-medium text-sky-100 shadow-[0_0_18px_rgba(0,132,255,0.14)] transition active:scale-[0.98]"
-        type="button"
-      >
-        New Request
-      </button>
-    </section>
-  );
-
+  const completedCount = useMemo(() => tickets.filter((ticket) => isTerminal(ticket.status)&&!["cancelled","canceled"].includes(String(ticket.status).toLowerCase())).length, [tickets]);
+  const ongoingTickets = useMemo(() => tickets.filter((ticket) => !isTerminal(ticket.status)), [tickets]);
+  const recentTickets = useMemo(() => tickets.filter((ticket) => isTerminal(ticket.status)), [tickets]);
+  const sections = [{key:"overview",label:"Overview",Icon:LayoutDashboard},{key:"requests",label:"Requests",Icon:ClipboardList},{key:"history",label:"History",Icon:History}] as const;
+  const nav=(mobile=false)=><nav aria-label="Maintenance sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{sections.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setQuery("");setSelectedTicket(null);setAskTarget(null);}} className={mobile?"shrink-0 rounded-full border border-white/10 px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-white/60"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
+  const matches=(ticket:MaintenanceTicket)=>[ticket.title,ticket.description,ticket.category,ticket.status].join(" ").toLowerCase().includes(query.toLowerCase());
   async function load() {
-    if (!contextReady) {
+    if(createLock.current)return;
+    if (!contextReady || !activeContext.home_id) {
       setTickets([]);
       setSelectedTicket(null);
       setLoading(activeContext.loading || activeContext.switching);
@@ -293,7 +288,7 @@ export default function MaintenancePage() {
     setErr(null);
 
     try {
-      const res: any = await maintenanceService.listMyTickets({ homeId: activeContext.home_id || undefined });
+      const res: any = await maintenanceService.listMyTickets({ estate_id: activeContext.estate_id, homeId: activeContext.home_id || undefined });
       if (requestId !== requestRef.current) return;
       if (res?.error) throw new Error(res.error);
       setTickets(Array.isArray(res) ? res : []);
@@ -307,45 +302,59 @@ export default function MaintenancePage() {
   }
 
   async function create() {
-    if (!form.title.trim()) return;
+    if (loading || createLock.current || (!uploadTicketId&&form.description.trim().length<3)) return;
+    if (!contextReady || !activeContext.home_id) { setErr("Select a home before creating a maintenance request."); return; }
+    const requestId = ++requestRef.current;
 
+    createLock.current=true;
     setLoading(true);
     setErr(null);
+    setAttachmentError("");
 
     try {
-      const created: any = await maintenanceService.createTicket({
+      const created: any = uploadTicketId?{id:uploadTicketId}:await maintenanceService.createTicket({
         home_id: activeContext.home_id || undefined,
-        title: form.title.trim(),
+        room_id: roomId || undefined,
+        title: form.description.trim().replace(/\s+/g," ").slice(0,100),
         description: form.description.trim() || undefined,
         category: form.category,
         priority: form.priority,
       });
 
+      if (requestId !== requestRef.current) return;
       if (created?.error) throw new Error(created.error);
+      if (!created?.id) throw new Error("Request confirmation unavailable. Refresh before retrying.");
 
+      setUploadTicketId(created.id);
+      const scope={home_id:activeContext.home_id,estate_id:activeContext.estate_id};
+      for(const file of attachments){
+        const result=await maintenanceService.uploadMedia(created.id,scope,file);
+        if(requestId!==requestRef.current)return;
+        if("error" in result){setAttachmentError("Request saved. "+result.error+" Retry remaining attachments or finish without them.");return;}
+        setAttachments(old=>old.filter(item=>item!==file));
+      }
+      setUploadTicketId(null);setAttachments([]);
       setShowNew(false);
-      setForm({ title: "", description: "", category: "general", priority: "medium" });
-      await load();
+      setRoomId("");
+      setForm({ description: "", category: "general", priority: "medium" });
+      createLock.current=false;await load();
     } catch (e: any) {
-      setErr(pickErr(e, "Failed to create request"));
+      if(requestId===requestRef.current)setErr(pickErr(e, "Failed to create request"));
     } finally {
-      setLoading(false);
+      createLock.current=false;
+      if(requestId===requestRef.current)setLoading(false);
     }
   }
 
-  function startQuickRequest(label: string, category: string) {
-    setForm((current) => ({
-      ...current,
-      category,
-      title: current.title || `${label} request`,
-    }));
-    setShowNew(true);
-  }
+
 
   useEffect(() => {
     requestRef.current += 1;
     setTickets([]);
-    setSelectedTicket(null);
+    setSelectedTicket(null);setAskTarget(null);setQuery("");
+    setShowNew(false);
+    setAttachments([]);setAttachmentError("");setUploadTicketId(null);
+    setForm({ description: "", category: "general", priority: "medium" });
     setErr(null);
   }, [activeContext.contextKey]);
 
@@ -363,52 +372,60 @@ export default function MaintenancePage() {
     if (found) setSelectedTicket(found);
   }, [tickets]);
 
+  useEffect(()=>{
+    if(!contextReady||!activeContext.home_id)return;
+    const refresh=()=>{if(document.visibilityState!=="visible"||createLock.current||reviewLock.current||appointmentLock.current||showNew)return;void load();if(selectedTicket?.id)setDetailRevision(v=>v+1);};
+    const onVisible=()=>{if(document.visibilityState==="visible")refresh()};
+    const socket=getSocket();
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    const queueRefresh=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>{if(createLock.current||reviewLock.current||appointmentLock.current){queueRefresh();return}refresh()},250)};
+    const onMaintenance=(payload:any)=>{const estate=payload?.estate_id||payload?.payload?.estate_id;const home=payload?.home_id||payload?.payload?.home_id;if(estate!==activeContext.estate_id||home!==activeContext.home_id)return;queueRefresh()};
+    const onNotification=(payload:any)=>{if(payload?.type==="maintenance")onMaintenance(payload)};
+    socket?.on("maintenance.updated",onMaintenance);socket?.on("notification:new",onNotification);socket?.on("connect",queueRefresh);
+    window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",onVisible);
+    return()=>{if(timer)clearTimeout(timer);socket?.off("maintenance.updated",onMaintenance);socket?.off("notification:new",onNotification);socket?.off("connect",queueRefresh);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",onVisible)};
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[contextReady,activeContext.contextKey,activeContext.home_id,selectedTicket?.id,showNew]);
+
   return (
-    <ConsumerShell
-      title="Maintenance"
-      subtitle={subtitle}
-      strip={strip}
-      hideStrip
-      preStripSlot={requestAction}
-      wide
-    >
-      <div className="oyi-living-page space-y-2.5 pb-8">
+    <PhysicalWorkspaceChrome view="Maintenance" switchDisabled={loading||showNew||reviewBusy||appointmentBusy} sidebar={nav()}>
+    <div className="oyi-security-shell"><ConsumerShell title="Maintenance" hideStrip onRefresh={load} refreshDisabled={loading||!contextReady||showNew||!!selectedTicket||reviewBusy}>
+      <div className="oyi-living-page mx-auto w-full max-w-[860px] xl:max-w-[1100px] space-y-4 pb-24">
+      {nav(true)}
+      <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-[25px] font-semibold tracking-tight">{sections.find(s=>s.key===view)?.label}</h1><p className="mt-1 text-xs text-white/55">Manage your home’s maintenance and repairs.</p></div><button type="button" disabled={!contextReady||!activeContext.home_id||loading} onClick={()=>setShowNew(true)} className="rounded-xl border border-sky-300/20 bg-sky-400/10 px-4 py-2 text-sm text-sky-100 disabled:opacity-40">New request</button></header>
+      {view==="overview"?<section className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[["Active",openCount],["Assigned",assignedCount],["In progress",inProgressCount],["Completed",completedCount]].map(([label,count])=><div key={label} className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><p className="text-xs text-white/55">{label}</p><p className="mt-1 text-xl">{err?"—":loading?"…":count}</p></div>)}</section>:null}
+      {overdueCount>0?<p className="text-xs text-amber-200">{overdueCount} request(s) recorded as overdue.</p>:null}
+      {view!=="overview"?<input aria-label="Search maintenance requests" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search requests" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm"/>:null}
+
       {err ? <div className="rounded-[18px] border border-red-300/16 bg-red-500/10 px-3.5 py-3 text-xs text-red-100">{err}</div> : null}
 
-      <section className="overflow-hidden rounded-[22px] border border-white/[0.06] bg-[linear-gradient(145deg,rgba(255,255,255,0.04),rgba(255,255,255,0.012))] px-2.5 py-2.5 shadow-[0_14px_44px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
-        <div className="flex snap-x snap-mandatory gap-1.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {QUICK_CATEGORIES.map(([label, category, Icon]) => (
-            <QuickRequestChip key={label} label={label} category={category} Icon={Icon} onClick={() => startQuickRequest(label, category)} />
-          ))}
-        </div>
-      </section>
-
-      <section>
+      {view!=="history"?<section>
         <div className="flex items-end justify-between gap-3">
           <div>
-            <div className="text-[17px] font-semibold tracking-[-0.04em] text-white">Active Requests</div>
-            <div className="mt-1 text-xs text-white/40">Ongoing requests appear first.</div>
+            <div className="text-sm font-semibold text-white">Active requests</div>
+            
           </div>
         </div>
 
-        {!tickets.length && !loading ? (
+        {loading ? <p className="mt-3 text-xs text-white/55">Loading requests…</p> : err ? null : !ongoingTickets.filter(matches).length ? (
           <div className="mt-3 rounded-[24px] border border-white/10 bg-white/[0.035] p-5 text-sm text-white/60">
-            No requests yet. Maintenance, diagnostics and technician updates will appear here.
+            No matching active requests.
           </div>
         ) : (
-          <div className="mt-2.5 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {ongoingTickets.map((t) => (
+          <div className="mt-2 grid gap-2 md:grid-cols-2">
+            {ongoingTickets.filter(matches).map((t) => (
               <RequestFeatureCard key={t.id} ticket={t} onOpen={() => setSelectedTicket(t)} />
             ))}
           </div>
         )}
-      </section>
+      </section>:null}
 
-      {recentTickets.length ? (
+      {view!=="requests" ? (
         <section>
-          <div className="px-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/38">Recent requests</div>
-          <div className="mt-2.5 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {recentTickets.map((t) => (
+          <div className="px-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/38">{view==="history"?"Request history":"Recent requests"}</div>
+          {!loading&&!err&&!recentTickets.filter(matches).length?<p className="mt-3 text-xs text-white/55">No matching completed or closed requests.</p>:null}
+          <div className="mt-2 grid gap-2 md:grid-cols-2">
+            {(view==="overview"?recentTickets.slice(0,5):recentTickets.filter(matches)).map((t) => (
               <RecentRequestCard key={t.id} ticket={t} onOpen={() => setSelectedTicket(t)} />
             ))}
           </div>
@@ -420,25 +437,25 @@ export default function MaintenancePage() {
         <div className="fixed inset-0 z-[120]">
           <div
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-            onClick={() => !loading && setShowNew(false)}
+            onClick={() => !loading && !uploadTicketId && setShowNew(false)}
           />
 
-          <div className="absolute left-0 right-0 top-20 px-4">
-            <div className="max-w-3xl mx-auto">
-              <div className="rounded-3xl border border-white/10 bg-zinc-950 overflow-hidden">
-                <div className="px-4 py-3 border-b border-white/10 flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium text-white truncate">
-                      New request
+          <div className="absolute inset-x-4 top-4 bottom-4 flex items-center justify-center pointer-events-none">
+            <div className="w-full max-w-xl max-h-full overflow-y-auto rounded-[28px] pointer-events-auto shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
+              <div role="dialog" aria-modal="true" aria-labelledby="maintenance-new-title" className="rounded-[28px] border border-sky-200/15 bg-[#0b1422] overflow-hidden">
+                <div className="px-5 py-4 border-b border-white/10 flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-sky-300/20 bg-sky-400/10 text-sky-200"><FiTool size={20}/></span><div>
+                    <div id="maintenance-new-title" className="text-lg font-semibold tracking-tight text-white">
+                      New maintenance request
                     </div>
                     <div className="text-xs text-white/40 mt-1">
-                      Facility ops will be notified and you’ll get updates.
-                    </div>
+                      Facility will receive your request and keep you updated.
+                    </div></div>
                   </div>
 
                   <button
                     className="rounded-xl px-2 py-1 text-white/70 hover:bg-white/5"
-                    onClick={() => !loading && setShowNew(false)}
+                    onClick={() => !loading && !uploadTicketId && setShowNew(false)}
                     aria-label="Close"
                     type="button"
                   >
@@ -446,68 +463,53 @@ export default function MaintenancePage() {
                   </button>
                 </div>
 
-                <div className="p-4 space-y-3">
-                  <input
-                    className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none"
-                    placeholder="Title (e.g. Water leak in kitchen)"
-                    value={form.title}
-                    onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-                  />
-
-                  <textarea
-                    className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none min-h-[110px] resize-none"
-                    placeholder="Describe the issue (optional)"
-                    value={form.description}
-                    onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                  />
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <select
-                      className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white outline-none"
-                      value={form.category}
-                      onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
-                    >
-                      <option value="general">General</option>
-                      <option value="electricity">Electricity</option>
-                      <option value="water">Water</option>
-                      <option value="hvac">HVAC</option>
-                      <option value="carpentry">Carpentry</option>
-                      <option value="cleaning">Cleaning</option>
-                      <option value="generator">Generator</option>
-                      <option value="gardening">Garden</option>
-                      <option value="painting">Painting</option>
-                      <option value="security">Security</option>
-                      <option value="device">Device</option>
-                    </select>
-
-                    <select
-                      className="w-full rounded-2xl bg-black/20 border border-white/10 px-4 py-3 text-sm text-white outline-none"
-                      value={form.priority}
-                      onChange={(e) => setForm((p) => ({ ...p, priority: e.target.value }))}
-                    >
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                    </select>
+                <div className="p-5 space-y-4">
+                  <div className="overflow-hidden rounded-[22px] border border-white/15 bg-[#111e2d] focus-within:border-sky-300/40">
+                    <textarea aria-label="Describe the issue" autoFocus maxLength={10000} disabled={loading}
+                      className="block w-full min-h-[130px] resize-y bg-transparent px-4 py-4 text-sm leading-6 text-white placeholder:text-white/45 outline-none"
+                      placeholder="Describe the issue..."
+                      readOnly={!!uploadTicketId}
+                      value={form.description}
+                      onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+                    />
+                    <div className="flex items-center gap-4 border-t border-white/10 px-4 py-3 text-sky-100/80">
+                      <label className="cursor-pointer" title="Attach document or photo"><Paperclip size={18}/><input aria-label="Attach files" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" disabled={loading} className="sr-only" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/></label>
+                      <label className="cursor-pointer" title="Take photo"><Camera size={18}/><input aria-label="Take photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={loading} className="sr-only" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/></label>
+                      <label className="cursor-pointer" title="Select photos"><ImageIcon size={18}/><input aria-label="Select photos" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={loading} className="sr-only" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/></label>
+                      <span className="ml-auto text-[11px] text-white/45">{attachments.length}/5 files</span>
+                    </div>
+                    {attachments.length?<div className="space-y-1 px-4 pb-3">{attachments.map((file,index)=><div key={index} className="flex items-center gap-2 rounded-lg bg-white/5 p-2 text-xs"><span className="min-w-0 flex-1 truncate">{file.name}</span><button type="button" disabled={loading} aria-label={"Remove "+file.name} onClick={()=>setAttachments(old=>old.filter((_,i)=>i!==index))}><X size={15}/></button></div>)}</div>:null}
                   </div>
-
+                  {attachmentError?<p role="alert" className="text-xs text-amber-200">{attachmentError}</p>:null}
+                  <fieldset disabled={loading||!!uploadTicketId} className="space-y-2">
+                    <legend className="text-xs font-medium text-white/70">Service category</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {([["Electrical","electricity"],["Plumbing","water"],["HVAC","hvac"],["Carpentry","carpentry"],["Cleaning","cleaning"],["Generator","generator"],["Garden","gardening"],["Painting","painting"],["Security","security"],["Device","device"],["Other","general"]] as const).map(([label,value])=>{const Icon=categoryIcon(value);const selected=form.category===value;return <button key={value} type="button" aria-pressed={selected} onClick={()=>setForm(p=>({...p,category:value}))} className={"inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs transition "+(selected?"border-sky-300/40 bg-sky-400/15 text-sky-100":"border-white/10 bg-white/[0.035] text-white/75 hover:bg-white/[0.07]")}><Icon size={15}/>{label}</button>})}
+                    </div>
+                  </fieldset>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block min-w-0 space-y-2 text-xs font-medium text-white/70">Space (optional)<select aria-label="Space" value={roomId} disabled={loading||!!uploadTicketId} onChange={e=>setRoomId(e.target.value)} className="w-full rounded-2xl bg-[#111e2d] border border-white/15 px-3 py-3 text-sm text-white"><option value="">Entire home</option>{rooms.map(room=><option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
+                    <label className="block min-w-0 space-y-2 text-xs font-medium text-white/70">Priority<select aria-label="Priority" disabled={loading||!!uploadTicketId} value={form.priority} onChange={e=>setForm(p=>({...p,priority:e.target.value}))} className="w-full rounded-2xl bg-[#111e2d] border border-white/15 px-3 py-3 text-sm text-white"><option value="low">Low</option><option value="medium">Normal</option><option value="high">High</option></select></label>
+                  </div>
+                  {roomError?<p className="text-xs text-white/50">{roomError}</p>:null}
+                  {err?<p role="alert" className="rounded-xl border border-red-300/20 bg-red-500/10 p-3 text-xs text-red-100">{err}</p>:null}
                   <div className="flex gap-2 pt-1">
                     <button
-                      className="flex-1 py-3 rounded-2xl bg-white/10 text-white text-sm border border-white/10 hover:bg-white/15 transition disabled:opacity-50"
-                      onClick={() => setShowNew(false)}
+                      className="flex-1 py-3 rounded-full bg-white/10 text-white text-sm border border-white/10 hover:bg-white/15 transition disabled:opacity-50"
+                      onClick={()=>{setShowNew(false);setAttachments([]);setAttachmentError("");if(uploadTicketId){setUploadTicketId(null);setForm({description:"",category:"general",priority:"medium"});setRoomId("");void load();}}}
                       disabled={loading}
                       type="button"
                     >
-                      Cancel
+                      {uploadTicketId?"Finish without remaining files":"Cancel"}
                     </button>
 
                     <button
-                      className="flex-1 py-3 rounded-2xl bg-white text-black text-sm font-medium hover:opacity-90 transition disabled:opacity-40"
+                      className="flex-1 py-3 rounded-full border border-sky-300/25 bg-sky-500/20 text-sky-100 text-sm font-semibold hover:bg-sky-500/30 transition disabled:opacity-40"
                       onClick={create}
-                      disabled={loading || !form.title.trim()}
+                      disabled={loading || (!uploadTicketId&&form.description.trim().length<3)}
                       type="button"
                     >
-                      {loading ? "Submitting…" : "Submit"}
+                      {loading ? "Submitting…" : uploadTicketId?"Retry attachments":"Submit request"}
                     </button>
                   </div>
 
@@ -519,27 +521,41 @@ export default function MaintenancePage() {
       )}
       {selectedTicket ? (
         <div className="fixed inset-0 z-[125]">
-          <button type="button" aria-label="Close request details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedTicket(null)} />
-          <section className="absolute inset-x-4 bottom-[calc(16px+var(--sab))] mx-auto max-w-xl rounded-[26px] border border-white/10 bg-zinc-950 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
-            <div className="flex items-start justify-between gap-3">
+          <button type="button" aria-label="Close request details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => !reviewBusy&&!appointmentBusy&&setSelectedTicket(null)} />
+          <section role="dialog" aria-modal="true" aria-label="Maintenance request details" className="absolute inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-h-[min(85dvh,calc(100dvh-32px))] flex flex-col overflow-hidden max-w-lg rounded-2xl border border-sky-100/15 bg-[#0b1422] shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 bg-[#0b1422] px-5 py-4">
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/54">Maintenance request</div>
-                <h2 className="mt-1 truncate text-lg font-semibold tracking-[-0.04em] text-white">{selectedTicket.title || "Maintenance request"}</h2>
+                <h2 className="mt-1 truncate text-lg font-semibold tracking-[-0.04em] text-white">{requestSubject(selectedTicket)}</h2>
                 <div className="mt-1 text-xs text-white/42">{when(selectedTicket.created_at)} · {selectedTicket.category ? String(selectedTicket.category).toUpperCase() : "GENERAL"}</div>
               </div>
-              <span className={pill(selectedTicket.status)}>{nice(selectedTicket.status)}</span>
+              <div className="flex items-center gap-2"><StatusPill status={detail?.request.status||selectedTicket.status}/><button type="button" aria-label="Close details" disabled={reviewBusy||appointmentBusy} onClick={()=>setSelectedTicket(null)} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10"><X size={18}/></button></div>
             </div>
-            <p className="mt-4 whitespace-pre-line text-sm leading-6 text-white/62">{selectedTicket.description || "No description provided."}</p>
-            <MaintenanceProgress status={selectedTicket.status} />
-            <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><div className="text-white/38">Priority</div><div className="mt-1 font-medium uppercase text-white/76">{selectedTicket.priority || "—"}</div></div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><div className="text-white/38">Updated</div><div className="mt-1 font-medium text-white/76">{when((selectedTicket as any).updated_at || selectedTicket.created_at)}</div></div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-5 pt-1">
+            {selectedTicket.description&&selectedTicket.description.trim().toLowerCase()!==selectedTicket.title.trim().toLowerCase()?<p className="mt-3 whitespace-pre-line text-sm leading-5 text-white/70">{selectedTicket.description}</p>:null}
+            <div className="mt-4"><MaintenanceProgress status={detail?.request.status||selectedTicket.status}/></div>
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-white/10 py-3 text-xs"><div><dt className="text-white/45">Priority</dt><dd className="mt-1 text-white/85">{nice(selectedTicket.priority||"medium")}</dd></div><div><dt className="text-white/45">Location</dt><dd className="mt-1 text-white/85">{detail?.request.room?.name || ((selectedTicket.description || selectedTicket.title || "").match(/\b(kitchen|bathroom|living room|master bedroom|bedroom\s*\d*|laundry room|garage)\b/i)?.[0] ? nice((selectedTicket.description || selectedTicket.title || "").match(/\b(kitchen|bathroom|living room|master bedroom|bedroom\s*\d*|laundry room|garage)\b/i)![0])+" (reported, not registered)" : "No specific room recorded")}</dd></div></dl>
+            <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-semibold text-white">Responsible Facility contact</h3><button type="button" aria-label="Refresh request details" title="Refresh request details" disabled={detailLoading||reviewBusy||appointmentBusy} onClick={()=>{setDetailRevision(v=>v+1);void retrieveEvidence();}} className="rounded-md p-1 text-white/45 hover:text-sky-200"><RefreshCw size={14} className={detailLoading?"animate-spin":""}/></button></div>
+            {detailLoading?<p className="mt-2 text-xs text-white/55">Loading verified request details…</p>:detailError?<p role="alert" className="mt-2 text-xs text-red-200">{detailError}</p>:detail?<div className="mt-2 space-y-3">
+              <section className="text-xs">{detail.request.technician?.verified?<div className="flex items-center gap-3 rounded-xl border border-sky-300/15 bg-sky-400/[0.035] p-3"><span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-white/15 bg-sky-950 text-sm font-semibold text-sky-100">{(detail.request.technician.display_name||"Facility technician").trim().split(/\s+/).filter(Boolean).map(part=>part[0]).filter((_,index,all)=>index===0||index===all.length-1).join("").slice(0,2).toUpperCase()}{detail.request.technician.avatar_url?<img src={detail.request.technician.avatar_url} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={e=>{e.currentTarget.style.display="none";}}/>:null}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{detail.request.technician.display_name||"Facility team member"}</p><p className="text-xs text-white/55">{detail.request.technician.role==="maintenance_operator"?(detail.request.technician.specialization||"Maintenance team member"):"Facility "+nice(detail.request.technician.role)+" · attending technician not confirmed"}</p><p className="mt-1 flex items-center gap-1 text-[10px] text-emerald-200"><FiCheckCircle size={12}/>Verified Facility membership</p></div></div>:<p className="rounded-xl border border-white/10 bg-white/[0.025] px-3 py-3 text-white/60">{detail.request.assigned?"Assigned · identity not yet verified":"Not assigned yet"}</p>}</section>
+              <section className="border-t border-white/10 pt-3 space-y-2" aria-label="Maintenance appointment"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Visit appointment</h3>{detail.request.appointment_status?<span className="rounded-full bg-sky-400/10 px-2 py-1 text-[10px] text-sky-200">{nice(detail.request.appointment_status)}</span>:null}</div>
+              {detail.request.scheduled_at&&detail.request.scheduled_end_at?<div className="rounded-xl border border-white/10 p-3 text-xs space-y-2"><p className="text-white/85">{new Date(detail.request.scheduled_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})} – {new Date(detail.request.scheduled_end_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</p><p className="text-[10px] text-white/50">Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
+              {Date.parse(detail.request.scheduled_end_at)>Date.now()&&!["completed","resolved","verified","closed","cancelled","canceled"].includes(detail.request.status)&&["proposed","confirmed"].includes(detail.request.appointment_status||"")?<><textarea aria-label="Optional rescheduling reason" maxLength={1000} value={appointmentReason} onChange={e=>setAppointmentReason(e.target.value)} disabled={appointmentBusy} placeholder="Optional reason for rescheduling" className="w-full rounded-lg border border-white/10 bg-black/20 p-2 text-xs"/><div className="flex flex-wrap gap-2"><button type="button" disabled={appointmentBusy||!detail.request.updated_at} onClick={()=>void respondAppointment("reschedule")} className="rounded-lg border border-white/15 px-3 py-2 text-xs disabled:opacity-40">Request another time</button>{detail.request.appointment_status==="proposed"?<button type="button" disabled={appointmentBusy||!detail.request.updated_at||!detail.request.technician?.verified} onClick={()=>void respondAppointment("confirm")} className="rounded-lg bg-sky-400/15 px-3 py-2 text-xs text-sky-100 disabled:opacity-40">{appointmentBusy?"Saving…":"Confirm visit"}</button>:null}</div></>:null}</div>:<p className="text-xs text-white/50">{detail.request.appointment_status==="cancelled"?"Previous appointment cancelled.":"Facility will propose a visit window."}</p>}
+              {appointmentNotice?<p role="status" className="text-xs text-sky-200">{appointmentNotice}</p>:null}</section>
+              <section className="border-t border-white/10 pt-3"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Attachments & evidence</h3><span className="text-xs text-white/45">{mediaBusy?"Loading…":mediaLoaded?mediaItems.length+" files":""}</span></div>{detail.request.completion_summary?<p className="mt-2 whitespace-pre-line text-xs text-white/65">{detail.request.completion_summary}</p>:null}{mediaError?<div className="mt-2 flex items-center gap-2"><p role="alert" className="flex-1 text-xs text-red-200">{mediaError}</p><button type="button" onClick={()=>void retrieveEvidence()} className="text-xs text-sky-200">Retry</button></div>:null}{mediaLoaded&&!mediaItems.length?<p className="mt-2 text-xs text-white/45">No attachments available.</p>:null}{mediaItems.length?<div className="mt-3 grid grid-cols-3 gap-2">{mediaItems.map((item,index)=>{const image=/\.(jpg|png|webp)$/i.test(item.id);const label=(item.kind==="completion"?"Completion evidence":"Request attachment")+" "+(index+1);return image?<button key={item.kind+item.id} type="button" disabled={mediaBusy} onClick={()=>void retrieveEvidence(item.id)} className="min-w-0 text-left"><span className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-lg border border-white/10 bg-white/5 text-sky-200"><ImageIcon size={20}/>{!failedPhotos[item.id]?<img src={item.url} alt={label} referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" onError={()=>setFailedPhotos(old=>({...old,[item.id]:true}))}/>:null}</span><span className="mt-1 block truncate text-[10px] text-white/55">{label}</span></button>:<a key={item.kind+item.id} href={item.url} target="_blank" rel="noopener noreferrer" className="min-w-0 text-left"><span className="grid aspect-[4/3] place-items-center rounded-lg border border-white/10 bg-white/5 text-sky-200"><Paperclip size={20}/></span><span className="mt-1 block truncate text-[10px] text-white/55">{label}</span></a>})}</div>:null}</section>
+              <details className="border-t border-white/10 pt-3"><summary className="cursor-pointer text-sm font-medium">Request activity</summary><div className="mt-3 border-l border-white/15 pl-3 space-y-3">{!detail.items.some(item=>item.action==="created")?<div><p className="text-xs">Request submitted</p><p className="text-[11px] text-white/45">{when(detail.request.created_at)}</p></div>:null}{detail.items.map(item=><div key={item.id}><p className="text-xs">{item.action==="created"?"Request submitted":item.action==="assigned"?"Facility contact assigned":item.action==="updated"?"Facility updated request":/^(maintenance_)?appointment_/.test(item.action)?nice(item.action.replace(/^(maintenance_)?appointment_/,"Appointment ")):item.action==="resident_verified"?"Resident confirmed resolution":item.action==="resident_reported_unresolved"?"Resident reported issue persists":item.to_status?nice(item.to_status):"Status updated"}</p><p className="text-[11px] text-white/45">{when(item.created_at)}</p></div>)}</div></details>
+            </div>:null}
+            {detail&&["completed","resolved"].includes(detail.request.status)?<details open className="mt-3 border-t border-white/10 pt-3"><summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">Review completed work<ChevronDown size={16} className="text-white/50"/></summary><div className="mt-3 space-y-3 rounded-xl bg-white/[0.035] p-3"><p className="text-xs text-white/70">The Facility team has marked this work as completed. Has the issue been resolved to your satisfaction?</p><OyiStarRating value={reviewRating} onChange={setReviewRating} disabled={reviewBusy}/><textarea aria-label="Review feedback" value={reviewFeedback} maxLength={2000} disabled={reviewBusy} onChange={e=>setReviewFeedback(e.target.value)} placeholder="Share your experience or remaining issue" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-xs"/><div className="grid gap-2 sm:grid-cols-2"><button type="button" disabled={reviewBusy||!reviewFeedback.trim()} onClick={()=>void submitReview("unresolved")} className="rounded-xl border border-white/15 px-3 py-2 text-xs disabled:opacity-40">Issue still persists</button><button type="button" disabled={reviewBusy} onClick={()=>void submitReview("resolved")} className="rounded-xl border border-sky-300/20 bg-sky-400/15 px-3 py-2 text-xs font-medium text-sky-100 disabled:opacity-40">Confirm issue resolved</button></div></div></details>:null}
+            {reviewNotice?<p role="status" className="mt-3 text-xs text-sky-200">{reviewNotice}</p>:null}
+            <button type="button" disabled={reviewBusy||appointmentBusy} onClick={()=>{setAskTarget(selectedTicket.id);setSelectedTicket(null);}} className="mt-4 w-full rounded-xl border border-sky-300/20 bg-sky-400/10 py-2.5 text-sm text-sky-200">Ask Oyi about this request</button>
             </div>
-            <button type="button" onClick={() => setSelectedTicket(null)} className="mt-4 h-11 w-full rounded-full bg-white text-sm font-semibold text-black">Close</button>
           </section>
+          {expandedPhoto?<div role="dialog" aria-modal="true" aria-label="Attachment preview" className="absolute inset-0 z-10 flex items-center justify-center bg-black/90 p-4" onClick={()=>setExpandedPhoto(null)}><button type="button" aria-label="Close attachment preview" className="absolute right-5 top-5 rounded-full bg-white/10 p-3 text-white" onClick={()=>setExpandedPhoto(null)}><X size={20}/></button><img src={expandedPhoto.url} alt="Maintenance attachment" referrerPolicy="no-referrer" className="max-h-[80dvh] max-w-full rounded-lg object-contain" onClick={e=>e.stopPropagation()}/></div>:null}
         </div>
       ) : null}
       </div>
     </ConsumerShell>
+    {contextReady&&activeContext.home_id?<OyiConversationWorkspace key={activeContext.contextKey+":"+view+":"+(askTarget||"all")} embedded embeddedModule="maintenance" selectedMaintenanceId={askTarget}/>:null}</div>
+    </PhysicalWorkspaceChrome>
   );
 }

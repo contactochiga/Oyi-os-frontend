@@ -34,7 +34,7 @@ function assertNotIncludes(file, needle, label = needle) {
   }
 }
 
-const PAGE = "src/app/services/page.tsx";
+const PAGE = "src/app/wallet/WalletServiceWorkflows.tsx";
 const SERVICE = "src/services/servicesService.ts";
 
 // The old hard-coded "only electricity can ever transact" gate must be

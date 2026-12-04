@@ -190,6 +190,7 @@ export default function DeviceIntegrationsPage() {
           <button type="button" onClick={() => void refreshWatch()} disabled={watchBusy} className="rounded-full border border-white/[0.09] bg-white/[0.04] px-3 py-2 text-xs text-white/68 disabled:opacity-45">Refresh status</button>
         </div>
         {watchMessage ? <p className="mt-2 text-xs leading-5 text-white/48">{watchMessage}</p> : null}
+        <button type="button" onClick={() => router.push("/watch")} className="mt-3 rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs text-sky-100">Open Watch</button>
       </section>
     </ConsumerShell>
   );

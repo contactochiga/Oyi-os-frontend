@@ -102,6 +102,7 @@ export type CommunityComment = {
 };
 
 export type CommunityUploadPayload = {
+  estateId?: string;
   base64: string;
   mime: string;
   filename?: string;
