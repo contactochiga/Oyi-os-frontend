@@ -290,7 +290,7 @@ export default function ScenesPage() {
       setDevices(nextDevices);
       if(tab==="automations"){const cap=await sceneService.automationCapabilities();if(cap.scope?.home_id!==homeId||cap.scope?.estate_id!==estateId) throw new Error("Automation capability context mismatch");setCapabilities(cap);}
     } catch (err: any) {
-      setError(err?.response?.data?.error || err?.message || "Unable to load scenes right now.");
+      setError(tab==="automations" && err?.response?.status===404 ? "Automation capabilities are not available on the connected server yet. Saved rules cannot be safely managed until the server is updated." : "Unable to load this workspace. Refresh to try again.");
     } finally {
       setLoading(false);
     }
@@ -405,17 +405,19 @@ export default function ScenesPage() {
             {tab === "automations" ? automationNav(true) : <div className="md:hidden flex gap-3 text-xs"><a href="/spaces">Spaces</a><a href="/devices">Devices</a><a href="/devices/integrations">Integrations</a><a href="/automation">Automation</a></div>}
             <header><h1 className="text-[25px] font-semibold tracking-tight">{tab === "scenes" ? "Scenes" : "Automation"}</h1><p className="mt-1 text-xs text-white/55">{tab === "scenes" ? "Create experiences across your home." : "Manage scheduled routines for your home."}</p></header>
             {tab === "automations" && automationView === "overview" ? <section className="grid grid-cols-3 gap-3">{[["Active",automations.filter(a=>a.enabled).length],["Paused",automations.filter(a=>!a.enabled).length],["Saved",automations.length]].map(([label,count])=><div key={label} className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><p className="text-xs text-white/55">{label}</p><p className="mt-1 text-xl">{loading||error?"—":count}</p></div>)}</section>:null}
-            {tab === "automations" && automationView === "history" ? <section className="rounded-2xl border border-white/10 p-4"><h2 className="text-sm font-semibold">Execution history</h2><p className="mt-1 text-xs text-white/55">Select an automation to inspect its recorded runs.</p>{automations.map(a=><button key={a.id} type="button" onClick={()=>void openAutomationHistory(a)} className="mt-2 block w-full rounded-xl bg-white/5 p-3 text-left text-sm">{a.name} · {a.last_run_status||"No recorded run"}</button>)}</section>:null}
-            <button type="button" disabled={!contextReady || !homeId || loading || (tab==="automations" && !capabilities)} onClick={() => setPresentation({ mode: "editor", tab, scene: null, template: null })} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-semibold text-black shadow-[0_16px_40px_rgba(255,255,255,0.1)] active:scale-[0.99] md:w-auto">
+            {error ? <p role="alert" className="rounded-xl border border-amber-300/20 p-3 text-xs text-amber-100">{error}</p> : null}
+            {tab === "automations" && automationView === "history" ? <section className="rounded-2xl border border-white/10 p-4"><h2 className="text-sm font-semibold">Execution history</h2><p className="mt-1 text-xs text-white/55">Select an automation to inspect its recorded runs.</p>{!loading&&!error&&!automations.length?<p className="mt-3 text-xs text-white/50">No saved automations to inspect.</p>:null}{!error&&automations.map(a=><button key={a.id} type="button" onClick={()=>void openAutomationHistory(a)} className="mt-2 block w-full rounded-xl bg-white/5 p-3 text-left text-sm">{a.name} · {a.last_run_status||"No recorded run"}</button>)}</section>:null}
+            {tab==="scenes" || automationView!=="history" ? <button type="button" disabled={!contextReady || !homeId || loading || (tab==="automations" && !capabilities)} onClick={() => setPresentation({ mode: "editor", tab, scene: null, template: null })} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-semibold text-black shadow-[0_16px_40px_rgba(255,255,255,0.1)] active:scale-[0.99] md:w-auto">
               <Plus className="h-4 w-4" /> Create {tab === "scenes" ? "scene" : "automation"}
-            </button>
-            <section className="mt-5">
+            </button>:null}
+            {tab==="automations"&&automationView==="overview"&&!error&&!loading?<section className="rounded-xl border border-white/10 p-4"><h2 className="text-sm font-semibold">Your routines</h2><p className="mt-1 text-xs text-white/50">Review saved rules and their next scheduled executions.</p><button className="mt-3 text-sm text-sky-200" onClick={()=>setAutomationView("rules")}>View my automations</button></section>:null}
+            {tab==="scenes" || automationView==="rules" ? <section className="mt-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[17px] font-semibold tracking-[-0.04em]">{tab === "scenes" ? "Your scenes" : "Automations"}</h2>
-                <span className="text-[11px] text-white/34">{items.length} saved</span>
+                <span className="text-[11px] text-white/34">{error||loading?"—":items.length} saved</span>
               </div>
-              {error ? <p className="mt-3 rounded-[18px] border border-red-300/14 bg-red-500/[0.06] p-3 text-xs text-red-100">{error}</p> : null}
-              {loading ? <Empty title="Loading..." body="Syncing your living environment." /> : items.length ? (
+              
+              {error ? <Empty title="Workspace unavailable" body="Refresh when the connection is available." /> : loading ? <Empty title="Loading..." body="Syncing your living environment." /> : items.length ? (
                 <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {items.map((item) => {
                     const running = presentation.mode === "running" && presentation.sceneId === item.id;
@@ -488,7 +490,7 @@ export default function ScenesPage() {
                   ) : null}
                 </div>
               ) : null}
-            </section>
+            </section>:null}
           </div>
         </ConsumerShell>
         {presentation.mode === "editor" || presentation.mode === "saving" ? (
