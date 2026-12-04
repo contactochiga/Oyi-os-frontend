@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Bell, Activity, Check, Settings2 } from "lucide-react";
+import { Bell, Activity, Check, Settings2, ChevronRight } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { consumerNotificationDestination } from "@/lib/consumerNotificationDestination";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
@@ -18,10 +20,12 @@ export default function NotificationsPage() {
 }
 
 function NotificationCenter() {
+  const router = useRouter();
   const context = useActiveContext();
   const { user } = useAuth();
   const [tab, setTab] = useState<"notifications" | "activity" | "preferences">("notifications");
-  const [unread, setUnread] = useState(false);
+  const [filter, setFilter] = useState<"all" | "unread" | "attention">("all");
+  const visible = (item: AppNotification) => filter === "all" || (filter === "unread" ? isUnreadNotification(item) : item.routing?.attention_eligible === true);
   const [items, setItems] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -69,13 +73,14 @@ function NotificationCenter() {
         {([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity},{key:"preferences",label:"Preferences",Icon:Settings2}] as const).map(({key,label,Icon}) => <button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${tab===key?"border-sky-400/70 bg-sky-400/10 text-sky-200":"border-white/10 text-white/60"}`}><Icon size={16}/>{label}</button>)}
       </div>
       {tab==="activity" ? <ActivityContent/> : tab==="preferences" ? <NotificationPreferences/> : <>
-        <div className="flex gap-2">{[false,true].map(value=><button key={String(value)} type="button" aria-pressed={unread===value} onClick={()=>setUnread(value)} className={`rounded-full px-3 py-1.5 text-xs ${unread===value?"bg-sky-400/10 text-sky-200":"text-white/50"}`}>{value?"Unread":"All"}</button>)}</div>
+        <div className="flex gap-2">{(["all","unread","attention"] as const).map(value=><button key={value} type="button" aria-pressed={filter===value} onClick={()=>setFilter(value)} className={`rounded-full px-3 py-1.5 text-xs ${filter===value?"bg-sky-400/10 text-sky-200":"text-white/50"}`}>{value==="attention"?"Needs attention":value==="unread"?"Unread":"All"}</button>)}</div>
         {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
         {loading || !context.ready ? <p className="text-sm text-white/50">Syncing notifications…</p> : null}
-        {!loading && context.ready && !error && !items.filter(item=>!unread||isUnreadNotification(item)).length && <p className="py-8 text-center text-sm text-white/50">No {unread?"unread ":""}notifications.</p>}
-        {context.ready && items.filter(item=>!unread||isUnreadNotification(item)).map(item=><article key={item.id} className="flex items-start gap-3 rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-4">
+        {!loading && context.ready && !error && !items.filter(visible).length && <p className="py-8 text-center text-sm text-white/50">No {filter==="unread"?"unread ":filter==="attention"?"attention-required ":""}notifications.</p>}
+        {context.ready && items.filter(visible).map(item=><article key={item.id} className="flex items-start gap-3 rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-4">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><Bell size={16}/></span>
           <div className="min-w-0 flex-1"><div className="text-sm font-semibold text-white">{item.title}</div><p className="mt-1 whitespace-pre-wrap break-words text-xs text-white/60">{item.message}</p><p className="mt-2 text-[11px] text-white/40">{new Date(item.created_at).toLocaleString()}</p></div>
+          {consumerNotificationDestination(item) ? <button type="button" aria-label="Open related item" onClick={()=>{const href=consumerNotificationDestination(item);if(context.ready&&href)router.push(href);}} className="rounded-full p-2 text-white/60"><ChevronRight size={16}/></button> : null}
           {isUnreadNotification(item) ? <button type="button" disabled={pending!==null} aria-label="Mark as read" onClick={()=>void read(item)} className="rounded-full p-2 text-sky-200 disabled:opacity-40"><Check size={16}/></button> : null}
         </article>)}
       </>}
