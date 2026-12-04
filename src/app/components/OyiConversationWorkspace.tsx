@@ -1472,8 +1472,10 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   );
   function reviewAutomationSuggestion(message:AiMessage){
     const draft=message.automation_suggestion;
+    const expiry=typeof draft?.expires_at==="number"?draft.expires_at:Date.parse(String(draft?.expires_at||""));
+    if(!Number.isFinite(expiry)||expiry<=Date.now()){setTargetError("This suggestion has expired. Ask Oyi to generate a new one.");return;}
     if(!draft||!user?.id||draft.home_id!==activeContext.home_id||draft.estate_id!==activeContext.estate_id||activeContext.switching)return;
-    try{sessionStorage.setItem("oyi:automation-review",JSON.stringify({actor_id:user.id,home_id:draft.home_id,estate_id:draft.estate_id,expires_at:Date.now()+600000,proposal:draft.proposal}));window.location.assign("/automation?review=1");}catch{setTargetError("Could not open the suggestion review. Nothing was saved.");}
+    try{sessionStorage.setItem("oyi:automation-review",JSON.stringify({actor_id:user.id,home_id:draft.home_id,estate_id:draft.estate_id,expires_at:expiry,proposal:draft.proposal}));window.location.assign("/automation?review=1");}catch{setTargetError("Could not open the suggestion review. Nothing was saved.");}
   }
   const renderMessage = (message: AiMessage) => {
     const displayContent = message.role === "assistant" && desktop && /^I understand the request, but Oyi does not have an enabled governed capability for it on this surface yet\.?$/i.test(message.content.trim()) ? "I can’t help with that request just yet." : message.content;
