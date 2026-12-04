@@ -11,7 +11,7 @@ import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import { normalizeRuntimeContract } from "@/lib/deviceRuntimeContract";
 import { deviceService } from "@/services/deviceService";
-import { sceneService, type ConsumerAutomation, type ConsumerScene, type SceneAction, type SceneRunResult, type SceneValidationIssue } from "@/services/sceneService";
+import { sceneService, type AutomationCapabilities, type ConsumerAutomation, type ConsumerScene, type SceneAction, type SceneRunResult, type SceneValidationIssue } from "@/services/sceneService";
 
 type Tab = "scenes" | "automations";
 type AnyDevice = Record<string, any>;
@@ -265,9 +265,11 @@ export default function ScenesPage() {
   const [presentation, setPresentation] = useState<ScenePresentation>({ mode: "list" });
   const [deletingItem, setDeletingItem] = useState<ConsumerScene | ConsumerAutomation | null>(null);
   const [ideasOpen, setIdeasOpen] = useState(false);
+  const [capabilities,setCapabilities]=useState<AutomationCapabilities|null>(null);
   const [automationView,setAutomationView]=useState<"overview"|"rules"|"history">("overview");
 
   async function refresh() {
+    setCapabilities(null);
     if (!contextReady || !estateId || !homeId) {
       setScenes([]);
       setAutomations([]);
@@ -286,6 +288,7 @@ export default function ScenesPage() {
       setScenes(nextScenes);
       setAutomations(nextAutomations);
       setDevices(nextDevices);
+      if(tab==="automations"){const cap=await sceneService.automationCapabilities();if(cap.scope?.home_id!==homeId||cap.scope?.estate_id!==estateId) throw new Error("Automation capability context mismatch");setCapabilities(cap);}
     } catch (err: any) {
       setError(err?.response?.data?.error || err?.message || "Unable to load scenes right now.");
     } finally {
@@ -337,6 +340,7 @@ export default function ScenesPage() {
   }
 
   async function toggleAutomation(automation: ConsumerAutomation) {
+    if(!automation.enabled && (!capabilities || !window.confirm("Activate this rule? It will execute real device actions automatically."))) return;
     setError("");
     try {
       await sceneService.updateAutomation(automation.id, { enabled: !automation.enabled });
@@ -348,6 +352,7 @@ export default function ScenesPage() {
 
   async function testAutomation(automation: ConsumerAutomation) {
     if (presentation.mode === "testing" && presentation.automationId === automation.id) return;
+    if(!capabilities || !window.confirm("Test this rule now? This executes real device actions, not a simulation.")) return;
     setPresentation({ mode: "testing", automationId: automation.id });
     setError("");
     try {
@@ -401,7 +406,7 @@ export default function ScenesPage() {
             <header><h1 className="text-[25px] font-semibold tracking-tight">{tab === "scenes" ? "Scenes" : "Automation"}</h1><p className="mt-1 text-xs text-white/55">{tab === "scenes" ? "Create experiences across your home." : "Manage scheduled routines for your home."}</p></header>
             {tab === "automations" && automationView === "overview" ? <section className="grid grid-cols-3 gap-3">{[["Active",automations.filter(a=>a.enabled).length],["Paused",automations.filter(a=>!a.enabled).length],["Saved",automations.length]].map(([label,count])=><div key={label} className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><p className="text-xs text-white/55">{label}</p><p className="mt-1 text-xl">{loading||error?"—":count}</p></div>)}</section>:null}
             {tab === "automations" && automationView === "history" ? <section className="rounded-2xl border border-white/10 p-4"><h2 className="text-sm font-semibold">Execution history</h2><p className="mt-1 text-xs text-white/55">Select an automation to inspect its recorded runs.</p>{automations.map(a=><button key={a.id} type="button" onClick={()=>void openAutomationHistory(a)} className="mt-2 block w-full rounded-xl bg-white/5 p-3 text-left text-sm">{a.name} · {a.last_run_status||"No recorded run"}</button>)}</section>:null}
-            <button type="button" disabled={!contextReady || !homeId || loading} onClick={() => setPresentation({ mode: "editor", tab, scene: null, template: null })} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-semibold text-black shadow-[0_16px_40px_rgba(255,255,255,0.1)] active:scale-[0.99] md:w-auto">
+            <button type="button" disabled={!contextReady || !homeId || loading || (tab==="automations" && !capabilities)} onClick={() => setPresentation({ mode: "editor", tab, scene: null, template: null })} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-semibold text-black shadow-[0_16px_40px_rgba(255,255,255,0.1)] active:scale-[0.99] md:w-auto">
               <Plus className="h-4 w-4" /> Create {tab === "scenes" ? "scene" : "automation"}
             </button>
             <section className="mt-5">
@@ -490,6 +495,7 @@ export default function ScenesPage() {
           <SceneEditor
             mode={presentation}
             devices={devices}
+            capabilities={capabilities}
             onCancel={returnToList}
             refreshDevices={refreshRuntimeDevicesForSceneSave}
             onSave={async (input) => {
@@ -501,8 +507,8 @@ export default function ScenesPage() {
                   if (editing?.id) await sceneService.updateScene(editing.id, { name: input.name, description: input.description, actions: input.actions });
                   else await sceneService.createScene({ name: input.name, description: input.description, actions: input.actions });
                 } else {
-                  if (editing?.id) await sceneService.updateAutomation(editing.id, { name: input.name, trigger: input.trigger, actions: input.actions });
-                  else await sceneService.createAutomation({ name: input.name, trigger: input.trigger, condition: {}, actions: input.actions, enabled: false });
+                  if (editing?.id) await sceneService.updateAutomation(editing.id, { name: input.name, trigger: input.trigger, ...(input.condition===undefined?{}:{condition:input.condition}), actions: input.actions });
+                  else await sceneService.createAutomation({ name: input.name, trigger: input.trigger, condition: input.condition || {}, actions: input.actions, enabled: false });
                 }
                 await refresh();
                 returnToList();
@@ -561,7 +567,7 @@ function Empty({ title, body }: { title: string; body: string }) {
   );
 }
 
-function SceneEditor({ mode, devices, onCancel, onSave, refreshDevices }: { mode: Extract<ScenePresentation, { mode: "editor" | "saving" }>; devices: AnyDevice[]; onCancel: () => void; onSave: (input: { tab: Tab; name: string; description: string; trigger: Record<string, any>; actions: SceneAction[] }) => Promise<void>; refreshDevices: () => Promise<AnyDevice[]> }) {
+function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDevices }: { mode: Extract<ScenePresentation, { mode: "editor" | "saving" }>; devices: AnyDevice[]; capabilities: AutomationCapabilities|null; onCancel: () => void; onSave: (input: { tab: Tab; name: string; description: string; trigger: Record<string, any>; condition?: Record<string,any>; actions: SceneAction[] }) => Promise<void>; refreshDevices: () => Promise<AnyDevice[]> }) {
   const initial = mode.mode === "editor" ? mode.scene : null;
   const template = mode.mode === "editor" ? mode.template : null;
   const initialDeviceId = mode.mode === "editor" ? mode.initialDeviceId : "";
@@ -573,6 +579,14 @@ function SceneEditor({ mode, devices, onCancel, onSave, refreshDevices }: { mode
   const [name, setName] = useState(initial?.name || template?.name || "");
   const [description, setDescription] = useState((initial as ConsumerScene | null)?.description || template?.description || "");
   const [trigger, setTrigger] = useState<AutomationSchedule>(() => normalizeAutomationSchedule((initial as ConsumerAutomation | null)?.trigger || null));
+  const originalCondition=(initial as ConsumerAutomation|null)?.condition;
+  const [condition,setCondition]=useState<Record<string,any>|undefined>(undefined);
+  const effectiveCondition=condition??originalCondition??{};
+  const conditionSupported=capabilities?.conditions.some(c=>c.type==="time_window")===true;
+  const scheduleTypes=capabilities?.triggers.find(t=>t.type==="schedule")?.schedule_types||[];
+  const validWindow=effectiveCondition.type!=="time_window" || (/^([01]\\d|2[0-3]):[0-5]\\d$/.test(effectiveCondition.start||"") && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(effectiveCondition.end||"") && effectiveCondition.start!==effectiveCondition.end);
+  const conditionValid=Object.keys(effectiveCondition).length===0 || (conditionSupported && effectiveCondition.type==="time_window" && validWindow);
+  const ruleReady=tab==="scenes" || (!!capabilities && scheduleTypes.includes(trigger.schedule_type) && conditionValid && capabilities.actions.some(a=>a.type==="device_command"));
   const [expandedDeviceId, setExpandedDeviceId] = useState<string>("");
   const [actionSelections, setActionSelections] = useState<Record<string, ActionSelection>>(() => {
     const next: Record<string, ActionSelection> = {};
@@ -627,7 +641,7 @@ function SceneEditor({ mode, devices, onCancel, onSave, refreshDevices }: { mode
     command_code: selection.command_code,
   })), [actionSelections]);
   const currentSignature = JSON.stringify({ name, description, trigger, actions });
-  const dirty = currentSignature !== initialSignature;
+  const dirty = condition!==undefined || currentSignature !== initialSignature;
   const deviceModels = useMemo<DeviceSceneModel[]>(() => editorDevices.map((device) => ({
     device,
     id: deviceId(device),
@@ -669,7 +683,7 @@ function SceneEditor({ mode, devices, onCancel, onSave, refreshDevices }: { mode
   }, []);
   const invalidSelections = useMemo(() => invalidSelectionsFor(actionSelections, modelById, validationIssue), [actionSelections, invalidSelectionsFor, modelById, validationIssue]);
   const invalidSaveReason = Array.from(invalidSelections.values())[0] || "";
-  const canSave = Boolean(name.trim() && actions.length && !saving && !checkingCapabilities && invalidSelections.size === 0);
+  const canSave = Boolean(name.trim() && actions.length && !saving && !checkingCapabilities && invalidSelections.size === 0 && ruleReady);
   const saveReason = !name.trim() ? "Add a scene name." : !actions.length ? "Select at least one device action." : invalidSaveReason;
 
   const selectedActionCount = actions.length;
@@ -727,7 +741,7 @@ function SceneEditor({ mode, devices, onCancel, onSave, refreshDevices }: { mode
   }
 
   async function submitSave() {
-    if (!name.trim() || !actions.length || saving || checkingCapabilities) return;
+    if (!name.trim() || !actions.length || saving || checkingCapabilities || !ruleReady) return;
     setCheckingCapabilities(true);
     try {
       const latestDevices = await refreshDevices();
@@ -740,7 +754,7 @@ function SceneEditor({ mode, devices, onCancel, onSave, refreshDevices }: { mode
       })).filter((item) => item.id).map((item) => [item.id, item]));
       const latestInvalid = invalidSelectionsFor(actionSelections, latestModels, null);
       if (latestInvalid.size) return;
-      await onSave({ tab, name: name.trim(), description: description.trim(), trigger, actions });
+      await onSave({ tab, name: name.trim(), description: description.trim(), trigger, condition, actions });
     } finally {
       setCheckingCapabilities(false);
     }
@@ -775,9 +789,9 @@ function SceneEditor({ mode, devices, onCancel, onSave, refreshDevices }: { mode
                   if (schedule_type === "weekdays") return { type: "schedule", schedule_type, local_time: current.local_time || "07:30", weekdays: current.weekdays || [1, 2, 3, 4, 5], timezone: current.timezone || "Africa/Lagos" };
                   return { type: "schedule", schedule_type: "daily", local_time: current.local_time || "07:30", timezone: current.timezone || "Africa/Lagos" };
                 })} className="h-10 w-full rounded-[14px] border border-white/[0.08] bg-[#07101c] px-3 text-sm">
-                  <option value="daily">Daily</option>
-                  <option value="weekdays">Selected days</option>
-                  <option value="once">One time</option>
+                  <option value="daily" disabled={!scheduleTypes.includes("daily")}>Daily</option>
+                  <option value="weekdays" disabled={!scheduleTypes.includes("weekdays")}>Selected days</option>
+                  <option value="once" disabled={!scheduleTypes.includes("once")}>One time</option>
                 </select>
                 {trigger.schedule_type === "once" ? (
                   <input type="datetime-local" value={trigger.local_datetime || ""} onChange={(event) => setTrigger((current) => ({ ...current, local_datetime: event.target.value }))} className="h-10 w-full rounded-[14px] border border-white/[0.08] bg-white/[0.035] px-3 text-sm outline-none" />
@@ -796,7 +810,8 @@ function SceneEditor({ mode, devices, onCancel, onSave, refreshDevices }: { mode
                     })}
                   </div>
                 ) : null}
-                <div className="rounded-[14px] border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-xs text-white/46">Timezone: Africa/Lagos</div>
+                <div className="rounded-[14px] border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-xs text-white/46">Timezone: {trigger.timezone}</div>
+                {conditionSupported?<div className="space-y-2 rounded-xl border border-white/10 p-3"><label className="flex gap-2 text-sm"><input type="checkbox" checked={effectiveCondition.type==="time_window"} onChange={e=>setCondition(e.target.checked?{type:"time_window",start:"06:00",end:"22:00",timezone:trigger.timezone}:{})}/>Only run within a time window</label>{effectiveCondition.type==="time_window"?<div className="grid grid-cols-2 gap-2">{(["start","end"] as const).map(key=><label key={key} className="text-xs">{key}<input type="time" value={effectiveCondition[key]||""} onChange={e=>setCondition({...effectiveCondition,[key]:e.target.value,timezone:trigger.timezone})} className="block w-full bg-[#07101c] p-2"/></label>)}</div>:null}{!conditionValid?<p className="text-xs text-amber-200">Unsupported or invalid condition. Existing conditions are preserved; review before saving.</p>:null}</div>:null}
               </div>
             ) : null}
           </section>
@@ -885,7 +900,7 @@ function SceneEditor({ mode, devices, onCancel, onSave, refreshDevices }: { mode
               </section>
             ) : null}
           </div>
-          {tab === "automations" ? <p className="mt-4 text-xs leading-5 text-emerald-100/58">Scheduled automations use Runtime V2 and can be tested manually before the next run.</p> : null}
+          {tab === "automations" ? <p className="mt-4 text-xs leading-5 text-emerald-100/58">Scheduled automations use Runtime V2. New rules are paused. Manual tests execute real actions.</p> : null}
         </div>
       </main>
       <footer className="relative z-10 shrink-0 border-t border-white/[0.055] bg-[#02060b]/92 px-5 pt-3 backdrop-blur-xl" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 14px)" }}>
