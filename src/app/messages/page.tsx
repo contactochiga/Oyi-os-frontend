@@ -56,6 +56,12 @@ function wasReadByPeer(message: ChatMessage, peerLastReadAt?: string | null) {
 
 export default function MessagesPage() {
   const { user } = useAuth();
+  const context = useActiveContext();
+  return <MessagesWorkspace key={String(user?.id || "") + ":" + context.contextKey + ":" + String(context.ready)} />;
+}
+
+function MessagesWorkspace() {
+  const { user } = useAuth();
   const activeContext = useActiveContext();
   const contextReady = activeContext.ready;
   const activeContextKeyRef = useRef(activeContext.contextKey);
@@ -89,11 +95,23 @@ export default function MessagesPage() {
   const [chatViewportHeight, setChatViewportHeight] = useState<number | null>(null);
   const latestAwareness = useRuntimeIntelligenceStore((state) => state.latestAwareness);
 
+  const threadRef = useRef<string | null>(null);
+  const sendLock = useRef(false);
+  const uploadLock = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  function selectThread(thread: InboxThread | null) {
+    if (threadRef.current === (thread?.id || null)) return;
+    threadRef.current = thread?.id || null;
+    setActiveThread(thread);
+    setMessages([]); setPeerLastReadAt(null); setCompose(""); setPendingAttachment(null); setErr(null);
+  }
+
   async function loadInbox() {
     if (!contextReady) return;
     const contextKey = activeContext.contextKey;
     const list = await messagesService.listInbox(scope);
-    if (contextKey !== activeContextKeyRef.current) return;
+    if (!alive.current || contextKey !== activeContextKeyRef.current) return;
     if ((list as any)?.error) {
       setErr(String((list as any).error));
       return;
@@ -105,7 +123,7 @@ export default function MessagesPage() {
     if (!contextReady) return;
     const contextKey = activeContext.contextKey;
     const list = await messagesService.listResidents(q, scope);
-    if (contextKey !== activeContextKeyRef.current) return;
+    if (!alive.current || contextKey !== activeContextKeyRef.current) return;
     if ((list as any)?.error) {
       setErr(String((list as any).error));
       return;
@@ -121,7 +139,8 @@ export default function MessagesPage() {
     }
     const contextKey = activeContext.contextKey;
     const res = await messagesService.listMessages(thread.id, undefined, 80, scope);
-    if (contextKey !== activeContextKeyRef.current) return;
+    if (!alive.current || contextKey !== activeContextKeyRef.current) return;
+    if (threadRef.current !== thread.id) return;
     if ((res as any)?.error) {
       setErr(String((res as any).error));
       return;
@@ -137,18 +156,18 @@ export default function MessagesPage() {
     setErr(null);
     const contextKey = activeContext.contextKey;
     const res: any = await messagesService.createOrGetDirectThread(peerId, scope);
-    if (contextKey !== activeContextKeyRef.current) return;
+    if (!alive.current || contextKey !== activeContextKeyRef.current) return;
     if (res?.error) {
       setErr(String(res.error));
       return;
     }
     await loadInbox();
     const inbox = await messagesService.listInbox(scope);
-    if (contextKey !== activeContextKeyRef.current) return;
+    if (!alive.current || contextKey !== activeContextKeyRef.current) return;
     setThreads(Array.isArray(inbox) ? inbox : []);
     const found = (inbox || []).find((t) => String(t.id) === String(res?.thread?.id));
     if (found) {
-      setActiveThread(found);
+      selectThread(found);
       setView("chat");
     }
     setShowPeople(false);
@@ -158,7 +177,7 @@ export default function MessagesPage() {
     if (!contextReady) {
       setThreads([]);
       setResidents([]);
-      setActiveThread(null);
+      selectThread(null);
       setMessages([]);
       setPeerLastReadAt(null);
       setLoading(activeContext.loading || activeContext.switching);
@@ -179,7 +198,7 @@ export default function MessagesPage() {
     activeContextKeyRef.current = activeContext.contextKey;
     setThreads([]);
     setResidents([]);
-    setActiveThread(null);
+    selectThread(null);
     setMessages([]);
     setPeerLastReadAt(null);
     setErr(null);
@@ -219,7 +238,7 @@ export default function MessagesPage() {
     if (!threadId || !threads.length) return;
     const found = threads.find((thread) => String(thread.id) === threadId);
     if (found) {
-      setActiveThread(found);
+      selectThread(found);
       setView("chat");
     }
   }, [threads]);
@@ -235,9 +254,9 @@ export default function MessagesPage() {
     if (!socket || !contextReady) return;
 
     const onDm = (message: ChatMessage) => {
-      if (!message?.thread_id) return;
+      if (!alive.current || !message?.thread_id) return;
       const threadId = String(message.thread_id);
-      if (threadId === String(activeThread?.id || "")) {
+      if (threadId === threadRef.current && threadId === String(activeThread?.id || "")) {
         setMessages((prev) => {
           if (prev.some((item) => String(item.id) === String(message.id))) return prev;
           return [...prev, message];
@@ -324,9 +343,11 @@ export default function MessagesPage() {
       : undefined;
 
   async function send() {
-    if (!activeThread?.id) return;
+    if (!contextReady || !activeThread?.id || sendLock.current || uploadLock.current) return;
+    const threadId = activeThread.id;
     const text = compose.trim();
     if (!text && !pendingAttachment) return;
+    sendLock.current = true;
     setSending(true);
     setErr(null);
     const res: any = pendingAttachment
@@ -341,7 +362,10 @@ export default function MessagesPage() {
           ...scope,
         })
       : await messagesService.sendMessage(activeThread.id, text, scope);
+    sendLock.current = false;
+    if (!alive.current) return;
     setSending(false);
+    if (threadRef.current !== threadId) return;
     if (res?.error) {
       setErr(String(res.error));
       return;
@@ -365,7 +389,9 @@ export default function MessagesPage() {
 
   async function onPickMedia(files: FileList | null) {
     const file = files?.[0];
-    if (!file) return;
+    if (!file || !contextReady || !activeThread?.id || uploadLock.current || sendLock.current) return;
+    const threadId = activeThread.id;
+    uploadLock.current = true;
     setUploadingMedia(true);
     setErr(null);
     try {
@@ -376,6 +402,7 @@ export default function MessagesPage() {
         filename: file.name,
         mediaType,
       });
+      if (!alive.current || threadRef.current !== threadId) return;
       if (uploaded?.error || !uploaded?.url) {
         setErr(String(uploaded?.error || "Failed to upload media"));
         return;
@@ -384,7 +411,8 @@ export default function MessagesPage() {
     } catch (e: any) {
       setErr(e?.message || "Failed to upload media");
     } finally {
-      setUploadingMedia(false);
+      uploadLock.current = false;
+      if (alive.current) setUploadingMedia(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
@@ -447,7 +475,7 @@ export default function MessagesPage() {
           <button
             type="button"
             onClick={() => void send()}
-            disabled={sending || (!compose.trim() && !pendingAttachment)}
+            disabled={sending || uploadingMedia || !contextReady || (!compose.trim() && !pendingAttachment)}
             className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition ${
               sending || (!compose.trim() && !pendingAttachment) ? "bg-white/[0.05] text-white/35" : "bg-white text-black"
             }`}
@@ -539,7 +567,7 @@ export default function MessagesPage() {
                 key={t.id}
                 type="button"
                 onClick={() => {
-                  setActiveThread(t);
+                  selectThread(t);
                   setView("chat");
                 }}
                 className="flex w-full items-center gap-3 py-3 text-left transition hover:bg-white/[0.03]"
@@ -582,7 +610,7 @@ export default function MessagesPage() {
           <div className="flex items-center gap-3 border-b border-white/[0.07] pb-3">
             <button
               type="button"
-              onClick={() => setView("list")}
+              onClick={() => { selectThread(null); setView("list"); }}
               className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/72 transition hover:bg-white/[0.06]"
               aria-label="Back"
             >
@@ -619,7 +647,7 @@ export default function MessagesPage() {
                     <div
                       className={`max-w-[82%] rounded-[24px] px-3.5 py-2.5 shadow-[0_12px_28px_rgba(0,0,0,0.18)] ${
                         mine
-                          ? "bg-emerald-500/20 text-emerald-50 border border-emerald-400/20 rounded-br-[8px]"
+                          ? "bg-sky-500/15 text-sky-50 border border-sky-400/20 rounded-br-[8px]"
                           : "bg-black/30 text-white border border-white/10 rounded-bl-[8px]"
                       }`}
                     >
@@ -633,7 +661,7 @@ export default function MessagesPage() {
                         </div>
                       ) : null}
                       {m.body ? <div className="text-sm whitespace-pre-wrap break-words">{m.body}</div> : null}
-                      <div className={`mt-1.5 flex items-center gap-1 text-[10px] ${mine ? "justify-end text-emerald-100/65" : "justify-end text-white/45"}`}>
+                      <div className={`mt-1.5 flex items-center gap-1 text-[10px] ${mine ? "justify-end text-sky-100/65" : "justify-end text-white/45"}`}>
                         <span>{shortTime(m.created_at)}</span>
                         {mine ? (
                           readByPeer ? (
