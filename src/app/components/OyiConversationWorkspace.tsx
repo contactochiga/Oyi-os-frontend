@@ -515,8 +515,8 @@ function ActionLifecycleCard({ execution, hasConfirmationPrompt = false }: { exe
   if (truthView) {
     const canonicalAction = execution?.action;
     const operation = String(canonicalAction?.requested_operation || "");
-    const verifiedLabel = ({ "maintenance.appointment.confirm": "Appointment confirmed", "maintenance.appointment.reschedule": "Rescheduling requested", "maintenance.review.verify": "Resolution confirmed", "maintenance.review.reopen": "Maintenance request reopened" } as Record<string, string>)[operation];
-    return <div className="mt-3">{canonicalAction?.status === "confirmed" && verifiedLabel ? <p className="mb-2 flex items-center gap-2 text-sm font-medium text-emerald-200"><Check className="h-4 w-4" />{verifiedLabel}</p> : null}<OyiActionResult view={truthView} showTerminalNote /></div>;
+    const verifiedLabel = ({ "maintenance.request.create": "Maintenance request submitted", "maintenance.appointment.confirm": "Appointment confirmed", "maintenance.appointment.reschedule": "Rescheduling requested", "maintenance.review.verify": "Resolution confirmed", "maintenance.review.reopen": "Maintenance request reopened" } as Record<string, string>)[operation];
+    return <div className="mt-3">{canonicalAction?.status === "confirmed" && verifiedLabel ? <p className="mb-2 flex items-center gap-2 text-sm font-medium text-emerald-200"><Check className="h-4 w-4" />{verifiedLabel}</p> : null}<OyiActionResult view={verifiedLabel && truthView.verified ? { ...truthView, headline: verifiedLabel, detail: "Oyi verified the updated maintenance record." } : truthView} showTerminalNote /></div>;
   }
   const action = execution?.action && typeof execution.action === "object" ? execution.action as Record<string, any> : null;
   const workflow = execution?.workflow && typeof execution.workflow === "object" ? execution.workflow as Record<string, any> : null;
@@ -649,9 +649,14 @@ function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation
   const referenceId = String(confirmation?.workflow_id || confirmation?.action_id || confirmation?.ledger_id || confirmation?.id || confirmation?.command_id || "");
   // Shared proposal primitive: approval, never verification.
   const { proposal, targetLabel } = confirmationProposal(confirmation);
+  const safeLabel = (value: unknown, fallback: string) => typeof value === "string" && value.trim() && value.length <= 80 && !containsInternalConversationText(value) ? value.trim() : fallback;
+  const confirmLabel = safeLabel(confirmation.confirm_label, "Confirm");
+  const cancelLabel = safeLabel(confirmation.cancel_label, "Cancel");
+  const title = safeLabel(confirmation.title, "");
+  const operationProposal = title && title !== proposal ? title + " — " + proposal : proposal;
   return (
     <div className="mt-3">
-      <OyiConfirmation proposal={proposal} targetLabel={targetLabel} disabled={disabled || !referenceId} onConfirm={() => onDecision(confirmation, "confirm")} onCancel={() => onDecision(confirmation, "cancel")} />
+      <OyiConfirmation proposal={operationProposal} confirmLabel={confirmLabel} cancelLabel={cancelLabel} targetLabel={targetLabel} disabled={disabled || !referenceId} onConfirm={() => onDecision(confirmation, "confirm")} onCancel={() => onDecision(confirmation, "cancel")} />
     </div>
   );
 }
@@ -1490,7 +1495,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                             />
                             <SourceLabels sources={message.sources} />
                             <SuggestedActions actions={message.suggested_actions} onOpen={(route) => router.push(route)} onTarget={openTarget} />
-                          </> : message.presentation_policy?.primary === "execution" ? (
+                          </> : (message.presentation_policy?.primary === "execution" || Boolean(actionResultView({ execution: message.execution })?.terminal)) ? (
                             // An action outcome turn: the canonical action truth is its status.
                             <ActionLifecycleCard execution={message.execution} hasConfirmationPrompt={Boolean(message.confirmations?.length)} />
                           ) : null}
