@@ -31,6 +31,7 @@ function pickError(err: any, fallback: string) {
 }
 
 export type NotificationListScope = {
+  actor_id?: string | null;
   estate_id?: string | null;
   home_id?: string | null;
   scope?: "home" | "account";
@@ -42,7 +43,7 @@ const notificationListInFlight = new Map<string, Promise<AppNotification[]>>();
  * GET /notifications
  */
 export async function listMyNotifications(scope?: NotificationListScope) {
-  const key = `${scope?.scope || (scope?.home_id ? "home" : "default")}:${scope?.estate_id || "account"}:${scope?.home_id || "all"}`;
+  const key = `${scope?.actor_id || "legacy"}:${scope?.scope || (scope?.home_id ? "home" : "default")}:${scope?.estate_id || "account"}:${scope?.home_id || "all"}`;
   const existing = notificationListInFlight.get(key);
   if (existing) return existing;
   const request = (async () => {
@@ -56,7 +57,7 @@ export async function listMyNotifications(scope?: NotificationListScope) {
     });
     if (Array.isArray(res.data)) return res.data as AppNotification[];
     if (Array.isArray(res.data?.items)) return res.data.items as AppNotification[];
-    return [];
+    return { error: "Invalid notification response" } as any;
   } catch (err: any) {
     return { error: pickError(err, "Failed to load notifications") } as any;
   }
@@ -70,9 +71,9 @@ export async function listMyNotifications(scope?: NotificationListScope) {
 /**
  * POST /notifications/read/:id
  */
-export async function markNotificationRead(id: string) {
+export async function markNotificationRead(id: string, scope?: NotificationListScope) {
   try {
-    const res = await API.post(`/notifications/read/${id}`);
+    const res = await API.post(`/notifications/read/${encodeURIComponent(id)}`, { estate_id: scope?.estate_id, home_id: scope?.home_id, scope: scope?.scope });
     return (res.data?.item || res.data) as AppNotification;
   } catch (err: any) {
     return { error: pickError(err, "Failed to mark notification as read") } as any;
@@ -83,12 +84,12 @@ export async function markNotificationRead(id: string) {
  * POST /notifications/ack/:id
  * Falls back to the legacy read endpoint if the backend has not deployed the alias yet.
  */
-export async function acknowledgeNotification(id: string) {
+export async function acknowledgeNotification(id: string, scope?: NotificationListScope) {
   try {
-    const res = await API.post(`/notifications/ack/${id}`);
+    const res = await API.post(`/notifications/ack/${encodeURIComponent(id)}`, { estate_id: scope?.estate_id, home_id: scope?.home_id, scope: scope?.scope });
     return (res.data?.item || res.data) as AppNotification;
   } catch (err: any) {
-    if (err?.response?.status === 404) return markNotificationRead(id);
+    if (!scope && err?.response?.status === 404) return markNotificationRead(id);
     return { error: pickError(err, "Failed to acknowledge notification") } as any;
   }
 }
