@@ -258,7 +258,7 @@ function responseState(resp: AiChatResponse): AiMessage["state"] {
   if ((resp.tools || []).some((tool) => tool.status === "failed")) return "action_failed";
   const executionStatus = String(resp.execution?.status || resp.execution?.final_status || "").toLowerCase();
   if (/failed|rejected|timed_out|mismatch/.test(executionStatus)) return "action_failed";
-  if (/state_confirmed|action_confirmed/.test(executionStatus) && !/read_only/.test(executionStatus)) return "action_confirmed";
+  if (executionStatus === "confirmed" || /state_confirmed|action_confirmed/.test(executionStatus) && !/read_only/.test(executionStatus)) return "action_confirmed";
   // A legacy "executed" status means the command was dispatched, not that
   // the result was verified.
   if (/executed/.test(executionStatus)) return "partial";
@@ -640,15 +640,37 @@ function NavigationTransition({ route, onStay, onContinue }: { route?: string | 
   );
 }
 
-function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation: Record<string, any>; onDecision: (confirmation: Record<string, any>, decision: "confirm" | "cancel") => void; disabled: boolean }) {
+function ConfirmationCard({ confirmation, onDecision, disabled, outcome, executing }: { confirmation: Record<string, any>; onDecision: (confirmation: Record<string, any>, decision: "confirm" | "cancel") => void; disabled: boolean; outcome?: string; executing?: boolean }) {
   const referenceId = String(confirmation?.workflow_id || confirmation?.action_id || confirmation?.ledger_id || confirmation?.id || confirmation?.command_id || "");
-  // Shared proposal primitive: approval, never verification.
   const { proposal, targetLabel } = confirmationProposal(confirmation);
-  return (
-    <div className="mt-3">
-      <OyiConfirmation proposal={proposal} targetLabel={targetLabel} disabled={disabled || !referenceId} onConfirm={() => onDecision(confirmation, "confirm")} onCancel={() => onDecision(confirmation, "cancel")} />
-    </div>
-  );
+  const governed = confirmation.type === "governed_action_confirmation";
+  if (!governed && !outcome && !executing) return <div className="mt-3"><OyiConfirmation proposal={proposal} targetLabel={targetLabel} disabled={disabled || !referenceId} onConfirm={() => onDecision(confirmation, "confirm")} onCancel={() => onDecision(confirmation, "cancel")} /></div>;
+  const expired = Boolean(confirmation.expires_at && Date.parse(confirmation.expires_at) <= Date.now());
+  const status = outcome || (executing ? "executing" : expired ? "expired" : "pending");
+  const verified = status === "confirmed";
+  const labels: Record<string,string> = {confirmed:"Successfully completed",cancelled:"Cancelled — no changes made",executing:"Executing and verifying…",expired:"Approval expired — request a fresh review",unobservable:"Accepted, but completion is not verified",provider_rejected:"Action rejected",failed:"Action failed",timed_out:"Verification timed out",superseded:"Action superseded"};
+  return <div className="mt-3 rounded-[20px] border border-white/10 bg-white/[0.035] p-4" data-action-state={status}>
+    <div className="text-xs text-white/55">Oyi action</div>
+    <div className="mt-1 text-sm font-semibold text-white">{String(confirmation.title || confirmation.label || targetLabel || "Review action")}</div>
+    {confirmation.label ? <div className="mt-2 text-xs text-white/75">{String(confirmation.label)}</div> : null}
+    {confirmation.summary ? <div className="mt-1 text-xs leading-5 text-white/65">{String(confirmation.summary)}</div> : null}
+    {status === "pending" ? <div className="mt-3 grid grid-cols-2 gap-2">
+      <button type="button" disabled={disabled || !referenceId} onClick={()=>onDecision(confirmation,"confirm")} className="rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40">{String(confirmation.confirm_label || "Confirm")}</button>
+      <button type="button" disabled={disabled || !referenceId} onClick={()=>onDecision(confirmation,"cancel")} className="rounded-xl border border-white/15 px-3 py-2.5 text-sm text-white disabled:opacity-40">{String(confirmation.cancel_label || "Cancel")}</button>
+    </div> : <div role="status" className={`mt-3 flex items-center gap-2 text-sm ${verified?"text-emerald-300":/failed|rejected|timed_out/.test(status)?"text-rose-300":"text-white/70"}`}>{verified ? <Check size={16}/> : status==="executing"?<Clock3 size={16}/>:<CircleDashed size={16}/>} {labels[status] || "Action ended — outcome not verified"}</div>}
+  </div>;
+}
+
+function actionOutcomeForConfirmation(confirmation: Record<string,any>, laterMessages: AiMessage[]) {
+  const id=String(confirmation.action_id || "");
+  if(!id)return undefined;
+  for(const message of [...laterMessages].reverse()){
+    const execution=message.execution;
+    if(String(execution?.action_id || execution?.action?.action_id || "")!==id)continue;
+    const status=String(execution?.action?.status || execution?.status || "");
+    if(terminalActionStatus(status)||status==="expired")return status;
+  }
+  return undefined;
 }
 
 type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; selectedCameraId?: string | null; selectedPostId?: string | null; selectedTransactionId?: string | null; selectedServiceId?: string | null; selectedMaintenanceId?: string | null; embeddedModule?: "security" | "visitors" | "cameras" | "community" | "wallet" | "maintenance" };
@@ -1455,6 +1477,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     </div>
   );
   const renderMessage = (message: AiMessage) => {
+    const laterMessages = messages.slice(messages.indexOf(message)+1);
     const displayContent = message.role === "assistant" && desktop && /^I understand the request, but Oyi does not have an enabled governed capability for it on this surface yet\.?$/i.test(message.content.trim()) ? "I can’t help with that request just yet." : message.content;
                   return (
                   <article key={message.id} className="oyi-reference-message" data-role={message.role}>
@@ -1491,7 +1514,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                           ) : null}
                         </>
                       ) : null}
-                      {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
+                      {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} outcome={actionOutcomeForConfirmation(confirmation,laterMessages)} executing={controlsBusy && message.confirmations?.some(c=>String(c.action_id || "")===String(activeConversation.activeWorkflow?.action_id || ""))} />) : null}
                       {message.role === "assistant" && !message.pending ? (
                         <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/[0.055] pt-2">
                           <button type="button" onClick={() => void copyResponse(displayContent)} className="grid h-7 w-7 place-items-center rounded-full text-white/30 transition hover:bg-white/[0.055] hover:text-white/72 active:scale-95" aria-label="Copy Oyi response"><Copy className="h-3.5 w-3.5" /></button>
