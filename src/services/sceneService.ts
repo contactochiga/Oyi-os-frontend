@@ -7,6 +7,8 @@ export type SceneAction = {
   action_label?: string | null;
   device_name?: string | null;
   command_code?: string | null;
+  action_type?: "registered_action";
+  action_id?: string;
 };
 export type ConsumerScene = { id: string; name: string; description?: string | null; icon?: string; mood?: string; actions: SceneAction[]; enabled?: boolean };
 export type ConsumerAutomation = {
@@ -70,12 +72,12 @@ function sanitizedScenePayload(input: { name?: string; actions?: SceneAction[] }
   };
 }
 
-export type AutomationCapabilities = { version:number; surface:"consumer"; scope:{home_id:string;estate_id:string}; triggers:Array<{type:string;schedule_types?:string[]}>; conditions:Array<{type:string}>; actions:Array<{type:string;requires:string}>; activation:string; manual_test:string };
+export type AutomationCapabilities = { version:number; surface:"consumer"; scope:{home_id:string;estate_id:string}; triggers:Array<{type:string;schedule_types?:string[];event_types?:string[]}>; conditions:Array<{type:string}>; actions:Array<{type:string;requires?:string;action_id?:string;target?:string}>; activation:string; manual_test:string };
 export const sceneService = {
   async automationCapabilities(): Promise<AutomationCapabilities> {
     const res=await API.get("/scenes/automations/capabilities");
     const data=res.data;
-    if(data?.version!==1 || data?.surface!=="consumer" || !Array.isArray(data.triggers) || !Array.isArray(data.conditions) || !Array.isArray(data.actions)) throw new Error("Automation capabilities unavailable");
+    if(![1,2].includes(data?.version) || data?.surface!=="consumer" || !Array.isArray(data.triggers) || !Array.isArray(data.conditions) || !Array.isArray(data.actions)) throw new Error("Automation capabilities unavailable");
     return data;
   },
   async listScenes(): Promise<ConsumerScene[]> {
