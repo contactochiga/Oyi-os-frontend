@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { BatteryCharging, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Film, Home, Lock, Moon, Pencil, Plane, Plus, ShieldCheck, Sparkles, SunMedium, Trash2, X, Zap } from "lucide-react";
 
-import BottomNav from "@/app/components/BottomNav";
-import LayoutWrapper from "@/app/components/LayoutWrapper";
-import MessagesInboxButton from "@/app/components/MessagesInboxButton";
+import ConsumerShell from "@/app/components/ConsumerShell";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
+import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import { normalizeRuntimeContract } from "@/lib/deviceRuntimeContract";
@@ -253,7 +253,8 @@ export default function ScenesPage() {
   const estateId = activeContext.estate_id || "";
   const homeId = activeContext.home_id || "";
   const contextReady = activeContext.ready;
-  const [tab, setTab] = useState<Tab>("scenes");
+  const pathname = usePathname();
+  const tab: Tab = pathname === "/automation" ? "automations" : "scenes";
   const [scenes, setScenes] = useState<ConsumerScene[]>([]);
   const [automations, setAutomations] = useState<ConsumerAutomation[]>([]);
   const [devices, setDevices] = useState<AnyDevice[]>([]);
@@ -299,10 +300,9 @@ export default function ScenesPage() {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const requestedTab = params.get("tab");
-    if (requestedTab === "automations") setTab("automations");
-    if (requestedTab === "scenes") setTab("scenes");
+    if (requestedTab === "automations" && pathname !== "/automation") { router.replace("/automation"); return; }
     if (params.get("create") === "scene") {
-      setTab("scenes");
+      if (pathname === "/automation") { router.replace("/scenes?"+params.toString().replace(/tab=automations&?/,"")); return; }
       setPresentation({ mode: "editor", tab: "scenes", scene: null, template: null, initialDeviceId: params.get("deviceId") || "" });
     }
   }, []);
@@ -389,37 +389,11 @@ export default function ScenesPage() {
   const sceneBlueprints = useMemo(() => SCENE_TEMPLATES.filter((template) => !configuredSceneNames.has(template.name.toLowerCase())), [configuredSceneNames]);
 
   return (
-    <LayoutWrapper>
-      <main className="fixed inset-0 overflow-hidden bg-[#02060b] text-white md:left-[108px]">
-        <div className="oyi-ambient-bg" />
-        <div className="fixed inset-x-0 z-[80] px-4 md:left-[108px]" style={{ top: "calc(8px + var(--sat))" }}>
-          <div className="mx-auto flex max-w-[430px] items-center justify-between gap-3 md:max-w-[860px] lg:max-w-[1180px] xl:max-w-[1400px]">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.03] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (typeof window !== "undefined" && window.history.length > 1) router.back();
-                    else router.push("/home");
-                  }}
-                  aria-label="Back"
-                  className="grid h-full w-full place-items-center rounded-full text-white/78 transition hover:bg-white/[0.06] hover:text-white"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-              </div>
-              <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-white">{tab === "scenes" ? "Scenes" : "Automation"}</h1>
-            </div>
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.028] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl"><MessagesInboxButton /></div>
-          </div>
-        </div>
-        <div className="relative z-10 h-full overflow-y-auto px-5 pb-[calc(104px+var(--sab))]" style={{ paddingTop: "calc(68px + var(--sat))" }}>
-          <div className="mx-auto max-w-[430px] md:max-w-[860px] lg:max-w-[1180px] xl:max-w-[1400px]">
-            <div className="mt-1 flex gap-2">
-              {(["scenes", "automations"] as Tab[]).map((key) => (
-                <button key={key} type="button" onClick={() => setTab(key)} className={`rounded-full border px-3.5 py-2 text-xs font-medium capitalize ${tab === key ? "border-sky-300/55 bg-sky-400/12 text-sky-100" : "border-white/[0.07] bg-white/[0.025] text-white/52"}`}>{key}</button>
-              ))}
-            </div>
+    <PhysicalWorkspaceChrome view={tab === "scenes" ? "Scenes" : "Automation"} switchDisabled={surfaceActive || loading} sidebar={tab === "automations" ? <nav aria-label="Automation sections"><a href="/automation" aria-current="page">My automations</a></nav> : null}>
+      <div className="oyi-security-shell">
+        <ConsumerShell title={tab === "scenes" ? "Scenes" : "Automation"} hideStrip onRefresh={refresh} refreshDisabled={loading || surfaceActive || !contextReady}>
+          <div className="oyi-living-page mx-auto w-full max-w-[1100px] space-y-4 pb-24">
+            <header><h1 className="text-[25px] font-semibold tracking-tight">{tab === "scenes" ? "Scenes" : "Automation"}</h1><p className="mt-1 text-xs text-white/55">{tab === "scenes" ? "Create experiences across your home." : "Manage scheduled routines for your home."}</p></header>
             <button type="button" onClick={() => setPresentation({ mode: "editor", tab, scene: null, template: null })} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-semibold text-black shadow-[0_16px_40px_rgba(255,255,255,0.1)] active:scale-[0.99] md:w-auto">
               <Plus className="h-4 w-4" /> Create {tab === "scenes" ? "scene" : "automation"}
             </button>
@@ -504,8 +478,7 @@ export default function ScenesPage() {
               ) : null}
             </section>
           </div>
-        </div>
-        <BottomNav />
+        </ConsumerShell>
         {presentation.mode === "editor" || presentation.mode === "saving" ? (
           <SceneEditor
             mode={presentation}
@@ -565,8 +538,9 @@ export default function ScenesPage() {
             </section>
           </div>
         ) : null}
-      </main>
-    </LayoutWrapper>
+        {contextReady && homeId && !surfaceActive ? <OyiConversationWorkspace key={activeContext.contextKey+":"+tab} embedded embeddedModule={tab === "scenes" ? "scenes" : "automations"}/> : null}
+      </div>
+    </PhysicalWorkspaceChrome>
   );
 }
 
