@@ -45,6 +45,7 @@ export const CONSUMER_MODULES: ModuleDefinition[] = [
   { key: "home", label: "Home", href: "/home", anyOf: ["homes.read", "devices.read"] },
   { key: "rooms", label: "Spaces", href: "/spaces", anyOf: ["homes.read"] },
   { key: "devices", label: "Devices", href: "/devices", badgeKey: "devices", anyOf: ["devices.read"] },
+  { key: "automation", label: "Automation", href: "/automation", anyOf: ["devices.read"] },
   { key: "scenes", label: "Scenes", href: "/scenes", anyOf: ["devices.read"] },
   { key: "activity", label: "Activity", href: "/activity", anyOf: ["homes.read", "devices.read"] },
   { key: "community", label: "Community", href: "/community", badgeKey: "community", anyOf: ["community.read", "community.write"] },
