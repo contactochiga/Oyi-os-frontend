@@ -160,7 +160,9 @@ function scheduleSummary(trigger: any) {
 }
 
 function statusCopy(status: string) {
-  if (status === "completed") return "Completed";
+  if (status === "completed" || status === "succeeded") return "Completed";
+  if (status === "skipped") return "Skipped";
+  if (status === "partially_succeeded") return "Partially completed";
   if (status === "partially_completed") return "Partially completed";
   if (status === "pending_confirmation") return "Pending confirmation";
   if (status === "accepted") return "Sent";
@@ -266,7 +268,7 @@ export default function ScenesPage() {
   const [automationView,setAutomationView]=useState<"overview"|"rules"|"history">("overview");
 
   async function refresh() {
-    if (!contextReady || !estateId) {
+    if (!contextReady || !estateId || !homeId) {
       setScenes([]);
       setAutomations([]);
       setDevices([]);
@@ -897,15 +899,14 @@ function SceneEditor({ mode, devices, onCancel, onSave, refreshDevices }: { mode
 }
 
 function SceneResultSurface({ result, onClose, onRunAgain, kind }: { result: SceneRunResult; onClose: () => void; onRunAgain?: () => void; kind?: "scene" | "automation_test" }) {
-  const successStatuses = ["completed", "accepted", "pending_confirmation"];
-  const successful = result.actions.filter((action) => successStatuses.includes(action.status)).length;
-  const pending = result.actions.filter((action) => action.status === "accepted" || action.status === "pending_confirmation").length;
-  const failed = result.actions.length - successful;
-  const headline = result.status === "failed"
-    ? "The scene could not be completed."
-    : result.status === "partially_completed"
-      ? `${successful} actions completed. ${failed} device${failed === 1 ? "" : "s"} did not respond.`
-      : `Scene completed across ${successful || result.counts.completed || result.counts.total} action${(successful || result.counts.completed || result.counts.total) === 1 ? "" : "s"}.`;
+  const successful = result.actions.filter(action => action.status === "completed").length;
+  const pending = result.actions.filter(action => ["accepted","pending_confirmation"].includes(action.status)).length;
+  const failed = result.actions.filter(action => ["failed","denied","timed_out"].includes(action.status)).length;
+  const headline = result.status === "skipped" ? (result.error_message || "Execution was skipped.")
+    : result.status === "failed" ? (result.error_message || "Execution could not be completed.")
+    : pending > 0 ? `${successful} verified, ${pending} awaiting device confirmation, ${failed} failed.`
+    : ["completed","succeeded","partially_completed","partially_succeeded"].includes(result.status) ? `${successful} verified action(s), ${failed} failed.`
+    : "Execution outcome is not yet verified.";
   return (
     <div className="fixed inset-0 z-[150] flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-[#02060b] text-white" role="dialog" aria-modal="true" aria-labelledby="scene-result-title" aria-describedby="scene-result-description">
       <div className="oyi-ambient-bg" />
@@ -984,7 +985,7 @@ function AutomationHistorySurface({ automation, runs, onClose }: { automation: C
                 <span className="text-sm font-semibold">{statusCopy(run.status)}</span>
                 <span className="text-[11px] text-white/38">{run.requested_at ? new Date(run.requested_at).toLocaleString() : "Unknown time"}</span>
               </div>
-              <div className="mt-2 text-xs text-white/42">{run.counts?.completed || 0} completed · {run.counts?.failed || 0} failed</div>
+              {run.error_message ? <p className="mt-2 text-xs text-amber-200">{run.error_message}</p> : null}<div className="mt-2 text-xs text-white/42">{run.counts?.completed || 0} completed · {run.counts?.failed || 0} failed</div>
               <div className="mt-2 space-y-1.5">
                 {(run.actions || []).slice(0, 4).map((action, index) => (
                   <div key={`${run.scene_run_id}:${index}`} className="flex justify-between gap-2 rounded-[12px] bg-white/[0.025] px-2 py-1.5 text-[11px]">
