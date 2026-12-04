@@ -24,7 +24,7 @@ type DeviceSceneModel = { device: AnyDevice; id: string; room: string; support: 
 type AutomationSchedule = { type: "schedule"; schedule_type: "daily" | "weekdays" | "once"; local_time?: string; weekdays?: number[]; local_datetime?: string; timezone: string };
 type ScenePresentation =
   | { mode: "list" }
-  | { mode: "editor"; tab: Tab; scene?: ConsumerScene | ConsumerAutomation | null; template?: SceneTemplate | null; initialDeviceId?: string; error?: string; validationIssue?: SceneValidationIssue | null }
+  | { mode: "editor"; tab: Tab; scene?: ConsumerScene | ConsumerAutomation | null; template?: SceneTemplate | null; initialDeviceId?: string; reviewExpiresAt?: number; error?: string; validationIssue?: SceneValidationIssue | null }
   | { mode: "saving"; tab: Tab; sceneId?: string; scene?: ConsumerScene | ConsumerAutomation | null; template?: SceneTemplate | null }
   | { mode: "running"; sceneId: string }
   | { mode: "testing"; automationId: string }
@@ -328,7 +328,7 @@ export default function ScenesPage() {
     const proposal=draft?.proposal;
     const action=proposal?.actions?.[0],entries=Object.entries(action?.command||{});
     if(!draft||draft.actor_id!==user.id||draft.home_id!==homeId||draft.estate_id!==estateId||typeof draft.expires_at!=="number"||draft.expires_at<=Date.now()||proposal?.surface!=="consumer"||proposal.enabled!==false||typeof proposal.name!=="string"||!proposal.name.trim()||proposal.name.length>80||proposal.trigger?.type!=="schedule"||!capabilities.triggers.find(t=>t.type==="schedule")?.schedule_types?.includes(proposal.trigger.schedule_type)||!Array.isArray(proposal.actions)||proposal.actions.length!==1||!action?.device_id||!devices.some(d=>deviceId(d)===action.device_id)||entries.length!==1||typeof entries[0][1]!=="boolean"||! /^(switch|switch_[1-9][0-9]*|power)$/.test(entries[0][0])){setError("This suggestion has expired or is no longer available in this home. Request a fresh suggestion.");return;}
-    setPresentation({mode:"editor",tab:"automations",scene:{id:"",name:proposal.name,trigger:proposal.trigger,condition:proposal.condition||{},actions:proposal.actions,enabled:false},template:null});
+    setPresentation({mode:"editor",tab:"automations",scene:{id:"",name:proposal.name,trigger:proposal.trigger,condition:proposal.condition||{},actions:proposal.actions,enabled:false},template:null,reviewExpiresAt:draft.expires_at});
   },[tab,contextReady,loading,capabilities,user?.id,homeId,estateId,activeContext.switching,devices]);
 
   const returnToList = useCallback(() => {
@@ -406,6 +406,15 @@ export default function ScenesPage() {
     }
   }
 
+  useEffect(() => {
+    if (presentation.mode !== "editor" || presentation.reviewExpiresAt === undefined) return;
+    const expiresAt = presentation.reviewExpiresAt;
+    const expire = () => { setError("This suggestion has expired. Ask Oyi to generate a new one."); setPresentation({ mode: "list" }); };
+    if (expiresAt <= Date.now()) { expire(); return; }
+    const timer = window.setTimeout(expire, Math.min(expiresAt - Date.now(), 2147483647));
+    return () => window.clearTimeout(timer);
+  }, [presentation]);
+
   const surfaceActive = presentation.mode !== "list" || Boolean(deletingItem);
   useSceneSurfaceLifecycle(surfaceActive, returnToList);
 
@@ -427,7 +436,11 @@ export default function ScenesPage() {
             refreshDevices={refreshRuntimeDevicesForSceneSave}
             onSave={async (input) => {
               const current = presentation;
-              const editing = current.mode === "editor" ? current.scene : null;
+              if (current.mode !== "editor" || !contextReady || activeContext.switching) return;
+              if (current.reviewExpiresAt !== undefined && current.reviewExpiresAt <= Date.now()) {
+                setError("This suggestion has expired. Ask Oyi to generate a new one."); returnToList(); return;
+              }
+              const editing = current.scene;
               setPresentation({ mode: "saving", tab: input.tab, sceneId: editing?.id, scene:editing, template:current.mode==="editor"?current.template:null });
               try {
                 if (input.tab === "scenes") {
@@ -445,7 +458,8 @@ export default function ScenesPage() {
                   mode: "editor",
                   tab: input.tab,
                   scene: editing,
-                  template: current.mode === "editor" ? current.template : null,
+                  template: current.template ?? null,
+                  reviewExpiresAt: current.reviewExpiresAt,
                   error: payload?.message || payload?.error || err?.message || "Could not save scene.",
                   validationIssue: payload?.canonical_device_id || payload?.command_key || Number.isInteger(payload?.action_index) ? payload : null,
                 });
