@@ -661,7 +661,7 @@ function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation
   );
 }
 
-type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; selectedCameraId?: string | null; selectedPostId?: string | null; selectedTransactionId?: string | null; selectedServiceId?: string | null; selectedMaintenanceId?: string | null; embeddedModule?: "security" | "visitors" | "cameras" | "community" | "wallet" | "maintenance" | "scenes" | "automations" };
+type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; selectedCameraId?: string | null; selectedPostId?: string | null; selectedTransactionId?: string | null; selectedServiceId?: string | null; selectedMaintenanceId?: string | null; embeddedModule?: "security" | "visitors" | "cameras" | "community" | "wallet" | "maintenance" | "scenes" | "automations" | "integrations" };
 function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, selectedMaintenanceId = null, embeddedModule = "security" }: WorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -776,7 +776,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         home_id: activeContext.home_id || (user as any)?.home_id || null,
         searchParams,
       };
-      const currentRegisteredContext = embedded && (embeddedModule === "community" || embeddedModule === "wallet" || embeddedModule === "maintenance" || embeddedModule === "scenes" || embeddedModule === "automations") ? null : latestRegisteredContext();
+      const currentRegisteredContext = embedded && (embeddedModule === "community" || embeddedModule === "wallet" || embeddedModule === "maintenance" || embeddedModule === "scenes" || embeddedModule === "automations" || embeddedModule === "integrations") ? null : latestRegisteredContext();
       const registeredObject = operationalObjectFromActiveContext(currentRegisteredContext);
       const registeredTarget = targetFromActiveContext(currentRegisteredContext);
       const selectedUiObject = currentRegisteredContext?.selected_subobject || currentRegisteredContext?.primary_object || null;
