@@ -44,4 +44,7 @@ if (exposed.length) {
   process.exit(1);
 }
 
+for (const needle of ["automationCapabilities()", "Automation capability context mismatch", "conditionValid", "Only run within a time window", "This executes real device actions, not a simulation.", "enabled: false"]) {
+ if (!combined.includes(needle)) throw new Error("Missing governed rule editor invariant: "+needle);
+}
 console.log("Automation Runtime V2 UI smoke passed.");
