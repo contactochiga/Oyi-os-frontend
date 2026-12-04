@@ -590,6 +590,12 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
   const [triggerKind,setTriggerKind]=useState<"schedule"|"event">(initialTrigger?.type==="event"?"event":"schedule");
   const [eventType,setEventType]=useState<string>(initialTrigger?.type==="event"?String(initialTrigger.event_type||""):"");
   const eventTypes=((capabilities?.triggers.find(t=>t.type==="event") as {event_types?:string[]}|undefined)?.event_types||[]).filter(t=>Object.prototype.hasOwnProperty.call(EVENT_LABELS,t));
+  const originalNotification=initial?.actions?.find(a=>a.action_type==="registered_action");
+  const [actionKind,setActionKind]=useState<"device"|"notification">(originalNotification?"notification":"device");
+  const [notificationTitle,setNotificationTitle]=useState(String(originalNotification?.command?.title||""));
+  const [notificationMessage,setNotificationMessage]=useState(String(originalNotification?.command?.message||""));
+  const notificationSupported=tab==="automations"&&capabilities?.actions.some(a=>a.type==="registered_action"&&a.action_id==="notification.notify"&&a.target==="self")===true;
+  const notificationReady=notificationSupported&&!!notificationTitle.trim()&&!!notificationMessage.trim()&&notificationTitle.trim().length<=100&&notificationMessage.trim().length<=500&&initial?.enabled!==true;
   const originalCondition=(initial as ConsumerAutomation|null)?.condition;
   const [condition,setCondition]=useState<Record<string,any>|undefined>(undefined);
   const effectiveCondition=condition??originalCondition??{};
@@ -597,7 +603,7 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
   const scheduleTypes=capabilities?.triggers.find(t=>t.type==="schedule")?.schedule_types||[];
   const validWindow=effectiveCondition.type!=="time_window" || (/^([01]\\d|2[0-3]):[0-5]\\d$/.test(effectiveCondition.start||"") && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(effectiveCondition.end||"") && effectiveCondition.start!==effectiveCondition.end);
   const conditionValid=Object.keys(effectiveCondition).length===0 || (conditionSupported && effectiveCondition.type==="time_window" && validWindow);
-  const ruleReady=tab==="scenes" || (!!capabilities && (triggerKind==="event"?eventTypes.includes(eventType):scheduleTypes.includes(trigger.schedule_type)) && conditionValid && capabilities.actions.some(a=>a.type==="device_command"));
+  const ruleReady=tab==="scenes" || (!!capabilities && (triggerKind==="event"?eventTypes.includes(eventType):scheduleTypes.includes(trigger.schedule_type)) && conditionValid && (actionKind==="notification"?notificationReady:capabilities.actions.some(a=>a.type==="device_command")));
   const [expandedDeviceId, setExpandedDeviceId] = useState<string>("");
   const [actionSelections, setActionSelections] = useState<Record<string, ActionSelection>>(() => {
     const next: Record<string, ActionSelection> = {};
@@ -652,7 +658,8 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
     command_code: selection.command_code,
   })), [actionSelections]);
   const effectiveTrigger=triggerKind==="event"?{type:"event",event_type:eventType}:trigger;
-  const currentSignature = JSON.stringify({ name, description, trigger:effectiveTrigger, actions });
+  const effectiveActions:SceneAction[]=actionKind==="notification"?[{device_id:"",action_type:"registered_action",action_id:"notification.notify",command:{target:"self",title:notificationTitle.trim(),message:notificationMessage.trim()},label:"Personal notification"}]:actions;
+  const currentSignature = JSON.stringify({ name, description, trigger:effectiveTrigger, actions:effectiveActions });
   const dirty = condition!==undefined || currentSignature !== initialSignature;
   const deviceModels = useMemo<DeviceSceneModel[]>(() => editorDevices.map((device) => ({
     device,
@@ -695,8 +702,8 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
   }, []);
   const invalidSelections = useMemo(() => invalidSelectionsFor(actionSelections, modelById, validationIssue), [actionSelections, invalidSelectionsFor, modelById, validationIssue]);
   const invalidSaveReason = Array.from(invalidSelections.values())[0] || "";
-  const canSave = Boolean(name.trim() && actions.length && !saving && !checkingCapabilities && invalidSelections.size === 0 && ruleReady);
-  const saveReason = !name.trim() ? (tab==="scenes"?"Add a scene name.":"Add an automation name.") : !actions.length ? "Select at least one device action." : invalidSaveReason || (!ruleReady?"Review the schedule and conditions.":"");
+  const canSave = Boolean(name.trim() && effectiveActions.length && !saving && !checkingCapabilities && (actionKind==="notification"||invalidSelections.size === 0) && ruleReady);
+  const saveReason = !name.trim() ? (tab==="scenes"?"Add a scene name.":"Add an automation name.") : !effectiveActions.length ? "Select at least one device action." : actionKind==="notification"&&!notificationReady?"Enter notification content and ensure this rule is paused and supported.":(actionKind==="device"?invalidSaveReason:"") || (!ruleReady?"Review the trigger and conditions.":"");
 
   const selectedActionCount = actions.length;
   const selectedByDevice = useMemo(() => {
@@ -754,9 +761,10 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
   }
 
   async function submitSave() {
-    if (!name.trim() || !actions.length || saving || checkingCapabilities || !ruleReady) return;
+    if (!name.trim() || !effectiveActions.length || saving || checkingCapabilities || !ruleReady) return;
     setCheckingCapabilities(true);
     try {
+      if(actionKind==="notification") {await onSave({tab,name:name.trim(),description:description.trim(),trigger:effectiveTrigger,condition,actions:effectiveActions});return;}
       const latestDevices = await refreshDevices();
       setEditorDevices(latestDevices);
       const latestModels = new Map(latestDevices.map((device) => ({
@@ -829,7 +837,8 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
               </div>
             ) : null}
           </section>
-          {actions.length ? (
+          {tab==="automations"&&(notificationSupported||originalNotification)?<section className="space-y-2 rounded-xl border border-white/10 p-3"><label htmlFor="automation-action-kind" className="text-xs text-white/55">Action</label><select id="automation-action-kind" value={actionKind} disabled={!!originalNotification} onChange={e=>setActionKind(e.target.value==="notification"?"notification":"device")} className="w-full rounded-lg border border-white/10 bg-[#07101c] px-3 py-2 text-sm"><option value="device">Control devices</option><option value="notification" disabled={!notificationSupported}>Notify me</option></select>{actionKind==="notification"?<><p className="text-xs text-white/55">Only you receive this notification, subject to your notification preferences.</p><label className="block text-xs">Title<input value={notificationTitle} maxLength={100} onChange={e=>setNotificationTitle(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm"/></label><label className="block text-xs">Message<textarea value={notificationMessage} maxLength={500} onChange={e=>setNotificationMessage(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm"/></label>{!notificationSupported?<p className="text-xs text-amber-200">Personal notification rules are unavailable on this server.</p>:null}{initial?.enabled?<p className="text-xs text-amber-200">Pause the rule before editing.</p>:null}</>:null}</section>:null}
+          {actionKind==="device"?(actions.length ? (
             <section className="mt-3">
               <div className="mb-2 text-[11px] uppercase tracking-[0.18em] text-white/34">Selected actions</div>
               <div className="flex flex-wrap gap-1.5">
@@ -842,9 +851,9 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
               </div>
               {invalidSaveReason ? <p className="mt-2 text-xs leading-5 text-amber-100/70">{invalidSaveReason}</p> : null}
             </section>
-          ) : <p className="mt-3 text-xs text-white/42">Select a device and choose what it should do.</p>}
+          ) : <p className="mt-3 text-xs text-white/42">Select a device and choose what it should do.</p>):null}
           </div>
-          <section className="min-w-0 space-y-4 rounded-xl border border-white/10 p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Device actions</h3><button type="button" disabled={checkingCapabilities||saving} onClick={()=>void reloadDevices()} className="text-xs text-sky-200 disabled:opacity-40">Refresh devices</button></div><p className="text-xs text-white/55">Choose a device and configure its available actions.</p>{deviceLoadError?<p role="alert" className="text-xs text-amber-100">{deviceLoadError}</p>:null}<input aria-label="Search devices or rooms" placeholder="Search devices or rooms" value={deviceQuery} onChange={e=>setDeviceQuery(e.target.value)} className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm"/>{!deviceModels.length?<Empty title="No device information available" body="Refresh devices to load the current home. If none appear, check Spaces & Devices."/>:!groupedDevices.length?<Empty title={deviceQuery?"No matching supported devices":"No supported device actions"} body={deviceQuery?"Try a different search.":"Review the unavailable devices below."}/>:null}<div className="space-y-4">
+          {actionKind==="device"?<section className="min-w-0 space-y-4 rounded-xl border border-white/10 p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Device actions</h3><button type="button" disabled={checkingCapabilities||saving} onClick={()=>void reloadDevices()} className="text-xs text-sky-200 disabled:opacity-40">Refresh devices</button></div><p className="text-xs text-white/55">Choose a device and configure its available actions.</p>{deviceLoadError?<p role="alert" className="text-xs text-amber-100">{deviceLoadError}</p>:null}<input aria-label="Search devices or rooms" placeholder="Search devices or rooms" value={deviceQuery} onChange={e=>setDeviceQuery(e.target.value)} className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm"/>{!deviceModels.length?<Empty title="No device information available" body="Refresh devices to load the current home. If none appear, check Spaces & Devices."/>:!groupedDevices.length?<Empty title={deviceQuery?"No matching supported devices":"No supported device actions"} body={deviceQuery?"Try a different search.":"Review the unavailable devices below."}/>:null}<div className="space-y-4">
             {groupedDevices.map(([room, roomDevices]) => (
               <section key={room}>
                 <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/34">{room}</h3>
@@ -914,11 +923,11 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
                 ) : null}
               </section>
             ) : null}
-          </div></section>
+          </div></section>:null}
         </div>
       <footer className="border-t border-white/10 pt-4">
         <div className="flex flex-col items-start gap-2">
-          {tab==="automations"?<p className="text-xs text-white/55">New rules are saved paused. Manual tests operate real devices.</p>:null}
+          {tab==="automations"?<p className="text-xs text-white/55">New rules are saved paused. Manual tests execute the configured action.</p>:null}
           <button type="button" disabled={!canSave} onClick={() => void submitSave()} className="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-black disabled:opacity-40"><Zap className="h-4 w-4" /> {saving ? "Saving..." : checkingCapabilities ? "Checking actions..." : initial?"Save changes":tab==="scenes"?"Save scene":"Save automation"}</button>
           {!canSave && saveReason ? <p className="mt-2 text-center text-[11px] text-white/42">{saveReason}</p> : null}
         </div>
