@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  FiActivity,
+  FiBell,
   FiCreditCard,
   FiGrid,
   FiHelpCircle,
@@ -43,7 +43,7 @@ const ITEMS: Item[] = [
   { key: "spaces", label: "Spaces", href: "/spaces", icon: FiLayers, activeRoutes: ["/spaces", "/rooms", "/room"] },
   { key: "devices", label: "Devices", href: "/devices", icon: FiGrid, activeRoutes: ["/devices"] },
   { key: "community", label: "Community", href: "/community", icon: FiUsers },
-  { key: "activity", label: "Activity", href: "/activity", icon: FiActivity, activeRoutes: ["/activity", "/notifications"] },
+  { key: "activity", label: "Notifications", href: "/notifications", icon: FiBell, activeRoutes: ["/activity", "/notifications"] },
   { key: "visitors", label: "Visitors", href: "/visitors", icon: FiUserCheck, activeRoutes: ["/visitors"] },
   { key: "wallet", label: "Wallet", href: "/wallet", icon: FiCreditCard, activeRoutes: ["/wallet"] },
   { key: "maintenance", label: "Maint.", href: "/maintenance", icon: FiTool, activeRoutes: ["/maintenance"] },
@@ -142,8 +142,8 @@ export default function BottomNav() {
   }
 
   function clearMatchingNotifications(bucket: FooterBadgeKey) {
+    if (bucket === "activity") return;
     markBucketViewed(bucket);
-    if (bucket === "activity") markBucketViewed("messages");
     const ids = notifications
       .filter((notification) => isInActiveScope(notification, scope, { allowUnscoped: bucket === "profile", profileGlobal: bucket === "profile" }))
       .filter((notification) => {
@@ -156,7 +156,7 @@ export default function BottomNav() {
         if (bucket === "wallet") return /wallet|payment|transaction|billing|dues|fund/.test(text);
         if (bucket === "services") return /service|concierge|booking|request/.test(text);
         if (bucket === "profile") return /profile|verify|verification|account|setup|invite/.test(text);
-        return bucket === "activity";
+        return false;
       })
       .map((notification) => String(notification.id || ""))
       .filter(Boolean);
