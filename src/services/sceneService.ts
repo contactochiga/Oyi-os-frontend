@@ -70,7 +70,14 @@ function sanitizedScenePayload(input: { name?: string; actions?: SceneAction[] }
   };
 }
 
+export type AutomationCapabilities = { version:number; surface:"consumer"; scope:{home_id:string;estate_id:string}; triggers:Array<{type:string;schedule_types?:string[]}>; conditions:Array<{type:string}>; actions:Array<{type:string;requires:string}>; activation:string; manual_test:string };
 export const sceneService = {
+  async automationCapabilities(): Promise<AutomationCapabilities> {
+    const res=await API.get("/scenes/automations/capabilities");
+    const data=res.data;
+    if(data?.version!==1 || data?.surface!=="consumer" || !Array.isArray(data.triggers) || !Array.isArray(data.conditions) || !Array.isArray(data.actions)) throw new Error("Automation capabilities unavailable");
+    return data;
+  },
   async listScenes(): Promise<ConsumerScene[]> {
     const res = await API.get("/scenes");
     return Array.isArray(res.data?.scenes) ? res.data.scenes : [];
