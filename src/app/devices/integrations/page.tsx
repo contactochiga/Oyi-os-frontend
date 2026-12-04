@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plug, Watch, Home, Speaker, Cloud, Cpu } from "lucide-react";
 
+import useActiveContext from "@/hooks/useActiveContext";
+import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import useAuth from "@/hooks/useAuth";
@@ -14,7 +16,7 @@ import { describeOyiWatchStatus, getOyiWatchSyncStatus, isOyiWatchConnected, syn
 type IntegrationItem = {
   key: string;
   label: string;
-  status: "Connected" | "Not connected" | "Pending setup" | "Coming soon" | "Needs reconnect";
+  status: "Connected" | "Not connected" | "Pending setup" | "Coming soon" | "Needs reconnect" | "Unavailable";
   detail?: string | null;
   icon: any;
 };
@@ -30,6 +32,8 @@ function watchIntegrationStatus(status: WatchSyncResult | null): IntegrationItem
 export default function DeviceIntegrationsPage() {
   const router = useRouter();
   const { token, user, ready } = useAuth() as any;
+  const activeContext = useActiveContext();
+  const [expanded,setExpanded]=useState<string|null>(null);
   const [items, setItems] = useState<IntegrationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncingTuya, setSyncingTuya] = useState(false);
@@ -93,7 +97,7 @@ export default function DeviceIntegrationsPage() {
   }
 
   useEffect(() => {
-    if (!ready || !token) return;
+    if (!ready || !token || !activeContext.ready) return;
     let cancelled = false;
     async function load() {
       setLoading(true);
@@ -115,11 +119,11 @@ export default function DeviceIntegrationsPage() {
       const alexaValue: any = alexa.status === "fulfilled" ? alexa.value : null;
       const edgeValue: any = edge.status === "fulfilled" ? edge.value : null;
       setItems([
-        { key: "watch", label: "Oyi Watch", status: watchIntegrationStatus(watchValue), detail: describeOyiWatchStatus(watchValue), icon: Watch },
-        { key: "tuya", label: "Tuya / Smart Life", status: tuyaValue?.provider_ready === false ? "Needs reconnect" : tuyaValue?.connected ? "Connected" : "Not connected", detail: tuyaValue?.masked_uid || null, icon: Plug },
+        { key: "watch", label: "Oyi Watch", status: watchValue ? watchIntegrationStatus(watchValue) : "Unavailable", detail: describeOyiWatchStatus(watchValue), icon: Watch },
+        { key: "tuya", label: "Tuya / Smart Life", status: !tuyaValue || tuyaValue.error ? "Unavailable" : tuyaValue?.provider_ready === false ? "Needs reconnect" : tuyaValue?.connected ? "Connected" : "Not connected", detail: tuyaValue?.masked_uid || null, icon: Plug },
         { key: "apple", label: "Apple Home", status: appleValue?.connected ? "Connected" : "Coming soon", detail: appleValue?.masked_external_user_id || null, icon: Home },
-        { key: "google", label: "Google Assistant", status: googleValue?.connected ? "Connected" : "Not connected", detail: googleValue?.masked_external_user_id || null, icon: Cloud },
-        { key: "alexa", label: "Alexa", status: alexaValue?.connected ? "Connected" : "Not connected", detail: alexaValue?.masked_external_user_id || null, icon: Speaker },
+        { key: "google", label: "Google Assistant", status: !googleValue || googleValue.error ? "Unavailable" : googleValue?.connected ? "Connected" : "Not connected", detail: googleValue?.masked_external_user_id || null, icon: Cloud },
+        { key: "alexa", label: "Alexa", status: !alexaValue || alexaValue.error ? "Unavailable" : alexaValue?.connected ? "Connected" : "Not connected", detail: alexaValue?.masked_external_user_id || null, icon: Speaker },
         { key: "edge", label: "Oyi Edge", status: edgeValue?.connected ? "Connected" : "Pending setup", detail: edgeValue?.label || "Local discovery requires an installed Edge node", icon: Cpu },
       ]);
       setLoading(false);
@@ -128,7 +132,7 @@ export default function DeviceIntegrationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [ready, token]);
+  }, [ready, token, activeContext.contextKey, activeContext.ready]);
 
   return (
     <PhysicalWorkspaceChrome view="Integrations" sidebar={null} switchDisabled={loading || syncingTuya || savingTuya || watchBusy}>
@@ -140,20 +144,14 @@ export default function DeviceIntegrationsPage() {
           const Icon = item.icon;
           const connected = item.status === "Connected";
           return (
-            <div key={item.key} className={`flex items-center gap-3 px-3.5 py-3 ${index ? "border-t border-white/[0.055]" : ""}`}>
+            <div key={item.key} className={index ? "border-t border-white/[0.055]" : ""}><button type="button" aria-expanded={expanded===item.key} onClick={()=>setExpanded(v=>v===item.key?null:item.key)} className="flex w-full items-center gap-3 px-3.5 py-3 text-left">
               <span className={`grid h-9 w-9 place-items-center rounded-full border ${connected ? "border-emerald-300/15 bg-emerald-400/10 text-emerald-200" : "border-white/[0.07] bg-white/[0.035] text-white/48"}`}><Icon className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{item.label}</span>{item.detail ? <span className="mt-0.5 block truncate text-xs text-white/42">{item.detail}</span> : null}</span>
-              <span className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${connected ? "bg-emerald-400/10 text-emerald-200" : "bg-white/[0.045] text-white/48"}`}>{item.status}</span>
-            </div>
-          );
-        })}
-        {syncMessage ? <div className="border-t border-white/[0.055] px-3.5 py-3 text-xs text-white/54">{syncMessage}</div> : null}
-        {lastTuyaSync ? <div className="border-t border-white/[0.055] px-3.5 py-3 text-[11px] leading-5 text-white/42">Last sync {new Date(lastTuyaSync.synced_at).toLocaleString()} · {formatTuyaSyncSummary(lastTuyaSync)}</div> : null}
-      </section>
-      <section className="mt-3 rounded-[22px] border border-white/[0.07] bg-white/[0.025] p-3.5 backdrop-blur-2xl">
+              <span className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${connected ? "bg-emerald-400/10 text-emerald-200" : "bg-white/[0.045] text-white/48"}`}>{item.status}</span><span aria-hidden="true" className="text-white/50">{expanded===item.key?"−":"+"}</span></button>
+            {expanded===item.key ? item.key==="tuya" ? (      <section className="px-4 pb-4 pt-2">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold text-white">Tuya / Smart Life</div>
+            
             <p className="mt-1 text-xs leading-5 text-white/46">Cloud sync imports devices into Oyi without changing existing home or room assignments.</p>
           </div>
           <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-medium ${tuyaStatus?.provider_ready === true ? "bg-emerald-400/10 text-emerald-200" : "bg-amber-400/10 text-amber-100"}`}>
@@ -185,8 +183,8 @@ export default function DeviceIntegrationsPage() {
         {lastTuyaSync ? <div className="mt-3 text-[11px] leading-5 text-white/42">Last sync {new Date(lastTuyaSync.synced_at).toLocaleString()} · {formatTuyaSyncSummary(lastTuyaSync)} · Unchanged {lastTuyaSync.unchanged || 0}{lastTuyaSync.errors?.length ? ` · Errors ${lastTuyaSync.errors.length}` : ""}</div> : null}
         <p className="mt-3 text-[11px] leading-5 text-white/36">Provider scenes, automations, and room metadata are not executed or assigned until supported safely by the provider contract.</p>
       </section>
-      <section className="mt-3 rounded-[22px] border border-white/[0.07] bg-white/[0.025] p-3.5 backdrop-blur-2xl">
-        <div className="text-sm font-semibold text-white">Oyi Watch</div>
+) : item.key==="watch" ? (      <section className="px-4 pb-4 pt-2">
+        
         <p className="mt-1 text-xs leading-5 text-white/46">{describeOyiWatchStatus(watchStatus)}. Apple Watch may sleep between refreshes; if paired and installed, Oyi will queue sync and refresh when the Watch is reachable.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => void syncWatch()} disabled={watchBusy} className="rounded-full bg-white px-3 py-2 text-xs font-semibold text-black disabled:opacity-45">{watchBusy ? "Syncing..." : "Sync Watch"}</button>
@@ -195,7 +193,13 @@ export default function DeviceIntegrationsPage() {
         {watchMessage ? <p className="mt-2 text-xs leading-5 text-white/48">{watchMessage}</p> : null}
         <button type="button" onClick={() => router.push("/watch")} className="mt-3 rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs text-sky-100">Open Watch</button>
       </section>
-    </ConsumerShell></div>
+) : <p className="px-4 pb-4 text-xs text-white/55">{item.status==="Coming soon"?"This integration is not available for setup yet.":item.key==="edge"?"Requires an installed and configured Oyi Edge node.":item.status==="Connected"?"Connection reported by the provider. Additional management controls are not available here.":"Connection setup is not available from this screen."}</p>:null}</div>
+          );
+        })}
+        {syncMessage ? <div className="border-t border-white/[0.055] px-3.5 py-3 text-xs text-white/54">{syncMessage}</div> : null}
+
+      </section>
+    </ConsumerShell>{activeContext.ready && activeContext.home_id ? <OyiConversationWorkspace key={activeContext.contextKey+":integrations"} embedded embeddedModule="integrations"/> : null}</div>
     </PhysicalWorkspaceChrome>
   );
 }
