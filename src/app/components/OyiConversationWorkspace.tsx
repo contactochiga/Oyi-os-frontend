@@ -37,6 +37,7 @@ type AiMessage = {
   state?: "idle" | "preparing" | "informational" | "report_ready" | "recommendation" | "clarification_required" | "approval_required" | "executing" | "action_confirmed" | "action_failed" | "failed" | "denied" | "partial" | "unavailable";
   pending?: boolean;
   confirmations?: Array<Record<string, any>>;
+  automation_suggestion?: Record<string, any>;
   cards?: Array<Record<string, any>>;
   sources?: Array<Record<string, any>>;
   suggested_actions?: Array<Record<string, any>>;
@@ -1072,7 +1073,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       const state = responseState(resp);
       if (["informational", "report_ready", "recommendation", "action_confirmed"].includes(String(state))) remember(options?.usageLabel || command);
       const navigationRoute = embedded ? null : navigationRouteFromResponse(resp);
-      const nextMessages = baseMessages.map((item) => item.id === pendingId ? { ...item, pending: false, content, state, confirmations: resp.confirmations || [], cards: awarenessCards(resp), sources: resp.sources || [], suggested_actions: resp.suggested_actions || [], warnings: resp.warnings || [], persistence_saved: resp.persistence_saved, resolved_turn: resp.resolved_turn, presentation_policy: resp.presentation_policy, navigation_route: navigationRoute, intent: resp.intent, understood: resp.understood, execution: resp.execution, display_mode: resp.display_mode || "conversation", executionSummary: resp.executionSummary, executionHistory: resp.executionHistory, approvalRequired: resp.approvalRequired, trustScore: resp.trustScore, initiatorType: resp.initiatorType, approvedBy: resp.approvedBy } : item);
+      const nextMessages = baseMessages.map((item) => item.id === pendingId ? { ...item, pending: false, content, state, confirmations: resp.confirmations || [], automation_suggestion: resp.automation_suggestion, cards: awarenessCards(resp), sources: resp.sources || [], suggested_actions: resp.suggested_actions || [], warnings: resp.warnings || [], persistence_saved: resp.persistence_saved, resolved_turn: resp.resolved_turn, presentation_policy: resp.presentation_policy, navigation_route: navigationRoute, intent: resp.intent, understood: resp.understood, execution: resp.execution, display_mode: resp.display_mode || "conversation", executionSummary: resp.executionSummary, executionHistory: resp.executionHistory, approvalRequired: resp.approvalRequired, trustScore: resp.trustScore, initiatorType: resp.initiatorType, approvedBy: resp.approvedBy } : item);
       setMessages(nextMessages);
       persistConversation(nextMessages, nextThreadId || undefined, nextActiveWorkflow);
       if (navigationRoute && !resp.approvalRequired && !resp.requiresConfirmation) {
@@ -1464,6 +1465,11 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       </div>
     </div>
   );
+  function reviewAutomationSuggestion(message:AiMessage){
+    const draft=message.automation_suggestion;
+    if(!draft||!user?.id||draft.home_id!==activeContext.home_id||draft.estate_id!==activeContext.estate_id||activeContext.switching)return;
+    try{sessionStorage.setItem("oyi:automation-review",JSON.stringify({actor_id:user.id,home_id:draft.home_id,estate_id:draft.estate_id,expires_at:Date.now()+600000,proposal:draft.proposal}));window.location.assign("/automation?review=1");}catch{setTargetError("Could not open the suggestion review. Nothing was saved.");}
+  }
   const renderMessage = (message: AiMessage) => {
     const displayContent = message.role === "assistant" && desktop && /^I understand the request, but Oyi does not have an enabled governed capability for it on this surface yet\.?$/i.test(message.content.trim()) ? "I can’t help with that request just yet." : message.content;
                   return (
@@ -1501,6 +1507,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                           ) : null}
                         </>
                       ) : null}
+                      {message.role==="assistant"&&!message.pending&&message.automation_suggestion?.home_id===activeContext.home_id&&message.automation_suggestion?.estate_id===activeContext.estate_id&&message.automation_suggestion?.proposal?.enabled===false?<button type="button" disabled={controlsBusy} onClick={()=>reviewAutomationSuggestion(message)} className="mt-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-sky-100 disabled:opacity-40">Review automation suggestion</button>:null}
                       {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.filter(confirmation => !messages.some(later => { const action = later.execution?.action; return Boolean(confirmation.action_id && action?.action_id === confirmation.action_id && terminalActionStatus(String(action.status || ""))); })).map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
                       {message.role === "assistant" && !message.pending ? (
                         <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/[0.055] pt-2">
