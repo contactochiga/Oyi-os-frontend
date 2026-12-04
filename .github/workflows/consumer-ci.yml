@@ -41,5 +41,8 @@ jobs:
       - name: Validate release gate
         run: npm run validate:release
 
+      - name: Automation suggestion expiry regression
+        run: node scripts/automation-suggestion-review-regression.mjs
+
       - name: Security workspace authority regression
         run: node scripts/security-workspace-authority-smoke.mjs
