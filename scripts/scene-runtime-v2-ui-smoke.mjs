@@ -26,7 +26,7 @@ const requiredPage = [
   ["IR exclusion wording", "TV and IR remote actions are not enabled for scenes in this phase."],
   ["per-action result surface", "SceneResultSurface"],
   ["result Done action", "Done"],
-  ["automation runtime ready wording", "Scheduled automations use Runtime V2"],
+  ["automation paused wording", "New rules are saved paused."],
   ["mobile flex viewport root", "flex h-[100dvh] min-h-0 flex-col overflow-hidden"],
   ["safe area top fallback", "max(env(safe-area-inset-top), 16px)"],
   ["safe area bottom fallback", "max(env(safe-area-inset-bottom), 14px)"],
@@ -76,7 +76,7 @@ if (scenePage.includes("h-[calc(100dvh-var(--sat))]") || scenePage.includes("fix
 const editorIndex = scenePage.indexOf("function SceneEditor");
 const resultIndex = scenePage.indexOf("function SceneResultSurface");
 for (const [label, start, end] of [
-  ["editor", editorIndex, resultIndex],
+  
   ["result", resultIndex, scenePage.indexOf("function Metric")],
 ]) {
   const source = start >= 0 && end > start ? scenePage.slice(start, end) : "";
@@ -90,6 +90,9 @@ for (const [label, start, end] of [
   }
 }
 
+const editor = scenePage.slice(editorIndex,resultIndex);
+for(const needle of ["oyi-scene-editor","Device actions","Refresh devices","Search devices or rooms","Automation name","No device information available","Save automation"]) if(!editor.includes(needle)) throw new Error("Missing inline editor invariant: "+needle);
+if(editor.includes("fixed inset-0") || editor.includes("aria-modal")) throw new Error("Editor must remain inside workspace");
 const itemsIndex = scenePage.indexOf("items.map");
 const ideasIndex = scenePage.indexOf("Scene ideas");
 if (itemsIndex < 0 || ideasIndex < 0 || ideasIndex < itemsIndex) {
