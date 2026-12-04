@@ -1,1 +1,82 @@
-export { default } from "../activity/page";
+"use client";
+import { useEffect, useState } from "react";
+import { Bell, Activity, Check } from "lucide-react";
+import ConsumerShell from "@/app/components/ConsumerShell";
+import useAuth from "@/hooks/useAuth";
+import useActiveContext from "@/hooks/useActiveContext";
+import { listMyNotifications, acknowledgeNotification, type AppNotification } from "@/services/notificationsService";
+import { isInActiveScope, isUnreadNotification } from "@/lib/footerBadges";
+import { getSocket } from "@/services/socket";
+import { useNotificationStore } from "@/store/useNotificationStore";
+import { ActivityContent } from "../activity/page";
+
+export default function NotificationsPage() {
+  const context = useActiveContext();
+  const { user } = useAuth();
+  return <NotificationCenter key={String(user?.id || "") + ":" + context.contextKey} />;
+}
+
+function NotificationCenter() {
+  const context = useActiveContext();
+  const { user } = useAuth();
+  const [tab, setTab] = useState<"notifications" | "activity">("notifications");
+  const [unread, setUnread] = useState(false);
+  const [items, setItems] = useState<AppNotification[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+  const scope = { userId: user?.id, estateId: context.estate_id, homeId: context.home_id };
+  useEffect(() => {
+    let alive = true;
+    let request = 0;
+    if (!context.ready || !user?.id) return;
+    async function refresh() {
+      const seq = ++request;
+      try {
+        const result = await listMyNotifications({ estate_id: context.estate_id, home_id: context.home_id });
+        if (!alive || seq !== request) return;
+        if (!Array.isArray(result)) { setError("Notifications temporarily unavailable."); return; }
+        setItems(result.filter(item => item.user_id === user?.id && isInActiveScope(item, scope, { allowUnscoped: true })));
+        setError("");
+      } catch { if (alive && seq === request) setError("Notifications temporarily unavailable."); }
+      finally { if (alive && seq === request) setLoading(false); }
+    }
+    void refresh();
+    const socket = getSocket();
+    const onNotification = () => { void refresh(); };
+    socket?.on("notification:new", onNotification);
+    const timer = window.setInterval(onNotification, 15000);
+    return () => { alive = false; window.clearInterval(timer); socket?.off("notification:new", onNotification); };
+  }, [context.ready, context.contextKey, user?.id]);
+  async function read(item: AppNotification) {
+    if (pending || !context.ready || !isInActiveScope(item, scope, {allowUnscoped:true})) return;
+    setPending(item.id);
+    try {
+      const result = await acknowledgeNotification(item.id);
+      if (result?.id !== item.id || result.status !== "read") { setError("Unable to mark notification as read."); return; }
+      setItems(old => old.map(row => row.id === item.id ? {...row,status:"read"} : row));
+      const store = useNotificationStore.getState();
+      const key = [scope.userId || "user",scope.estateId || "estate",scope.homeId || "home"].join(":");
+      if (store.scopeKey === key) store.markNotificationsRead([item.id]);
+    } catch { setError("Unable to mark notification as read."); }
+    finally { setPending(null); }
+  }
+  return <ConsumerShell title="Notifications" hideStrip wide>
+    <div className="space-y-4 pb-8">
+      <div className="flex gap-2 border-b border-white/[0.07] pb-3" aria-label="Notification views">
+        {([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity}] as const).map(({key,label,Icon}) => <button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${tab===key?"border-sky-400/70 bg-sky-400/10 text-sky-200":"border-white/10 text-white/60"}`}><Icon size={16}/>{label}</button>)}
+      </div>
+      {tab==="activity" ? <ActivityContent/> : <>
+        <div className="flex gap-2">{[false,true].map(value=><button key={String(value)} type="button" aria-pressed={unread===value} onClick={()=>setUnread(value)} className={`rounded-full px-3 py-1.5 text-xs ${unread===value?"bg-sky-400/10 text-sky-200":"text-white/50"}`}>{value?"Unread":"All"}</button>)}</div>
+        {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
+        {loading || !context.ready ? <p className="text-sm text-white/50">Syncing notifications…</p> : null}
+        {!loading && context.ready && !error && !items.filter(item=>!unread||isUnreadNotification(item)).length && <p className="py-8 text-center text-sm text-white/50">No {unread?"unread ":""}notifications.</p>}
+        {context.ready && items.filter(item=>!unread||isUnreadNotification(item)).map(item=><article key={item.id} className="flex items-start gap-3 rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-4">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><Bell size={16}/></span>
+          <div className="min-w-0 flex-1"><div className="text-sm font-semibold text-white">{item.title}</div><p className="mt-1 whitespace-pre-wrap break-words text-xs text-white/60">{item.message}</p><p className="mt-2 text-[11px] text-white/40">{new Date(item.created_at).toLocaleString()}</p></div>
+          {isUnreadNotification(item) ? <button type="button" disabled={pending!==null} aria-label="Mark as read" onClick={()=>void read(item)} className="rounded-full p-2 text-sky-200 disabled:opacity-40"><Check size={16}/></button> : null}
+        </article>)}
+      </>}
+    </div>
+  </ConsumerShell>;
+}
