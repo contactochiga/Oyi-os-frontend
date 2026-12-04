@@ -350,6 +350,7 @@ function messageFromThread(row: OyiThreadMessage): AiMessage {
     state: row.role === "user" ? undefined : (consumerMessageStateForAction(actionResultView({ execution })) || (metadata.display_mode === "report" ? "report_ready" : "informational")),
     cards,
     sources,
+    confirmations: row.role!=="user"&&Array.isArray(metadata.confirmations)?metadata.confirmations.filter((c:any)=>c&&typeof c.workflow_id==="string"&&typeof c.action_id==="string"):[],
     suggested_actions: row.suggested_actions || [],
     intent: typeof metadata.intent === "string" ? metadata.intent : undefined,
     understood: typeof metadata.understood === "string" ? metadata.understood : undefined,
@@ -1221,7 +1222,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   }
 
   async function decideConfirmation(confirmation: Record<string, any>, decision: "confirm" | "cancel") {
-    if (busy) return;
+    if (busy || activeContext.switching || !activeContext.ready) return;
+    if(confirmation?.workflow_id && (!canonicalActiveThreadId || confirmation.workflow_id!==activeConversation.activeWorkflow?.workflow_id || confirmation.action_id!==activeConversation.activeWorkflow?.action_id || !Number.isFinite(Date.parse(String(confirmation.expires_at||""))) || Date.parse(String(confirmation.expires_at))<=Date.now())){setTargetError("This approval is no longer current. Refresh the conversation before deciding.");return;}
     const workflow = activeWorkflowFromUnknown(confirmation) || activeWorkflowFromUnknown(activeConversation.activeWorkflow);
     const workflowId = workflow?.workflow_id || String(confirmation?.workflow_id || "").trim();
     if (workflowId) {
@@ -1295,6 +1297,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       if (restoreSequenceRef.current !== restoreSeq) return false;
       if (res.ok === false) throw new Error("thread_restore_rejected");
       if (res.thread?.id && String(res.thread.id) !== requestedThreadId) throw new Error("thread_restore_mismatch");
+      const scopedThread=res.thread as Record<string,any>|undefined;
+      if(!scopedThread||scopedThread.home_id!==activeContext.home_id||scopedThread.estate_id!==activeContext.estate_id||scopedThread.surface!=="consumer")throw new Error("thread_scope_mismatch");
       if (!res.messages?.length) throw new Error("thread_empty");
       const rows = (res.messages || []).slice().sort((a, b) => {
         const at = toTimestamp(a.created_at);
@@ -1305,6 +1309,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       if (Number(res.thread?.message_count || 0) > 0 && rows.length === 0) throw new Error("thread_message_count_mismatch");
       const nextMessages = rows.map(messageFromThread);
       const restoredWorkflow = activeWorkflowFromThread(res.thread);
+      for(const message of nextMessages){message.confirmations=(message.confirmations||[]).filter(c=>c.workflow_id===restoredWorkflow?.workflow_id&&c.action_id===restoredWorkflow?.action_id&&Number.isFinite(Date.parse(String(c.expires_at||"")))&&Date.parse(String(c.expires_at))>Date.now()&&!isTerminalOyiWorkflowStatus(restoredWorkflow?.status));}
       dispatchInteraction({ type: "thread.restored", latestAssistant: latestAssistantMessage(rows) });
       setMessages(nextMessages);
       setBackendThreadId(requestedThreadId);
