@@ -8,6 +8,7 @@ import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
 import useAuth from "@/hooks/useAuth";
+import { isSuggestionCurrent, isSuggestionInScope } from "@/lib/automationSuggestionReview";
 import useActiveContext from "@/hooks/useActiveContext";
 import { normalizeRuntimeContract } from "@/lib/deviceRuntimeContract";
 import { deviceService } from "@/services/deviceService";
@@ -327,7 +328,7 @@ export default function ScenesPage() {
     window.history.replaceState(window.history.state,"","/automation");
     const proposal=draft?.proposal;
     const action=proposal?.actions?.[0],entries=Object.entries(action?.command||{});
-    if(!draft||draft.actor_id!==user.id||draft.home_id!==homeId||draft.estate_id!==estateId||typeof draft.expires_at!=="number"||draft.expires_at<=Date.now()||proposal?.surface!=="consumer"||proposal.enabled!==false||typeof proposal.name!=="string"||!proposal.name.trim()||proposal.name.length>80||proposal.trigger?.type!=="schedule"||!capabilities.triggers.find(t=>t.type==="schedule")?.schedule_types?.includes(proposal.trigger.schedule_type)||!Array.isArray(proposal.actions)||proposal.actions.length!==1||!action?.device_id||!devices.some(d=>deviceId(d)===action.device_id)||entries.length!==1||typeof entries[0][1]!=="boolean"||! /^(switch|switch_[1-9][0-9]*|power)$/.test(entries[0][0])){setError("This suggestion has expired or is no longer available in this home. Request a fresh suggestion.");return;}
+    if(!draft||!isSuggestionInScope(draft,user.id,homeId,estateId)||typeof draft.expires_at!=="number"||!isSuggestionCurrent(draft.expires_at)||proposal?.surface!=="consumer"||proposal.enabled!==false||typeof proposal.name!=="string"||!proposal.name.trim()||proposal.name.length>80||proposal.trigger?.type!=="schedule"||!capabilities.triggers.find(t=>t.type==="schedule")?.schedule_types?.includes(proposal.trigger.schedule_type)||!Array.isArray(proposal.actions)||proposal.actions.length!==1||!action?.device_id||!devices.some(d=>deviceId(d)===action.device_id)||entries.length!==1||typeof entries[0][1]!=="boolean"||! /^(switch|switch_[1-9][0-9]*|power)$/.test(entries[0][0])){setError("This suggestion has expired or is no longer available in this home. Request a fresh suggestion.");return;}
     setPresentation({mode:"editor",tab:"automations",scene:{id:"",name:proposal.name,trigger:proposal.trigger,condition:proposal.condition||{},actions:proposal.actions,enabled:false},template:null,reviewExpiresAt:draft.expires_at});
   },[tab,contextReady,loading,capabilities,user?.id,homeId,estateId,activeContext.switching,devices]);
 
@@ -437,7 +438,7 @@ export default function ScenesPage() {
             onSave={async (input) => {
               const current = presentation;
               if (current.mode !== "editor" || !contextReady || activeContext.switching) return;
-              if (current.reviewExpiresAt !== undefined && current.reviewExpiresAt <= Date.now()) {
+              if (current.reviewExpiresAt !== undefined && !isSuggestionCurrent(current.reviewExpiresAt)) {
                 setError("This suggestion has expired. Ask Oyi to generate a new one."); returnToList(); return;
               }
               const editing = current.scene;
