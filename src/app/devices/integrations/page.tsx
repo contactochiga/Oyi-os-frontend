@@ -146,7 +146,7 @@ export default function DeviceIntegrationsPage() {
 
   return (
     <PhysicalWorkspaceChrome view="Integrations" sidebar={null} switchDisabled={busy}>
-    <div className="oyi-security-shell"><ConsumerShell title="Connected Systems" backHref="/profile" hideStrip onRefresh={()=>setReload(n=>n+1)} refreshDisabled={busy}>
+    <div className="oyi-security-shell"><ConsumerShell title="Connected Systems" backHref="/profile" hideStrip onRefresh={async()=>{setReload(n=>n+1);}} refreshDisabled={busy}>
       <header className="mb-4"><h1 className="text-[25px] font-semibold tracking-tight">Integrations</h1><p className="mt-1 text-xs text-white/55">Manage connected systems and device providers.</p></header>
       <section className="overflow-hidden rounded-[22px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl">
         {loading||!currentScope ? <div className="px-4 py-5 text-sm text-white/50">Loading integrations…</div> : null}
