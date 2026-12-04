@@ -6,6 +6,9 @@ const root = process.cwd();
 const scenePage = fs.readFileSync(path.join(root, "src/app/scenes/page.tsx"), "utf8");
 const sceneService = fs.readFileSync(path.join(root, "src/services/sceneService.ts"), "utf8");
 
+const shell = fs.readFileSync(path.join(root, "src/app/components/ConsumerShell.tsx"), "utf8");
+for(const needle of ["fixed inset-0 flex flex-col overflow-hidden","ref={scrollRef}","overflow-y-auto","var(--sat)","var(--sab)","var(--kb)",'WebkitOverflowScrolling: "touch"',"ResizeObserver"]) if(!shell.includes(needle)) throw new Error("Missing shared shell scrolling/safe-area invariant: "+needle);
+
 const requiredPage = [
   ["Runtime V2 normalization", "normalizeRuntimeContract"],
   ["capability-driven options", "sceneActionOptions"],
@@ -27,11 +30,6 @@ const requiredPage = [
   ["per-action result surface", "SceneResultSurface"],
   ["result Done action", "Done"],
   ["automation paused wording", "New rules are saved paused."],
-  ["mobile flex viewport root", "flex h-[100dvh] min-h-0 flex-col overflow-hidden"],
-  ["safe area top fallback", "max(env(safe-area-inset-top), 16px)"],
-  ["safe area bottom fallback", "max(env(safe-area-inset-bottom), 14px)"],
-  ["scrollable middle region", "min-h-0 flex-1 overflow-y-auto overscroll-contain"],
-  ["iOS momentum scrolling", "[-webkit-overflow-scrolling:touch]"],
   ["collapsed unavailable devices", "Unavailable in {tab === \"automations\" ? \"automations\" : \"scenes\"}"],
   ["secondary scene ideas", "Scene ideas"],
   ["disabled save name reason", "Add a scene name."],
@@ -75,20 +73,16 @@ if (scenePage.includes("h-[calc(100dvh-var(--sat))]") || scenePage.includes("fix
 
 const editorIndex = scenePage.indexOf("function SceneEditor");
 const resultIndex = scenePage.indexOf("function SceneResultSurface");
-for (const [label, start, end] of [
-  
-  ["result", resultIndex, scenePage.indexOf("function Metric")],
+for (const [label,start,end] of [
+  ["result",resultIndex,scenePage.indexOf("function Metric")],
+  ["history",scenePage.indexOf("function AutomationHistorySurface"),scenePage.length],
 ]) {
-  const source = start >= 0 && end > start ? scenePage.slice(start, end) : "";
-  if (!source.includes("<header") || !source.includes("<main") || !source.includes("<footer")) {
-    console.error(`Scene Runtime V2 UI smoke failed: ${label} surface does not use header/main/footer flex siblings.`);
-    process.exit(1);
-  }
-  if (source.includes("fixed inset-x-0 bottom-0") || source.includes("h-[calc(100dvh")) {
-    console.error(`Scene Runtime V2 UI smoke failed: ${label} surface regressed to overlay footer/manual height.`);
-    process.exit(1);
-  }
+  const source=start>=0&&end>start?scenePage.slice(start,end):"";
+  for(const needle of ['role="region"','<header','<footer','pb-24','onClose','Done']) if(!source.includes(needle)) throw new Error("Missing inline "+label+" invariant: "+needle);
+  if(/fixed inset-0|aria-modal|h-\[100dvh\]|overflow-y-auto/.test(source)) throw new Error(label+" must use shared workspace scrolling, not a nested overlay");
 }
+if(!scenePage.includes('["editor","saving","result","history"].includes(presentation.mode)')||!scenePage.includes('<OyiConversationWorkspace')) throw new Error("Oyi composer must remain mounted for inline result and history");
+if(!scenePage.includes('presentation.mode==="result"?<SceneResultSurface')||!scenePage.includes('presentation.mode==="history"?<AutomationHistorySurface')) throw new Error("Result and history must be rendered inside ConsumerShell");
 
 const editor = scenePage.slice(editorIndex,resultIndex);
 for(const needle of ["oyi-scene-editor","Device actions","Refresh devices","Search devices or rooms","Automation name","No device information available","Save automation"]) if(!editor.includes(needle)) throw new Error("Missing inline editor invariant: "+needle);
