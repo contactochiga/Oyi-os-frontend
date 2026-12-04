@@ -8,7 +8,7 @@ import { listMyNotifications, acknowledgeNotification, type AppNotification } fr
 import { isInActiveScope, isUnreadNotification } from "@/lib/footerBadges";
 import { getSocket } from "@/services/socket";
 import { useNotificationStore } from "@/store/useNotificationStore";
-import { ActivityContent } from "../activity/page";
+import { ActivityContent } from "../activity/ActivityContent";
 
 export default function NotificationsPage() {
   const context = useActiveContext();
@@ -25,6 +25,7 @@ function NotificationCenter() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<string | null>(null);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("view") === "activity") setTab("activity"); }, []);
   const scope = { userId: user?.id, estateId: context.estate_id, homeId: context.home_id };
   useEffect(() => {
     let alive = true;
