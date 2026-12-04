@@ -251,7 +251,7 @@ function useSceneSurfaceLifecycle(active: boolean, onBack: () => void) {
 }
 
 export default function ScenesPage() {
-  useAuth();
+  const {user}=useAuth() as any;
   const router = useRouter();
   const activeContext = useActiveContext();
   const estateId = activeContext.estate_id || "";
@@ -316,6 +316,18 @@ export default function ScenesPage() {
   }, []);
 
   useEffect(() => { void refresh(); }, [contextReady, activeContext.contextKey]);
+
+  useEffect(()=>{
+    if(tab!=="automations"||!contextReady||loading||!capabilities||!user?.id||activeContext.switching||capabilities.scope.home_id!==homeId||capabilities.scope.estate_id!==estateId)return;
+    if(new URLSearchParams(window.location.search).get("review")!=="1")return;
+    let draft:any=null;
+    try{const stored=sessionStorage.getItem("oyi:automation-review");sessionStorage.removeItem("oyi:automation-review");draft=stored?JSON.parse(stored):null;}catch{}
+    window.history.replaceState(window.history.state,"","/automation");
+    const proposal=draft?.proposal;
+    const action=proposal?.actions?.[0],entries=Object.entries(action?.command||{});
+    if(!draft||draft.actor_id!==user.id||draft.home_id!==homeId||draft.estate_id!==estateId||typeof draft.expires_at!=="number"||draft.expires_at<=Date.now()||proposal?.surface!=="consumer"||proposal.enabled!==false||typeof proposal.name!=="string"||!proposal.name.trim()||proposal.name.length>80||proposal.trigger?.type!=="schedule"||!capabilities.triggers.find(t=>t.type==="schedule")?.schedule_types?.includes(proposal.trigger.schedule_type)||!Array.isArray(proposal.actions)||proposal.actions.length!==1||!action?.device_id||!devices.some(d=>deviceId(d)===action.device_id)||entries.length!==1||typeof entries[0][1]!=="boolean"||! /^(switch|switch_[1-9][0-9]*|power)$/.test(entries[0][0])){setError("This suggestion has expired or is no longer available in this home. Request a fresh suggestion.");return;}
+    setPresentation({mode:"editor",tab:"automations",scene:{id:"",name:proposal.name,trigger:proposal.trigger,condition:proposal.condition||{},actions:proposal.actions,enabled:false},template:null});
+  },[tab,contextReady,loading,capabilities,user?.id,homeId,estateId,activeContext.switching,devices]);
 
   const returnToList = useCallback(() => {
     if (typeof window !== "undefined" && window.history.state?.oyiSceneSurface) {
