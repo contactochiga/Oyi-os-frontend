@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Check, CircleDashed, Clock3, Copy, History, Menu, Plus, Search, ThumbsUp, UserRound, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench } from "lucide-react";
 
 import useAuth from "@/hooks/useAuth";
+import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/lib/automationSuggestionReview";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
 import { ConsumerDesktopRail } from "./ConsumerDesktopRail";
@@ -1472,9 +1473,9 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   );
   function reviewAutomationSuggestion(message:AiMessage){
     const draft=message.automation_suggestion;
-    const expiry=typeof draft?.expires_at==="number"?draft.expires_at:Date.parse(String(draft?.expires_at||""));
-    if(!Number.isFinite(expiry)||expiry<=Date.now()){setTargetError("This suggestion has expired. Ask Oyi to generate a new one.");return;}
-    if(!draft||!user?.id||draft.home_id!==activeContext.home_id||draft.estate_id!==activeContext.estate_id||activeContext.switching)return;
+    const expiry=suggestionExpiry(draft?.expires_at);
+    if(!isSuggestionCurrent(expiry)){setTargetError("This suggestion has expired. Ask Oyi to generate a new one.");return;}
+    if(!draft||!user?.id||!isSuggestionInScope(draft,user.id,activeContext.home_id,activeContext.estate_id)||activeContext.switching)return;
     try{sessionStorage.setItem("oyi:automation-review",JSON.stringify({actor_id:user.id,home_id:draft.home_id,estate_id:draft.estate_id,expires_at:expiry,proposal:draft.proposal}));window.location.assign("/automation?review=1");}catch{setTargetError("Could not open the suggestion review. Nothing was saved.");}
   }
   const renderMessage = (message: AiMessage) => {
