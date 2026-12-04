@@ -24,7 +24,7 @@ type AutomationSchedule = { type: "schedule"; schedule_type: "daily" | "weekdays
 type ScenePresentation =
   | { mode: "list" }
   | { mode: "editor"; tab: Tab; scene?: ConsumerScene | ConsumerAutomation | null; template?: SceneTemplate | null; initialDeviceId?: string; error?: string; validationIssue?: SceneValidationIssue | null }
-  | { mode: "saving"; tab: Tab; sceneId?: string }
+  | { mode: "saving"; tab: Tab; sceneId?: string; scene?: ConsumerScene | ConsumerAutomation | null; template?: SceneTemplate | null }
   | { mode: "running"; sceneId: string }
   | { mode: "testing"; automationId: string }
   | { mode: "history"; automation: ConsumerAutomation; runs: SceneRunResult[] }
@@ -401,7 +401,41 @@ export default function ScenesPage() {
     <PhysicalWorkspaceChrome view={tab === "scenes" ? "Scenes" : "Automation"} switchDisabled={surfaceActive || loading} sidebar={tab === "automations" ? automationNav() : null}>
       <div className="oyi-security-shell">
         <ConsumerShell title={tab === "scenes" ? "Scenes" : "Automation"} hideStrip onRefresh={refresh} refreshDisabled={loading || surfaceActive || !contextReady}>
-          <div className="oyi-living-page mx-auto w-full max-w-[1100px] space-y-4 pb-24">
+          {presentation.mode === "editor" || presentation.mode === "saving" ? (
+          <SceneEditor
+            mode={presentation}
+            devices={devices}
+            capabilities={capabilities}
+            onCancel={returnToList}
+            refreshDevices={refreshRuntimeDevicesForSceneSave}
+            onSave={async (input) => {
+              const current = presentation;
+              const editing = current.mode === "editor" ? current.scene : null;
+              setPresentation({ mode: "saving", tab: input.tab, sceneId: editing?.id, scene:editing, template:current.mode==="editor"?current.template:null });
+              try {
+                if (input.tab === "scenes") {
+                  if (editing?.id) await sceneService.updateScene(editing.id, { name: input.name, description: input.description, actions: input.actions });
+                  else await sceneService.createScene({ name: input.name, description: input.description, actions: input.actions });
+                } else {
+                  if (editing?.id) await sceneService.updateAutomation(editing.id, { name: input.name, trigger: input.trigger, ...(input.condition===undefined?{}:{condition:input.condition}), actions: input.actions });
+                  else await sceneService.createAutomation({ name: input.name, trigger: input.trigger, condition: input.condition || {}, actions: input.actions, enabled: false });
+                }
+                await refresh();
+                returnToList();
+              } catch (err: any) {
+                const payload = err?.response?.data || {};
+                setPresentation({
+                  mode: "editor",
+                  tab: input.tab,
+                  scene: editing,
+                  template: current.mode === "editor" ? current.template : null,
+                  error: payload?.message || payload?.error || err?.message || "Could not save scene.",
+                  validationIssue: payload?.canonical_device_id || payload?.command_key || Number.isInteger(payload?.action_index) ? payload : null,
+                });
+              }
+            }}
+          />
+          ) : (          <div className="oyi-living-page mx-auto w-full max-w-[1100px] space-y-4 pb-24">
             {tab === "automations" ? automationNav(true) : <div className="md:hidden flex gap-3 text-xs"><a href="/spaces">Spaces</a><a href="/devices">Devices</a><a href="/devices/integrations">Integrations</a><a href="/automation">Automation</a></div>}
             <header><h1 className="text-[25px] font-semibold tracking-tight">{tab === "scenes" ? "Scenes" : "Automation"}</h1><p className="mt-1 text-xs text-white/55">{tab === "scenes" ? "Create experiences across your home." : "Manage scheduled routines for your home."}</p></header>
             {tab === "automations" && automationView === "overview" ? <section className="grid grid-cols-3 gap-3">{[["Active",automations.filter(a=>a.enabled).length],["Paused",automations.filter(a=>!a.enabled).length],["Saved",automations.length]].map(([label,count])=><div key={label} className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><p className="text-xs text-white/55">{label}</p><p className="mt-1 text-xl">{loading||error?"—":count}</p></div>)}</section>:null}
@@ -491,43 +525,8 @@ export default function ScenesPage() {
                 </div>
               ) : null}
             </section>:null}
-          </div>
+          </div>)}
         </ConsumerShell>
-        {presentation.mode === "editor" || presentation.mode === "saving" ? (
-          <SceneEditor
-            mode={presentation}
-            devices={devices}
-            capabilities={capabilities}
-            onCancel={returnToList}
-            refreshDevices={refreshRuntimeDevicesForSceneSave}
-            onSave={async (input) => {
-              const current = presentation;
-              const editing = current.mode === "editor" ? current.scene : null;
-              setPresentation({ mode: "saving", tab: input.tab, sceneId: editing?.id });
-              try {
-                if (input.tab === "scenes") {
-                  if (editing?.id) await sceneService.updateScene(editing.id, { name: input.name, description: input.description, actions: input.actions });
-                  else await sceneService.createScene({ name: input.name, description: input.description, actions: input.actions });
-                } else {
-                  if (editing?.id) await sceneService.updateAutomation(editing.id, { name: input.name, trigger: input.trigger, ...(input.condition===undefined?{}:{condition:input.condition}), actions: input.actions });
-                  else await sceneService.createAutomation({ name: input.name, trigger: input.trigger, condition: input.condition || {}, actions: input.actions, enabled: false });
-                }
-                await refresh();
-                returnToList();
-              } catch (err: any) {
-                const payload = err?.response?.data || {};
-                setPresentation({
-                  mode: "editor",
-                  tab: input.tab,
-                  scene: editing,
-                  template: current.mode === "editor" ? current.template : null,
-                  error: payload?.message || payload?.error || err?.message || "Could not save scene.",
-                  validationIssue: payload?.canonical_device_id || payload?.command_key || Number.isInteger(payload?.action_index) ? payload : null,
-                });
-              }
-            }}
-          />
-        ) : null}
         {presentation.mode === "result" ? (
           <SceneResultSurface
             result={presentation.result}
@@ -553,7 +552,7 @@ export default function ScenesPage() {
             </section>
           </div>
         ) : null}
-        {contextReady && homeId && !surfaceActive ? <OyiConversationWorkspace key={activeContext.contextKey+":"+tab} embedded embeddedModule={tab === "scenes" ? "scenes" : "automations"}/> : null}
+        {contextReady && homeId && (!surfaceActive || presentation.mode==="editor" || presentation.mode==="saving") ? <OyiConversationWorkspace key={activeContext.contextKey+":"+tab} embedded embeddedModule={tab === "scenes" ? "scenes" : "automations"}/> : null}
       </div>
     </PhysicalWorkspaceChrome>
   );
@@ -570,13 +569,16 @@ function Empty({ title, body }: { title: string; body: string }) {
 }
 
 function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDevices }: { mode: Extract<ScenePresentation, { mode: "editor" | "saving" }>; devices: AnyDevice[]; capabilities: AutomationCapabilities|null; onCancel: () => void; onSave: (input: { tab: Tab; name: string; description: string; trigger: Record<string, any>; condition?: Record<string,any>; actions: SceneAction[] }) => Promise<void>; refreshDevices: () => Promise<AnyDevice[]> }) {
-  const initial = mode.mode === "editor" ? mode.scene : null;
-  const template = mode.mode === "editor" ? mode.template : null;
+  const initial = mode.scene || null;
+  const template = mode.template || null;
   const initialDeviceId = mode.mode === "editor" ? mode.initialDeviceId : "";
   const validationIssue = mode.mode === "editor" ? mode.validationIssue : null;
   const tab = mode.tab;
   const saving = mode.mode === "saving";
   const [checkingCapabilities, setCheckingCapabilities] = useState(false);
+  const [deviceLoadError,setDeviceLoadError]=useState("");
+  const [deviceQuery,setDeviceQuery]=useState("");
+  async function reloadDevices(){setCheckingCapabilities(true);setDeviceLoadError("");try{setEditorDevices(await refreshDevices());}catch{setDeviceLoadError("Device information could not be retrieved. Try refreshing again.");}finally{setCheckingCapabilities(false);}}
   const [editorDevices, setEditorDevices] = useState<AnyDevice[]>(devices);
   const [name, setName] = useState(initial?.name || template?.name || "");
   const [description, setDescription] = useState((initial as ConsumerScene | null)?.description || template?.description || "");
@@ -652,12 +654,12 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
   })).filter((item) => item.id), [editorDevices]);
   const groupedDevices = useMemo(() => {
     const groups = new Map<string, DeviceSceneModel[]>();
-    for (const item of deviceModels.filter((entry) => entry.support.supported)) {
+    for (const item of deviceModels.filter((entry) => entry.support.supported && entry.support.options.some(o=>o.valueType==="boolean") && (!deviceQuery.trim() || `${deviceName(entry.device)} ${entry.room}`.toLowerCase().includes(deviceQuery.trim().toLowerCase())))) {
       groups.set(item.room, [...(groups.get(item.room) || []), item]);
     }
     return Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b));
-  }, [deviceModels]);
-  const unavailableDevices = useMemo(() => deviceModels.filter((entry) => !entry.support.supported), [deviceModels]);
+  }, [deviceModels,deviceQuery]);
+  const unavailableDevices = useMemo(() => deviceModels.filter((entry) => !entry.support.supported || !entry.support.options.some(o=>o.valueType==="boolean")), [deviceModels]);
   const [unavailableOpen, setUnavailableOpen] = useState(false);
   const modelById = useMemo(() => new Map(deviceModels.map((item) => [item.id, item])), [deviceModels]);
   const invalidSelectionsFor = useCallback((selections: Record<string, ActionSelection>, models: Map<string, DeviceSceneModel>, issue?: SceneValidationIssue | null) => {
@@ -686,7 +688,7 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
   const invalidSelections = useMemo(() => invalidSelectionsFor(actionSelections, modelById, validationIssue), [actionSelections, invalidSelectionsFor, modelById, validationIssue]);
   const invalidSaveReason = Array.from(invalidSelections.values())[0] || "";
   const canSave = Boolean(name.trim() && actions.length && !saving && !checkingCapabilities && invalidSelections.size === 0 && ruleReady);
-  const saveReason = !name.trim() ? "Add a scene name." : !actions.length ? "Select at least one device action." : invalidSaveReason;
+  const saveReason = !name.trim() ? (tab==="scenes"?"Add a scene name.":"Add an automation name.") : !actions.length ? "Select at least one device action." : invalidSaveReason || (!ruleReady?"Review the schedule and conditions.":"");
 
   const selectedActionCount = actions.length;
   const selectedByDevice = useMemo(() => {
@@ -720,7 +722,8 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
   }
 
   function requestClose() {
-    if (dirty && !window.confirm("Discard changes to this scene?")) return;
+    if (saving || checkingCapabilities) return;
+    if (dirty && !window.confirm(`Discard changes to this ${tab==="scenes"?"scene":"automation"}?`)) return;
     onCancel();
   }
 
@@ -757,30 +760,29 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
       const latestInvalid = invalidSelectionsFor(actionSelections, latestModels, null);
       if (latestInvalid.size) return;
       await onSave({ tab, name: name.trim(), description: description.trim(), trigger, condition, actions });
-    } finally {
+    } catch {setDeviceLoadError("Could not verify current device capabilities. Your draft has been retained.");} finally {
       setCheckingCapabilities(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-[150] flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-[#02060b] text-white" role="dialog" aria-modal="true" aria-labelledby="scene-editor-title" aria-describedby="scene-editor-description">
-      <div className="oyi-ambient-bg" />
-      <header className="relative z-10 shrink-0 border-b border-white/[0.055] bg-[#02060b]/90 px-5 pb-3 backdrop-blur-xl" style={{ paddingTop: "max(env(safe-area-inset-top), 16px)" }}>
-        <div className="mx-auto flex max-w-[430px] items-center justify-between gap-3">
+    <div className="oyi-scene-editor mx-auto w-full max-w-[1100px] space-y-4 pb-24" role="region" aria-labelledby="scene-editor-title" aria-describedby="scene-editor-description">
+      <header className="border-b border-white/10 pb-4">
+        <div className="flex items-center justify-between gap-3">
           <button type="button" onClick={requestClose} className="rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-xs text-white/72">Back</button>
-          <div className="min-w-0 flex-1 text-center">
-            <h2 id="scene-editor-title" className="truncate text-[16px] font-semibold tracking-[-0.03em]">{initial ? "Edit" : "Create"} {tab === "scenes" ? "scene" : "automation"}</h2>
+          <div className="min-w-0 flex-1">
+            <h2 id="scene-editor-title" className="text-[25px] font-semibold tracking-tight">{initial ? "Edit" : "Create"} {tab === "scenes" ? "scene" : "automation"}</h2>
             <p id="scene-editor-description" className="mt-0.5 text-[11px] text-white/38">{selectedActionCount} selected action{selectedActionCount === 1 ? "" : "s"}</p>
           </div>
-          <button type="button" onClick={requestClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06]" aria-label="Close scene editor"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={requestClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06]" aria-label="Close editor"><X className="h-4 w-4" /></button>
         </div>
       </header>
-      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3 [-webkit-overflow-scrolling:touch]">
-        <div className="mx-auto max-w-[430px]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div className="min-w-0 space-y-3">
           {mode.mode === "editor" && mode.error ? <p className="mb-3 rounded-[18px] border border-red-300/14 bg-red-500/[0.06] p-3 text-xs text-red-100">{mode.error}</p> : null}
           <section className="rounded-[20px] border border-white/[0.055] bg-white/[0.026] p-3">
-            <label className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/36" htmlFor="scene-name">Scene name</label>
-            <input id="scene-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Scene name" className="mt-1.5 h-10 w-full rounded-[14px] border border-white/[0.08] bg-white/[0.035] px-3 text-sm outline-none" />
+            <label className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/36" htmlFor="scene-name">{tab==="scenes"?"Scene name":"Automation name"}</label>
+            <input id="scene-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={tab==="scenes"?"Scene name":"Automation name"} className="mt-1.5 h-10 w-full rounded-[14px] border border-white/[0.08] bg-white/[0.035] px-3 text-sm outline-none" />
             {tab === "scenes" ? <textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Optional description" rows={2} className="mt-2 w-full resize-none rounded-[14px] border border-white/[0.08] bg-white/[0.035] px-3 py-2 text-sm outline-none" /> : null}
             {tab === "automations" ? (
               <div className="mt-2 space-y-2">
@@ -831,7 +833,8 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
               {invalidSaveReason ? <p className="mt-2 text-xs leading-5 text-amber-100/70">{invalidSaveReason}</p> : null}
             </section>
           ) : <p className="mt-3 text-xs text-white/42">Select a device and choose what it should do.</p>}
-          <div className="mt-4 space-y-4">
+          </div>
+          <section className="min-w-0 space-y-4 rounded-xl border border-white/10 p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Device actions</h3><button type="button" disabled={checkingCapabilities||saving} onClick={()=>void reloadDevices()} className="text-xs text-sky-200 disabled:opacity-40">Refresh devices</button></div><p className="text-xs text-white/55">Choose a device and configure its available actions.</p>{deviceLoadError?<p role="alert" className="text-xs text-amber-100">{deviceLoadError}</p>:null}<input aria-label="Search devices or rooms" placeholder="Search devices or rooms" value={deviceQuery} onChange={e=>setDeviceQuery(e.target.value)} className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm"/>{!deviceModels.length?<Empty title="No device information available" body="Refresh devices to load the current home. If none appear, check Spaces & Devices."/>:!groupedDevices.length?<Empty title={deviceQuery?"No matching supported devices":"No supported device actions"} body={deviceQuery?"Try a different search.":"Review the unavailable devices below."}/>:null}<div className="space-y-4">
             {groupedDevices.map(([room, roomDevices]) => (
               <section key={room}>
                 <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/34">{room}</h3>
@@ -901,13 +904,12 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
                 ) : null}
               </section>
             ) : null}
-          </div>
-          {tab === "automations" ? <p className="mt-4 text-xs leading-5 text-emerald-100/58">Scheduled automations use Runtime V2. New rules are paused. Manual tests execute real actions.</p> : null}
+          </div></section>
         </div>
-      </main>
-      <footer className="relative z-10 shrink-0 border-t border-white/[0.055] bg-[#02060b]/92 px-5 pt-3 backdrop-blur-xl" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 14px)" }}>
-        <div className="mx-auto max-w-[430px]">
-          <button type="button" disabled={!canSave} onClick={() => void submitSave()} className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-semibold text-black disabled:opacity-40"><Zap className="h-4 w-4" /> {saving ? "Saving..." : checkingCapabilities ? "Checking actions..." : "Save"}</button>
+      <footer className="border-t border-white/10 pt-4">
+        <div className="flex flex-col items-start gap-2">
+          {tab==="automations"?<p className="text-xs text-white/55">New rules are saved paused. Manual tests operate real devices.</p>:null}
+          <button type="button" disabled={!canSave} onClick={() => void submitSave()} className="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-black disabled:opacity-40"><Zap className="h-4 w-4" /> {saving ? "Saving..." : checkingCapabilities ? "Checking actions..." : initial?"Save changes":tab==="scenes"?"Save scene":"Save automation"}</button>
           {!canSave && saveReason ? <p className="mt-2 text-center text-[11px] text-white/42">{saveReason}</p> : null}
         </div>
       </footer>
