@@ -349,6 +349,7 @@ function messageFromThread(row: OyiThreadMessage): AiMessage {
     state: row.role === "user" ? undefined : (consumerMessageStateForAction(actionResultView({ execution })) || (metadata.display_mode === "report" ? "report_ready" : "informational")),
     cards,
     sources,
+    confirmations: Array.isArray(metadata.confirmations) ? metadata.confirmations.filter((item: any) => item?.type === "governed_action_confirmation") : [],
     suggested_actions: row.suggested_actions || [],
     intent: typeof metadata.intent === "string" ? metadata.intent : undefined,
     understood: typeof metadata.understood === "string" ? metadata.understood : undefined,
@@ -930,7 +931,10 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      bottomRef.current?.scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
+      const bottom = bottomRef.current;
+      const replies = bottom?.closest(".oyi-embedded-replies");
+      if (replies) replies.scrollTo({ top: replies.scrollHeight, behavior: "instant" });
+      else bottom?.scrollIntoView({ block: "end", behavior: reducedMotion ? "auto" : "smooth" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [messages, reducedMotion]);
