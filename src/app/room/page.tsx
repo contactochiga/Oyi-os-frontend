@@ -1,7 +1,14 @@
-import {redirect} from "next/navigation";
-export default async function LegacyRoomPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
- const {roomId}=await searchParams;
- const query=new URLSearchParams();
- if(typeof roomId==="string"&&roomId.trim()&&roomId.length<=128)query.set("roomId",roomId);
- redirect("/spaces"+(query.size?"?"+query.toString():""));
+"use client";
+import {useEffect} from "react";
+import {useRouter} from "next/navigation";
+export default function LegacyPage(){
+ const router=useRouter();
+ useEffect(()=>{
+  const incoming=new URLSearchParams(window.location.search);
+  const params=new URLSearchParams();
+  const value=incoming.get("roomId");
+  if(value&&value.trim()&&value.length<=128)params.set("roomId",value);
+  router.replace("/spaces"+(params.size?"?"+params.toString():""));
+ },[router]);
+ return <div role="status" className="p-6 text-sm text-white/60">Opening workspace…</div>;
 }
