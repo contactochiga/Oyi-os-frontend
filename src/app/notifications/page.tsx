@@ -36,7 +36,12 @@ function NotificationCenter() {
   const mounted = useRef(false);
   const confirmedReads = useRef(new Set<string>());
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("view") === "activity") setTab("activity"); }, []);
+  useEffect(() => {
+    const params=new URLSearchParams(window.location.search);
+    const view=params.get("view"), requestedFilter=params.get("filter");
+    if(view==="activity"||view==="preferences")setTab(view);
+    if(requestedFilter==="unread"||requestedFilter==="attention")setFilter(requestedFilter);
+  }, []);
   const scope = { userId: user?.id, estateId: context.estate_id, homeId: context.home_id };
   useEffect(() => {
     let alive = true;
@@ -82,7 +87,7 @@ function NotificationCenter() {
       <div className="flex flex-wrap gap-2 border-b border-white/[0.07] pb-3 lg:hidden" aria-label="Notification views">
         {([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity},{key:"preferences",label:"Preferences",Icon:Settings2}] as const).map(({key,label,Icon}) => <button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${tab===key?"border-sky-400/70 bg-sky-400/10 text-sky-200":"border-white/10 text-white/60"}`}><Icon size={16}/>{label}</button>)}
       </div>
-      {tab==="activity" ? <ActivityContent/> : tab==="preferences" ? <NotificationPreferences/> : <>
+      {tab==="activity" ? <ActivityContent initialFilter={filter==="attention"?"alerts":undefined}/> : tab==="preferences" ? <NotificationPreferences/> : <>
         <div className="flex gap-2">{(["all","unread","attention"] as const).map(value=><button key={value} type="button" aria-pressed={filter===value} onClick={()=>setFilter(value)} className={`rounded-full px-3 py-1.5 text-xs ${filter===value?"bg-sky-400/10 text-sky-200":"text-white/50"}`}>{value==="attention"?"Needs attention":value==="unread"?"Unread":"All"}</button>)}</div>
         {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
         {loading || !context.ready ? <p className="text-sm text-white/50">Syncing notifications…</p> : null}
