@@ -1,11 +1,7 @@
-// src/app/room/page.tsx
-import { Suspense } from "react";
-import RoomClient from "./RoomClient";
-
-export default function RoomPage() {
-  return (
-    <Suspense fallback={<div className="p-6 text-sm text-white/60">Loading…</div>}>
-      <RoomClient />
-    </Suspense>
-  );
+import {redirect} from "next/navigation";
+export default async function LegacyRoomPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
+ const {roomId}=await searchParams;
+ const query=new URLSearchParams();
+ if(typeof roomId==="string"&&roomId.trim()&&roomId.length<=128)query.set("roomId",roomId);
+ redirect("/spaces"+(query.size?"?"+query.toString():""));
 }
