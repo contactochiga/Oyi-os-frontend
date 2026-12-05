@@ -8,7 +8,6 @@ import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import {CONSUMER_MODULES,visibleModules} from "@/lib/moduleRegistry";
 import {contextScopeKey,useNotificationStore} from "@/store/useNotificationStore";
-import MessagesInboxButton from "./MessagesInboxButton";
 
 export default function BottomNav(){
  const pathname=usePathname()||"/";
@@ -44,7 +43,7 @@ export default function BottomNav(){
  const matches=(path:string)=>pathname===path||pathname.startsWith(path+"/");
  if(!user)return null;
  return <>
- <nav aria-label="Oyi navigation" className="fixed inset-y-0 left-0 z-[95] hidden w-[108px] flex-col items-center gap-2 border-r border-white/10 bg-[#101a27] px-2 py-4 md:flex lg:hidden">
+ <nav aria-label="Oyi navigation" className="fixed inset-y-0 left-0 z-[95] hidden w-[108px] flex-col items-center gap-2 border-r border-white/10 bg-[#101a27] px-2 py-4 md:flex">
  <OyiOrb size="identity" state="idle"/>
  {primary.map(({label,href,Icon,routes})=><Link key={label} href={href!} aria-current={routes.some(matches)?"page":undefined} className="flex w-full flex-col items-center gap-1 rounded-lg p-2 text-xs text-white/65 aria-[current=page]:bg-sky-400/15 aria-[current=page]:text-sky-200"><Icon size={20}/>{label}</Link>)}
  <button type="button" aria-expanded={more} onClick={()=>setMore(v=>!v)} className="mt-auto flex flex-col items-center gap-1 p-2 text-xs text-white/70"><Ellipsis size={22}/>More</button>
@@ -54,6 +53,6 @@ export default function BottomNav(){
  {primary.map(({label,href,Icon,routes})=><Link key={label} href={href!} aria-current={routes.some(matches)?"page":undefined} aria-label={label} className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-[9px] text-white/65 aria-[current=page]:bg-sky-400/10 aria-[current=page]:text-sky-200"><Icon size={19}/><span className="max-w-full truncate">{label==="Maintenance"?"Maint.":label}</span></Link>)}
  <button type="button" aria-expanded={more} aria-label="More modules" onClick={()=>setMore(v=>!v)} className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2 text-[9px] text-white/65"><Ellipsis size={19}/><span>More</span>{unread>0?<span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-sky-300"/>:null}</button>
  </div></nav>
- {more?<div className="fixed inset-0 z-[110] bg-black/55 lg:hidden" onClick={()=>setMore(false)}><section role="dialog" aria-label="More modules" className="absolute inset-x-3 bottom-[calc(72px+var(--sab,0px))] max-h-[70dvh] overflow-auto rounded-2xl border border-white/10 bg-[#131e2b] p-3 shadow-2xl md:bottom-4 md:left-[116px] md:right-auto md:w-72" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Escape")setMore(false);}}><div className="mb-2 flex items-center justify-between px-2"><h2 className="text-sm font-semibold">More</h2><button type="button" aria-label="Close menu" onClick={()=>setMore(false)}><X size={20}/></button></div>{extras.map(({label,href,Icon})=><Link key={label} href={href!} onClick={()=>setMore(false)} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm hover:bg-white/5"><Icon size={18}/>{label}{label==="Notifications"&&unread>0?<span className="ml-auto text-xs text-sky-200">{unread}</span>:null}</Link>)}<div className="sr-only"><MessagesInboxButton/></div></section></div>:null}
+ {more?<div className="fixed inset-0 z-[110] bg-black/55" onClick={()=>setMore(false)}><section role="dialog" aria-label="More modules" className="absolute inset-x-3 bottom-[calc(72px+var(--sab,0px))] max-h-[70dvh] overflow-auto rounded-2xl border border-white/10 bg-[#131e2b] p-3 shadow-2xl md:bottom-4 md:left-[116px] md:right-auto md:w-72" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Escape")setMore(false);}}><div className="mb-2 flex items-center justify-between px-2"><h2 className="text-sm font-semibold">More</h2><button type="button" aria-label="Close menu" onClick={()=>setMore(false)}><X size={20}/></button></div>{extras.map(({label,href,Icon})=><Link key={label} href={href!} onClick={()=>setMore(false)} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm hover:bg-white/5"><Icon size={18}/>{label}{label==="Notifications"&&unread>0?<span className="ml-auto text-xs text-sky-200">{unread}</span>:null}</Link>)}</section></div>:null}
  </>;
 }
