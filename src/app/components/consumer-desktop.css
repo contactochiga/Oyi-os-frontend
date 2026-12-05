@@ -248,9 +248,15 @@
 
 .oyi-embedded-conversation { position:fixed; z-index:75; left:0; right:0; bottom:calc(64px + var(--sab,0px)); padding:12px 16px; background:#0b1420; border-top:1px solid #ffffff0d; }
 .oyi-embedded-conversation .oyi-composer { width:100%; max-width:760px; margin-inline:auto; }
-.oyi-embedded-replies { max-width:760px; margin:0 auto 10px; max-height:35dvh; overflow:auto; overscroll-behavior:contain; padding:8px; }
+.oyi-embedded-replies { max-width:760px; margin:0 auto 10px; max-height:min(48dvh, calc(var(--vvh, 100dvh) - 220px)); overflow:auto; overscroll-behavior:contain; scroll-padding-block:12px; padding:8px 8px 16px; }
 .oyi-security-shell main > .relative.z-10 { padding-bottom:180px!important; }
 @media(min-width:1024px) {
  .oyi-embedded-conversation { left:var(--physical-left); bottom:0; padding:12px 24px 24px; }
  .oyi-security-shell main > .relative.z-10 { padding-bottom:150px!important; }
 }
+
+/* Keep the resident composer below, rather than over, the scrollable reply area. */
+.oyi-embedded-conversation { display:flex; flex-direction:column; }
+.oyi-embedded-conversation > .oyi-embedded-replies { width:100%; min-height:0; flex:0 1 auto; }
+.oyi-embedded-conversation > .oyi-composer { flex-shrink:0; position:relative; }
+@media(min-width:1024px) { .oyi-embedded-replies { max-height:min(52dvh, calc(var(--vvh, 100dvh) - 220px)); } }
