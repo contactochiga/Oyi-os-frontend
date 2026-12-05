@@ -1,8 +1,14 @@
-import {redirect} from "next/navigation";
-export default async function LegacyPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
- const incoming=await searchParams;
- const params=new URLSearchParams({section:"cameras"});
- const id=incoming.cameraId;
- if(typeof id==="string"&&id.trim()&&id.length<=128)params.set("cameraId",id);
- redirect("/security?"+params.toString());
+"use client";
+import {useEffect} from "react";
+import {useRouter} from "next/navigation";
+export default function LegacyPage(){
+ const router=useRouter();
+ useEffect(()=>{
+  const incoming=new URLSearchParams(window.location.search);
+  const params=new URLSearchParams({"section":"cameras"});
+  const value=incoming.get("cameraId");
+  if(value&&value.trim()&&value.length<=128)params.set("cameraId",value);
+  router.replace("/security"+(params.size?"?"+params.toString():""));
+ },[router]);
+ return <div role="status" className="p-6 text-sm text-white/60">Opening workspace…</div>;
 }
