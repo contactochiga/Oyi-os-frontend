@@ -355,7 +355,9 @@ function MessagesWorkspace() {
     sendLock.current = true;
     setSending(true);
     setErr(null);
-    const res: any = pendingAttachment
+    let res: any;
+    try {
+      res = pendingAttachment
       ? await messagesService.sendMediaMessage(activeThread.id, {
           body: text,
           message_type: pendingAttachment.type,
@@ -367,9 +369,14 @@ function MessagesWorkspace() {
           ...scope,
         })
       : await messagesService.sendMessage(activeThread.id, text, scope);
-    sendLock.current = false;
+    } catch {
+      if (alive.current && threadRef.current === threadId) setErr("Message delivery could not be confirmed. Check the conversation before retrying.");
+      return;
+    } finally {
+      sendLock.current = false;
+      if (alive.current) setSending(false);
+    }
     if (!alive.current) return;
-    setSending(false);
     if (threadRef.current !== threadId) return;
     if (res?.error || !res?.message?.id || res.message.thread_id !== threadId) {
       setErr(String(res?.error || "Message delivery could not be confirmed."));
@@ -395,6 +402,7 @@ function MessagesWorkspace() {
   async function onPickMedia(files: FileList | null) {
     const file = files?.[0];
     if (!file || !contextReady || !alive.current || !activeThread?.id || threadRef.current !== activeThread.id || uploadLock.current || sendLock.current) return;
+    if (!/^image\/(jpeg|png|webp|gif|heic|heif)$|^video\/(mp4|quicktime|webm)$/i.test(file.type)) { setErr("Choose a supported image or video."); if (fileInputRef.current) fileInputRef.current.value = ""; return; }
     const threadId = activeThread.id;
     uploadLock.current = true;
     setUploadingMedia(true);
@@ -456,7 +464,7 @@ function MessagesWorkspace() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            disabled={uploadingMedia}
+            disabled={uploadingMedia || sending || !contextReady}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/72 transition hover:bg-white/10"
             title="Attach image or video"
           >
@@ -470,7 +478,7 @@ function MessagesWorkspace() {
               e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 128)}px`;
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void send();
               }
