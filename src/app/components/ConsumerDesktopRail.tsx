@@ -55,7 +55,7 @@ export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel =
   </nav>;
 }
 
-export function PhysicalWorkspaceChrome({ view, children, sidebar, switchDisabled = false }: { view: "Devices" | "Spaces" | "Security" | "Community" | "Wallet" | "Maintenance" | "Scenes" | "Integrations" | "Automation" | "Messages" | "Notifications" | "Profile" | "Settings" | "Account"; children: ReactNode; sidebar: ReactNode; switchDisabled?: boolean }) {
+export function PhysicalWorkspaceChrome({ view, children, sidebar, switchDisabled = false }: { view: "Devices" | "Spaces" | "Security" | "Community" | "Wallet" | "Maintenance" | "Scenes" | "Integrations" | "Automation" | "Messages" | "Notifications" | "Profile" | "Settings" | "Account" | "Proximity" | "Support"; children: ReactNode; sidebar: ReactNode; switchDisabled?: boolean }) {
   const [collapsed, setCollapsed] = useState(false);
   const [switchBusy, setSwitchBusy] = useState(false);
   const [switchError, setSwitchError] = useState(false);
@@ -73,8 +73,8 @@ export function PhysicalWorkspaceChrome({ view, children, sidebar, switchDisable
   const maintenance = view === "Maintenance";
   const automation = view === "Automation";
   const communication = view === "Messages" || view === "Notifications";
-  const account = view === "Profile" || view === "Settings" || view === "Account";
-  const workspaceRoute = account ? (view==="Settings"?"/settings":view==="Account"?"/account":"/profile") : communication ? (view === "Messages" ? "/messages" : "/notifications") : automation ? "/automation" : view === "Scenes" ? "/scenes" : view === "Integrations" ? "/devices/integrations" : maintenance ? "/maintenance" : wallet ? "/wallet" : community ? "/community" : security ? "/security" : view === "Devices" ? "/devices" : "/spaces";
+  const account = view === "Profile" || view === "Settings" || view === "Account" || view === "Proximity" || view === "Support";
+  const workspaceRoute = account ? (view==="Proximity"?"/profile/proximity":view==="Support"?"/support":view==="Settings"?"/settings":view==="Account"?"/account":"/profile") : communication ? (view === "Messages" ? "/messages" : "/notifications") : automation ? "/automation" : view === "Scenes" ? "/scenes" : view === "Integrations" ? "/devices/integrations" : maintenance ? "/maintenance" : wallet ? "/wallet" : community ? "/community" : security ? "/security" : view === "Devices" ? "/devices" : "/spaces";
   async function switchHome(home: AvailableHomeContext) {
     if (blocked || switchDisabled || !context.ready || context.switching) return;
     if (home.home_id === context.home_id && home.estate_id === context.estate_id) return;
