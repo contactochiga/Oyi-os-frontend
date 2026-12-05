@@ -30,7 +30,7 @@ export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel =
     { label: "Maintenance", href: href("maintenance"), Icon: Wrench },
   ];
   // Reserved for future capabilities.
-  const more: Array<[string, string | undefined]> = [["Automation", href("automation")]].filter(item => Boolean(item[1])) as Array<[string, string | undefined]>;
+  const more: Array<[string, string | undefined]> = [["Automation", href("automation")],["Watch",href("watch")]].filter(item => Boolean(item[1])) as Array<[string, string | undefined]>;
   return <nav className="oyi-desktop-rail" aria-label="Primary navigation">
     <span className="oyi-reference-identity"><OyiOrb size="identity" state="idle" /></span>
     <button type="button" className="oyi-icon-button" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} onClick={onToggle}><Menu size={20}/></button>
@@ -55,7 +55,7 @@ export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel =
   </nav>;
 }
 
-export function PhysicalWorkspaceChrome({ view, children, sidebar, switchDisabled = false }: { view: "Devices" | "Spaces" | "Security" | "Community" | "Wallet" | "Maintenance" | "Scenes" | "Integrations" | "Automation" | "Messages" | "Notifications" | "Profile" | "Settings" | "Account" | "Proximity" | "Support"; children: ReactNode; sidebar: ReactNode; switchDisabled?: boolean }) {
+export function PhysicalWorkspaceChrome({ view, children, sidebar, switchDisabled = false }: { view: "Devices" | "Spaces" | "Security" | "Community" | "Wallet" | "Maintenance" | "Scenes" | "Integrations" | "Automation" | "Messages" | "Notifications" | "Profile" | "Settings" | "Account" | "Proximity" | "Support" | "Watch"; children: ReactNode; sidebar: ReactNode; switchDisabled?: boolean }) {
   const [collapsed, setCollapsed] = useState(false);
   const [switchBusy, setSwitchBusy] = useState(false);
   const [switchError, setSwitchError] = useState(false);
@@ -73,8 +73,8 @@ export function PhysicalWorkspaceChrome({ view, children, sidebar, switchDisable
   const maintenance = view === "Maintenance";
   const automation = view === "Automation";
   const communication = view === "Messages" || view === "Notifications";
-  const account = view === "Profile" || view === "Settings" || view === "Account" || view === "Proximity" || view === "Support";
-  const workspaceRoute = account ? (view==="Proximity"?"/profile/proximity":view==="Support"?"/support":view==="Settings"?"/settings":view==="Account"?"/account":"/profile") : communication ? (view === "Messages" ? "/messages" : "/notifications") : automation ? "/automation" : view === "Scenes" ? "/scenes" : view === "Integrations" ? "/devices/integrations" : maintenance ? "/maintenance" : wallet ? "/wallet" : community ? "/community" : security ? "/security" : view === "Devices" ? "/devices" : "/spaces";
+  const account = view === "Profile" || view === "Settings" || view === "Account" || view === "Proximity" || view === "Support" || view === "Watch";
+  const workspaceRoute = account ? (view==="Watch"?"/watch":view==="Proximity"?"/profile/proximity":view==="Support"?"/support":view==="Settings"?"/settings":view==="Account"?"/account":"/profile") : communication ? (view === "Messages" ? "/messages" : "/notifications") : automation ? "/automation" : view === "Scenes" ? "/scenes" : view === "Integrations" ? "/devices/integrations" : maintenance ? "/maintenance" : wallet ? "/wallet" : community ? "/community" : security ? "/security" : view === "Devices" ? "/devices" : "/spaces";
   async function switchHome(home: AvailableHomeContext) {
     if (blocked || switchDisabled || !context.ready || context.switching) return;
     if (home.home_id === context.home_id && home.estate_id === context.estate_id) return;
