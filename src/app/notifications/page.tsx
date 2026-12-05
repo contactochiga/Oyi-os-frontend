@@ -32,6 +32,7 @@ function NotificationCenter() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<string | null>(null);
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
   const lock = useRef(false);
   const mounted = useRef(false);
   const confirmedReads = useRef(new Set<string>());
@@ -58,15 +59,16 @@ function NotificationCenter() {
       } catch { if (alive && seq === request) setError("Notifications temporarily unavailable."); }
       finally { if (alive && seq === request) setLoading(false); }
     }
+    refreshRef.current = refresh;
     void refresh();
     const socket = getSocket();
     const onNotification = () => { void refresh(); };
     socket?.on("notification:new", onNotification);
     const timer = window.setInterval(onNotification, 15000);
-    return () => { alive = false; window.clearInterval(timer); socket?.off("notification:new", onNotification); };
+    return () => { alive = false; refreshRef.current = async () => {}; window.clearInterval(timer); socket?.off("notification:new", onNotification); };
   }, [context.ready, context.contextKey, user?.id]);
   async function read(item: AppNotification) {
-    if (lock.current || !mounted.current || !context.ready || item.user_id !== user?.id || !isInActiveScope(item, scope, {allowUnscoped:true})) return;
+    if (lock.current || !mounted.current || !context.ready || context.switching || item.user_id !== user?.id || !isInActiveScope(item, scope, {allowUnscoped:true})) return;
     lock.current = true;
     setPending(item.id);
     try {
@@ -81,7 +83,7 @@ function NotificationCenter() {
     } catch { if(mounted.current)setError("Unable to mark notification as read."); }
     finally { lock.current=false; if(mounted.current)setPending(null); }
   }
-  return <PhysicalWorkspaceChrome view="Notifications" switchDisabled={pending!==null} sidebar={<nav aria-label="Notification sections">{([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity},{key:"preferences",label:"Preferences",Icon:Settings2}] as const).map(({key,label,Icon})=><button key={key} type="button" aria-current={tab===key?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>setTab(key)}><Icon size={16}/>{label}</button>)}</nav>}><div className="oyi-security-shell"><ConsumerShell title="Notifications" hideStrip>
+  return <PhysicalWorkspaceChrome view="Notifications" switchDisabled={pending!==null} sidebar={<nav aria-label="Notification sections">{([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity},{key:"preferences",label:"Preferences",Icon:Settings2}] as const).map(({key,label,Icon})=><button key={key} type="button" aria-current={tab===key?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>setTab(key)}><Icon size={16}/>{label}</button>)}</nav>}><div className="oyi-security-shell"><ConsumerShell title="Notifications" hideStrip onRefresh={tab==="notifications"?()=>refreshRef.current():undefined} refreshDisabled={!context.ready||pending!==null}>
     <div className="oyi-living-page mx-auto w-full max-w-[760px] space-y-4 pb-8 lg:max-w-[860px]">
       <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{tab==="activity"?"Activity":tab==="preferences"?"Notification preferences":"Your notifications"}</h1><p className="mt-1 text-xs text-white/55">{tab==="activity"?"Review recent activity in your home.":tab==="preferences"?"Manage how Oyi keeps you informed.":"Stay informed about your home and household."}</p></div>
       <div className="flex flex-wrap gap-2 border-b border-white/[0.07] pb-3 lg:hidden" aria-label="Notification views">
