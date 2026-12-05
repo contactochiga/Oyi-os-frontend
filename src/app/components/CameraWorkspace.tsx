@@ -43,7 +43,9 @@ export default function CameraWorkspace({homeId,estateId,onCameraSelected}:{home
       const rows = await cameraService.listByHome(homeId);
       if(ticket!==sequence.current)return;
       setCameras(rows);
-      setSelectedId(rows[0]?.id || null);
+      const requested=new URLSearchParams(window.location.search).get("cameraId");
+      setSelectedId(requested ? rows.find(row=>row.id===requested)?.id || null : rows[0]?.id || null);
+      if(requested&&!rows.some(row=>row.id===requested))setError("The requested camera is not available in this home.");
     } catch (cause) { if(ticket===sequence.current){setCameras([]); setSelectedId(null); setError(friendlyError(cause));} }
     finally { if(ticket===sequence.current)setLoading(false); }
   }, [homeId, ready]);
