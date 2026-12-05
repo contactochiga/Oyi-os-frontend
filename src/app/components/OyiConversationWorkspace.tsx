@@ -627,8 +627,8 @@ function ConversationalChoices({ actions, disabled, onChoose }: { actions?: Arra
   const values=rows.filter(a=>selected.includes(a.value)).map(a=>String(a.value));
   return <div className="mt-3 grid gap-2" aria-label="Clarification options">
     {multi?<p className="text-xs text-white/60">Select only the channels that control the intended lights.</p>:null}
-    {rows.map((choice,index)=>multi?<label key={index} className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.045] px-3 py-3 text-sm text-white/90"><input type="checkbox" disabled={locked} checked={selected.includes(choice.value)} onChange={e=>setSelected(old=>e.target.checked?[...old,choice.value]:old.filter(v=>v!==choice.value))} className="h-4 w-4 accent-sky-400"/><span>{choice.label}</span></label>:<button key={index} type="button" disabled={locked} onClick={()=>onChoose(choice.value)} className="flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/[0.045] px-3 py-3 text-left text-sm text-white/90 transition hover:bg-white/[0.09] disabled:opacity-40"><span>{choice.label}</span><span aria-hidden="true">›</span></button>)}
-    {multi?<button type="button" disabled={locked||!values.length} onClick={()=>onChoose(values.join(", "))} className="rounded-full bg-sky-100 px-4 py-2.5 text-sm font-semibold text-slate-900 disabled:opacity-40">Continue with {values.length} selected</button>:null}
+    {rows.map((choice,index)=>multi?<label key={index} className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.045] px-3 py-3 text-sm text-white/90"><input type="checkbox" disabled={locked} checked={selected.includes(choice.value)} onChange={e=>setSelected(old=>e.target.checked?[...old,choice.value]:old.filter(v=>v!==choice.value))} className="h-4 w-4 accent-sky-400"/><span>{String(choice.label).replace(/^(Channel \d+)\s*·\s*\1$/i,"$1")}</span></label>:<button key={index} type="button" disabled={locked} onClick={()=>onChoose(choice.value)} className="flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/[0.045] px-3 py-3 text-left text-sm text-white/90 transition hover:bg-white/[0.09] disabled:opacity-40"><span>{choice.label}</span><span aria-hidden="true">›</span></button>)}
+    {multi?<button type="button" disabled={locked||!values.length} onClick={()=>onChoose(values.map(value=>/^switch_\d+$/.test(value)?"Channel "+value.slice(7):value).join(", "))} className="rounded-full bg-sky-100 px-4 py-2.5 text-sm font-semibold text-slate-900 disabled:opacity-40">Continue with {values.length} selected</button>:null}
     {expired?<p className="text-xs text-amber-200">This selection has expired. Start a new request.</p>:null}
   </div>;
 }
@@ -1106,8 +1106,9 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       const content = replyFromResponse(resp) || emptyResponseText(resp);
       const state = responseState(resp);
       const verifiedAutomation = resp.execution?.action;
-      if (["confirmed","unobservable"].includes(String(verifiedAutomation?.status||"")) && /^automation\.(create|edit|pause|resume|delete|test)$/.test(String(verifiedAutomation?.requested_operation || "")) && verifiedAutomation?.target?.home_id === turnContext.home_id && verifiedAutomation?.target?.estate_id === turnContext.estate_id && turnContext.home_id && turnContext.estate_id) {
-        window.dispatchEvent(new CustomEvent("oyi:automation-verified", { detail: { home_id: turnContext.home_id, estate_id: turnContext.estate_id } }));
+      const refreshScope=verifiedAutomation?.target;
+      if (["confirmed","unobservable"].includes(String(verifiedAutomation?.status||"")) && /^automation\.(create|edit|pause|resume|delete|test)$/.test(String(verifiedAutomation?.requested_operation || "")) && refreshScope?.home_id === activeContext.home_id && refreshScope?.estate_id === activeContext.estate_id && activeContext.home_id && activeContext.estate_id) {
+        window.dispatchEvent(new CustomEvent("oyi:automation-verified", { detail: { home_id: activeContext.home_id, estate_id: activeContext.estate_id } }));
       }
       if (["informational", "report_ready", "recommendation", "action_confirmed"].includes(String(state))) remember(options?.usageLabel || command);
       const navigationRoute = embedded ? null : navigationRouteFromResponse(resp);
@@ -1535,7 +1536,9 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     try{sessionStorage.setItem("oyi:automation-review",JSON.stringify({actor_id:user.id,home_id:draft.home_id,estate_id:draft.estate_id,expires_at:expiry,proposal:draft.proposal}));window.location.assign("/automation?review=1");}catch{setTargetError("Could not open the suggestion review. Nothing was saved.");}
   }
   const renderMessage = (message: AiMessage) => {
-    const displayContent = message.role === "assistant" && desktop && /^I understand the request, but Oyi does not have an enabled governed capability for it on this surface yet\.?$/i.test(message.content.trim()) ? "I can’t help with that request just yet." : message.content;
+    const structuredReview=message.role==="assistant"&&message.confirmations?.some(c=>c.command==="automation.create"&&c.review?.kind==="scheduled_automation"&&Array.isArray(c.review.actions)&&c.review.actions.length>0);
+                  const channelChoices=message.role==="assistant"&&message.suggested_actions?.some(a=>a.selection_mode==="multiple"&&(a.action_type||a.type)==="clarification_choice");
+                  const displayContent = structuredReview ? "Review your automation before activating it." : channelChoices ? "Which channels control your lights? Your schedule is retained." : message.role === "assistant" && desktop && /^I understand the request, but Oyi does not have an enabled governed capability for it on this surface yet\.?$/i.test(message.content.trim()) ? "I can’t help with that request just yet." : message.content;
                   return (
                   <article key={message.id} className="oyi-reference-message" data-role={message.role}>
                     <div className="oyi-reference-message-body">
