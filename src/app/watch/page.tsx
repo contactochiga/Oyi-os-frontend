@@ -1,6 +1,8 @@
 "use client";
 
 import { Bell, Check, Heart, Home, Lock, Mic, Package, Shield, Thermometer, Zap } from "lucide-react";
+import Link from "next/link";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import ConsumerShell from "@/app/components/ConsumerShell";
 
 const glances = [
@@ -40,8 +42,8 @@ function WatchFace({ title, detail, icon: Icon, tone = "text-sky-100 bg-sky-300/
 
 export default function OyiWatchPage() {
   return (
-    <ConsumerShell title="Watch Concept Preview" subtitle="Reference only · native watch app powers real sync" backHref="/home">
-      <div className="space-y-3 pb-8">
+    <PhysicalWorkspaceChrome view="Watch" sidebar={<nav aria-label="Watch"><Link href="/watch" aria-current="page">Concept preview</Link><Link href="/ai">Oyi Intelligence</Link><Link href="/devices">Devices</Link></nav>}><div className="oyi-security-shell"><ConsumerShell title="Watch Concept Preview" backHref="/ai">
+      <div className="oyi-living-page space-y-3 pb-8"><h1 className="hidden text-[25px] font-semibold lg:block">Watch concept preview</h1><p className="rounded-xl border border-white/10 p-3 text-sm text-white/65">Illustrative examples only. No live home status, watch pairing, or remote control is available from this preview.</p>
         <section className="oyi-glass relative overflow-hidden rounded-[28px] p-5">
           <div className="absolute -right-24 -top-20 h-64 w-64 rounded-full bg-blue-400/12 blur-3xl" />
           <div className="relative grid gap-5 md:grid-cols-[0.78fr_1.22fr] md:items-center">
@@ -111,10 +113,10 @@ export default function OyiWatchPage() {
               {actions.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <button key={item.label} type="button" className="rounded-[20px] border border-white/10 bg-white/[0.04] p-3 text-left text-white/70">
+                  <button key={item.label} type="button" disabled className="rounded-[20px] border border-white/10 bg-white/[0.04] p-3 text-left text-white/70">
                     <Icon className="h-4 w-4 text-sky-100" />
                     <div className="mt-3 text-sm font-medium text-white">{item.label}</div>
-                    <div className="mt-1 text-[11px] text-white/36">Confirm on wrist</div>
+                    <div className="mt-1 text-[11px] text-white/36">Illustrative action</div>
                   </button>
                 );
               })}
@@ -127,6 +129,6 @@ export default function OyiWatchPage() {
           </div>
         </section>
       </div>
-    </ConsumerShell>
+    </ConsumerShell></div></PhysicalWorkspaceChrome>
   );
 }
