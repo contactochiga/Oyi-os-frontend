@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import {
   Bell,
   ChevronLeft,
@@ -20,9 +20,8 @@ import {
   Users,
 } from "lucide-react";
 
-import LayoutWrapper from "@/app/components/LayoutWrapper";
-import MessagesInboxButton from "@/app/components/MessagesInboxButton";
-import BottomNav from "@/app/components/BottomNav";
+import ConsumerShell from "@/app/components/ConsumerShell";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import ActivityMetricsRail from "@/app/components/ActivityMetricsRail";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
@@ -98,6 +97,8 @@ function appCommitHash() {
 
 export default function ProfilePage() {
   const router = useRouter();
+  const pathname = usePathname();
+  const workspace = pathname === "/settings" ? "Settings" : pathname === "/account" ? "Account" : "Profile";
   const { user, token, logout, ready, setSession } = useAuth() as any;
   const active = useActiveContext();
   const { notificationsEnabled, voiceEnabled, darkMode } = useSettingsStore();
@@ -112,7 +113,8 @@ export default function ProfilePage() {
   const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreference[]>([]);
   const [notificationPreferenceBusy, setNotificationPreferenceBusy] = useState("");
   const [residentContext, setResidentContext] = useState<ResidentVerificationContext | null>(null);
-  const [panel, setPanel] = useState<PanelKey>(null);
+  const [panel, setPanel] = useState<PanelKey>(()=>workspace==="Settings"?"preferences":workspace==="Account"?"security":null);
+  useEffect(()=>{setPanel(workspace==="Settings"?"preferences":workspace==="Account"?"security":null);},[workspace]);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -161,7 +163,7 @@ export default function ProfilePage() {
   const role = String((user as any)?.role || "resident");
   const currentMembership = members.find((member) => String(member.users?.id || "") === String((user as any)?.id || ""));
   const homeRole = String(currentMembership?.role || role || "resident").toLowerCase();
-  const canManageMembers = ["owner", "admin"].includes(homeRole) || ["owner", "admin"].includes(role.toLowerCase());
+  const canManageMembers = false; // Member mutations belong to the governed Access & Security workspace.
   const address = String((user as any)?.address || active.home?.name || "").trim();
 
   useEffect(() => {
@@ -359,13 +361,23 @@ export default function ProfilePage() {
     }
   }
 
+  function openSection(key: PanelKey) {
+    if(key==="access") {router.push("/security?section=members");return;}
+    if(key==="notifications"){router.push("/notifications?view=preferences");return;}
+    if(key==="integrations"){router.push("/devices/integrations");return;}
+    if(key==="proximity"){router.push("/profile/proximity");return;}
+    if(key==="support"){router.push("/support");return;}
+    if(key==="security"&&workspace!=="Account"){router.push("/account");return;}
+    if(key==="preferences"&&workspace!=="Settings"){router.push("/settings");return;}
+    setPanel(key);
+  }
   function renderPanel() {
     if (!panel) return null;
     const title = menu.find((item) => item.key === panel)?.label || "Profile Information";
     return (
-      <div className="fixed inset-0 z-[120] flex items-end bg-black/50 px-4 pb-[calc(12px+var(--sab))] backdrop-blur-md sm:items-center sm:justify-center">
-        <section className="flex max-h-[min(74dvh,620px)] w-full max-w-[430px] flex-col overflow-hidden rounded-[24px] border border-white/[0.08] bg-[#050a12]/94 shadow-[0_24px_78px_rgba(0,0,0,0.58)]">
-          <div className="sticky top-0 z-10 flex shrink-0 items-center gap-2.5 border-b border-white/[0.055] bg-[#050a12]/96 px-3 py-2.5 backdrop-blur-2xl">
+      <div className="mt-4">
+        <section className="flex w-full flex-col overflow-hidden rounded-[20px] border border-white/[0.08] bg-white/[0.035]">
+          <div className="flex items-center gap-2.5 border-b border-white/[0.055] px-3 py-2.5">
             <button type="button" onClick={() => setPanel(null)} aria-label="Back" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/78 transition hover:bg-white/[0.06] hover:text-white">
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -503,22 +515,15 @@ export default function ProfilePage() {
   }
 
   return (
-    <LayoutWrapper>
-      <main className="fixed inset-0 overflow-hidden bg-[#02060b] text-white md:left-[108px]">
-        <div className="oyi-ambient-bg" />
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_78%_18%,rgba(0,132,255,0.16),transparent_28%),linear-gradient(180deg,rgba(4,12,22,0.18),rgba(0,0,0,0.92))]" />
-
-        <div className="fixed inset-x-0 z-[80] px-5 md:left-[108px]" style={{ top: "calc(8px + var(--sat))" }}>
-          <div className="mx-auto flex max-w-[430px] items-center justify-between gap-3 md:max-w-[720px] lg:max-w-[1100px] xl:max-w-[1300px]">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-white">Profile</h1>
-            </div>
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.028] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl"><MessagesInboxButton /></div>
-          </div>
-        </div>
-
-        <div className="absolute inset-x-0 overflow-y-auto px-5" style={{ top: "calc(64px + var(--sat))", bottom: "calc(78px + var(--sab))", WebkitOverflowScrolling: "touch" }}>
-          <div className="mx-auto max-w-[430px] pb-5 md:max-w-[720px] lg:max-w-[1100px] xl:max-w-[1300px]">
+    <PhysicalWorkspaceChrome view={workspace} switchDisabled={Boolean(editOpen||editBusy||avatarBusy||deleteOpen||deleteBusy||logoutOpen||accessBusy||notificationPreferenceBusy)} sidebar={<nav aria-label="Account sections">
+      <button type="button" className="oyi-security-section-link flex items-center gap-2" aria-current={workspace==="Profile"&&!panel?"page":undefined} onClick={()=>{if(workspace==="Profile")setPanel(null);else router.push("/profile");}}><User size={16}/>Overview</button>
+      {menu.map(({key,label,icon:Icon})=><button key={key} type="button" className="oyi-security-section-link flex items-center gap-2" aria-current={panel===key?"page":undefined} onClick={()=>openSection(key)}><Icon size={16}/>{label}</button>)}
+      <button type="button" className="oyi-security-section-link flex items-center gap-2" onClick={()=>setLogoutOpen(true)}><LogOut size={16}/>Log out</button>
+    </nav>}>
+      <div className="oyi-security-shell"><ConsumerShell title={workspace} hideStrip>
+        <div className="oyi-living-page mx-auto w-full max-w-[760px] space-y-4 pb-8 lg:max-w-[860px]">
+          <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{workspace==="Profile"?"Your profile":workspace==="Settings"?"Your settings":"Account security"}</h1><p className="mt-1 text-xs text-white/55">Manage your identity and preferences.</p></div>
+          {panel ? renderPanel() : <>
             <section className="grid grid-cols-[1fr_auto] items-center gap-4">
               <div className="min-w-0">
                 <div>
@@ -559,7 +564,7 @@ export default function ProfilePage() {
               {menu.map((item, index) => {
                 const Icon = item.icon;
                 return (
-                  <button key={item.key} type="button" onClick={() => item.key === "integrations" ? router.push("/devices/integrations") : item.key === "proximity" ? router.push("/profile/proximity") : item.key === "support" ? router.push("/support") : setPanel(item.key)} className={`flex w-full items-center gap-3 py-3 text-left ${index ? "border-t border-white/[0.055]" : ""} ${index === 1 ? "lg:border-t-0" : ""}`}>
+                  <button key={item.key} type="button" onClick={() => openSection(item.key)} className={`flex w-full items-center gap-3 py-3 text-left ${index ? "border-t border-white/[0.055]" : ""} ${index === 1 ? "lg:border-t-0" : ""}`}>
                     <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/[0.035] ${item.color}`}><Icon className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] font-semibold tracking-[-0.03em] text-white">{item.label}</span>
@@ -576,15 +581,14 @@ export default function ProfilePage() {
               </button>
             </section>
 
-            <button type="button" onClick={() => setPanel("preferences")} className="mt-4 flex w-full items-center gap-3 rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-3 text-left shadow-[0_14px_48px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
+            <button type="button" onClick={() => openSection("preferences")} className="mt-4 flex w-full items-center gap-3 rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-3 text-left shadow-[0_14px_48px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
               <span className="grid h-14 w-14 place-items-center rounded-full border border-sky-300/36 bg-[radial-gradient(circle_at_center,rgba(0,132,255,0.24),rgba(2,7,14,0.95)_66%)] text-[20px] font-semibold tracking-[-0.08em] shadow-[0_0_18px_rgba(0,132,255,0.30)]">Oyi</span>
               <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-white">Oyi Home</span><span className="mt-0.5 block text-[13px] text-white/58">Version {pkg.version}{appBuildNumber() ? ` · Build ${appBuildNumber()}` : ""}{appCommitHash() ? ` · ${appCommitHash()}` : ""}</span><span className="mt-0.5 block text-[13px] text-sky-200/72">Environment: {appEnvironment()}</span>{walletBalance !== null ? <span className="mt-0.5 block text-[11px] text-white/38">Wallet balance: ₦{walletBalance.toLocaleString()}</span> : null}</span>
               <ChevronRight className="h-[18px] w-[18px] text-white/38" />
             </button>
-          </div>
+          </>}
+          {panel?<div className="flex flex-wrap gap-2 lg:hidden"><button type="button" onClick={()=>router.push("/profile")} className="rounded-lg border border-white/10 px-3 py-2 text-sm">Profile</button><button type="button" onClick={()=>router.push("/settings")} className="rounded-lg border border-white/10 px-3 py-2 text-sm">Settings</button><button type="button" onClick={()=>router.push("/account")} className="rounded-lg border border-white/10 px-3 py-2 text-sm">Account</button></div>:null}
         </div>
-
-        {renderPanel()}
         {logoutOpen ? (
           <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 px-5 backdrop-blur-md">
             <section className="w-full max-w-[340px] rounded-[28px] border border-white/[0.08] bg-[#050a12]/95 p-5 text-center shadow-[0_28px_90px_rgba(0,0,0,0.62)]">
@@ -668,9 +672,8 @@ export default function ProfilePage() {
           </div>
         ) : null}
 
-        <BottomNav />
-      </main>
-    </LayoutWrapper>
+      </ConsumerShell></div>
+    </PhysicalWorkspaceChrome>
   );
 }
 
