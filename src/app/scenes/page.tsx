@@ -322,12 +322,16 @@ export default function ScenesPage() {
 
   useEffect(() => {
     if (tab !== "automations" || !contextReady || activeContext.switching || !homeId || !estateId) return;
+    let alive = true;
     const onVerified = (event: Event) => {
       const detail = (event as CustomEvent<{home_id: string; estate_id: string}>).detail;
-      if (detail?.home_id === homeId && detail?.estate_id === estateId) void refresh();
+      if (detail?.home_id !== homeId || detail?.estate_id !== estateId) return;
+      // A verified rule mutation only invalidates the rule list. Do not wait
+      // for unrelated device inventory or capability requests.
+      void sceneService.listAutomations().then(rows => { if (alive) setAutomations(rows); }).catch(() => { if (alive) setError("Automation list could not be refreshed. Use Refresh page."); });
     };
     window.addEventListener("oyi:automation-verified", onVerified);
-    return () => window.removeEventListener("oyi:automation-verified", onVerified);
+    return () => { alive = false; window.removeEventListener("oyi:automation-verified", onVerified); };
     // Refresh captures the current authorized workspace scope.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, contextReady, activeContext.contextKey, activeContext.switching, homeId, estateId]);
