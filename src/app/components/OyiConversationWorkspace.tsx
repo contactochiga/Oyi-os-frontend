@@ -1073,6 +1073,10 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       dispatchInteraction({ type: "turn.response", turnId, response: resp });
       const content = replyFromResponse(resp) || emptyResponseText(resp);
       const state = responseState(resp);
+      const verifiedAutomation = resp.execution?.action;
+      if (verifiedAutomation?.status === "confirmed" && /^automation\.(create|edit|pause|resume|delete|test)$/.test(String(verifiedAutomation.requested_operation || "")) && verifiedAutomation.target?.home_id === turnContext.home_id && verifiedAutomation.target?.estate_id === turnContext.estate_id && turnContext.home_id && turnContext.estate_id) {
+        window.dispatchEvent(new CustomEvent("oyi:automation-verified", { detail: { home_id: turnContext.home_id, estate_id: turnContext.estate_id } }));
+      }
       if (["informational", "report_ready", "recommendation", "action_confirmed"].includes(String(state))) remember(options?.usageLabel || command);
       const navigationRoute = embedded ? null : navigationRouteFromResponse(resp);
       const nextMessages = baseMessages.map((item) => item.id === pendingId ? { ...item, pending: false, content, state, confirmations: resp.confirmations || [], automation_suggestion: resp.automation_suggestion, cards: awarenessCards(resp), sources: resp.sources || [], suggested_actions: resp.suggested_actions || [], warnings: resp.warnings || [], persistence_saved: resp.persistence_saved, resolved_turn: resp.resolved_turn, presentation_policy: resp.presentation_policy, navigation_route: navigationRoute, intent: resp.intent, understood: resp.understood, execution: resp.execution, display_mode: resp.display_mode || "conversation", executionSummary: resp.executionSummary, executionHistory: resp.executionHistory, approvalRequired: resp.approvalRequired, trustScore: resp.trustScore, initiatorType: resp.initiatorType, approvedBy: resp.approvedBy } : item);
