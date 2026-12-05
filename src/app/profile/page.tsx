@@ -20,6 +20,7 @@ import {
   Users,
 } from "lucide-react";
 
+import AccountConversation from "@/app/components/AccountConversation";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import ActivityMetricsRail from "@/app/components/ActivityMetricsRail";
@@ -672,7 +673,7 @@ export default function ProfilePage() {
           </div>
         ) : null}
 
-      </ConsumerShell></div>
+      </ConsumerShell><AccountConversation workspace={workspace} blocked={Boolean(editOpen||editBusy||avatarBusy||deleteOpen||deleteBusy||logoutOpen||accessBusy||notificationPreferenceBusy)}/></div>
     </PhysicalWorkspaceChrome>
   );
 }
