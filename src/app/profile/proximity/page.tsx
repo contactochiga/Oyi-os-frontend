@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Building2, Check, Home, Info, LocateFixed, MapPin, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
+import AccountConversation from "@/app/components/AccountConversation";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import useActiveContext from "@/hooks/useActiveContext";
 import { DEFAULT_PROXIMITY_SETTINGS, proximityService, type ProximitySettings } from "@/services/proximityService";
@@ -124,6 +125,6 @@ function ProximityContent(){
         </section>
         {message ? <div className="rounded-[16px] border border-white/[0.08] bg-white/[0.035] px-3 py-2 text-xs text-white/60">{message}</div> : null}
       </div>
-    </ConsumerShell></div></PhysicalWorkspaceChrome>
+    </ConsumerShell><AccountConversation workspace="Proximity" blocked={Boolean(busy)}/></div></PhysicalWorkspaceChrome>
   );
 }
