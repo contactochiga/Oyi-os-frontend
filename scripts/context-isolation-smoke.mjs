@@ -34,8 +34,9 @@ assertIncludes("src/services/maintenanceService.ts", "home_id: params.homeId", "
 assertIncludes("src/app/components/remotes/MaintenancePanel.tsx", "useActiveContext", "maintenance remote panel uses active context");
 assertIncludes("src/app/components/remotes/MaintenancePanel.tsx", "maintenanceService.listMyTickets({ estate_id: activeContext.estate_id, homeId: activeContext.home_id })", "maintenance remote panel loads selected-home tickets");
 assertIncludes("src/app/components/remotes/MaintenancePanel.tsx", "setOpenModal(false)", "maintenance remote panel closes stale dialogs on context switch");
-assertIncludes("src/app/home/page.tsx", "walletService.getWallet({ estate_id: estateId, home_id: homeId })", "home dashboard scoped wallet");
-assertIncludes("src/app/home/page.tsx", "messagesService.listInbox({ estate_id: estateId, home_id: homeId })", "home dashboard scoped inbox");
+assertIncludes("src/app/home/page.tsx", 'redirect("/ai")', "legacy Home redirects to canonical Oyi");
+assertIncludes("src/app/ai/page.tsx", "<OyiConversationWorkspace", "canonical Home renders Oyi workspace");
+assertIncludes("src/app/components/OyiConversationWorkspace.tsx", "contextScopeKey({ userId: user?.id || null, estateId: activeContext.estate_id, homeId: activeContext.home_id })", "canonical Home scopes notifications to actor and household");
 assertIncludes("src/app/components/remotes/HomeSummaryPanel.tsx", "useActiveContext", "home summary panel uses active context");
 assertIncludes("src/app/components/remotes/HomeSummaryPanel.tsx", "deviceService.getRuntimeDevices(activeContext.home_id)", "home summary panel counts selected-home runtime devices");
 assertIncludes("src/app/components/remotes/HomeSummaryPanel.tsx", "maintenanceService.listMyTickets({ estate_id: activeContext.estate_id, homeId: activeContext.home_id })", "home summary panel counts selected-home maintenance");
@@ -61,7 +62,11 @@ assertIncludes("src/services/servicesService.ts", "/services/electricity/quote",
 assertIncludes("src/services/servicesService.ts", "/services/electricity/purchase", "electricity purchase endpoint");
 assertIncludes("src/services/notificationsService.ts", "home_id: scope?.home_id", "notification API requests include home scope");
 assertIncludes("src/app/components/NotificationsBridge.tsx", "scope: activeContext.home_id ? \"home\" : \"account\"", "notification bridge defaults to current home");
-assertIncludes("src/app/components/BottomNav.tsx", "VIEWPORT_RESIZE_GUARD_MS", "bottom nav ignores viewport resize scroll noise");
+assertIncludes("src/app/components/BottomNav.tsx", "s.scopeKey===scope?s.unreadCount:0", "navigation hides other-household notification counts");
+assertIncludes("src/app/components/BottomNav.tsx", "visibleModules(user,CONSUMER_MODULES)", "navigation respects module visibility");
+for(const forbidden of ["markNotificationsRead(", "markBucketViewed(", "markViewedLocal("]){
+ if(read("src/app/components/BottomNav.tsx").includes(forbidden))throw new Error("Navigation must not implicitly acknowledge notifications");
+}
 assertIncludes("src/app/components/GeoFenceBridge.tsx", "proximity_monitor_started", "proximity lifecycle diagnostics include monitor start");
 assertIncludes("src/app/components/remotes/DoorPanel.tsx", "Unlock this door?", "door panel asks for unlock confirmation");
 
