@@ -615,9 +615,22 @@ function isNavigationSuggestion(action: Record<string, any>) {
 }
 
 function ConversationalChoices({ actions, disabled, onChoose }: { actions?: Array<Record<string, any>>; disabled: boolean; onChoose: (value:string)=>void }) {
+  const [selected,setSelected]=useState<string[]>([]);
+  const [now,setNow]=useState(Date.now());
+  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return ()=>clearInterval(timer);},[]);
   const choices=(actions||[]).filter(a=>(a.action_type||a.type)==="clarification_choice"&&typeof a.label==="string"&&typeof a.value==="string"&&a.value.trim());
   if(!choices.length)return null;
-  return <div className="mt-3 grid gap-2" aria-label="Clarification options">{choices.map((choice,index)=><button key={index} type="button" disabled={disabled} onClick={()=>onChoose(choice.value)} className="flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/[0.045] px-3 py-3 text-left text-sm text-white/90 transition hover:bg-white/[0.09] disabled:opacity-40"><span>{choice.label}</span><span aria-hidden="true">›</span></button>)}</div>;
+  const multi=choices.every(a=>a.selection_mode==="multiple");
+  const rows=multi?choices.filter(a=>!a.select_all):choices;
+  const expired=choices.some(a=>a.expires_at&&(!Number.isFinite(Date.parse(a.expires_at))||Date.parse(a.expires_at)<=now));
+  const locked=disabled||expired;
+  const values=rows.filter(a=>selected.includes(a.value)).map(a=>String(a.value));
+  return <div className="mt-3 grid gap-2" aria-label="Clarification options">
+    {multi?<p className="text-xs text-white/60">Select only the channels that control the intended lights.</p>:null}
+    {rows.map((choice,index)=>multi?<label key={index} className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.045] px-3 py-3 text-sm text-white/90"><input type="checkbox" disabled={locked} checked={selected.includes(choice.value)} onChange={e=>setSelected(old=>e.target.checked?[...old,choice.value]:old.filter(v=>v!==choice.value))} className="h-4 w-4 accent-sky-400"/><span>{choice.label}</span></label>:<button key={index} type="button" disabled={locked} onClick={()=>onChoose(choice.value)} className="flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/[0.045] px-3 py-3 text-left text-sm text-white/90 transition hover:bg-white/[0.09] disabled:opacity-40"><span>{choice.label}</span><span aria-hidden="true">›</span></button>)}
+    {multi?<button type="button" disabled={locked||!values.length} onClick={()=>onChoose(values.join(", "))} className="rounded-full bg-sky-100 px-4 py-2.5 text-sm font-semibold text-slate-900 disabled:opacity-40">Continue with {values.length} selected</button>:null}
+    {expired?<p className="text-xs text-amber-200">This selection has expired. Start a new request.</p>:null}
+  </div>;
 }
 function SuggestedActions({ actions, onOpen, onTarget }: { actions?: Array<Record<string, any>>; onOpen: (route: string) => void; onTarget: (target: OyiTarget | null | undefined) => boolean }) {
   const rows = (actions || []).filter((action) => action?.label && (action?.route || (action?.target && action.target.target_type !== "none")));
@@ -667,6 +680,15 @@ function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation
   const cancelLabel = safeLabel(confirmation.cancel_label, "Cancel");
   const title = safeLabel(confirmation.title, "");
   const operationProposal = title && title !== proposal ? title + " — " + proposal : proposal;
+  const review=confirmation.review;
+  const structured=confirmation.command==="automation.create"&&review?.kind==="scheduled_automation"&&typeof review.schedule==="string"&&Array.isArray(review.actions)&&review.actions.length>0&&review.actions.every((a:any)=>typeof a.device==="string"&&typeof a.channel==="string"&&["Turn on","Turn off"].includes(a.action));
+  if(structured)return <div className="mt-3 rounded-2xl border border-sky-200/15 bg-sky-400/[0.06] p-4">
+    <div className="flex items-center gap-3"><Clock3 className="h-5 w-5 text-sky-200"/><div><p className="text-xs text-white/50">Scheduled automation</p><p className="text-sm font-semibold text-white">{targetLabel||"New automation"}</p></div></div>
+    <div className="mt-3 border-t border-white/10 pt-3"><p className="text-xs text-white/50">When</p><p className="mt-1 text-sm text-white/90">{review.schedule}</p></div>
+    <div className="mt-3 border-t border-white/10 pt-3"><p className="mb-2 text-xs text-white/50">Actions</p>{review.actions.map((a:any,i:number)=><div key={i} className="flex items-center gap-2 py-1.5 text-sm"><Lightbulb className="h-4 w-4 shrink-0 text-sky-200"/><div className="min-w-0 flex-1"><div className="text-white/90">{a.device}</div><div className="text-xs text-white/55">{a.channel}</div></div><span className="shrink-0 text-white/90">{a.action}</span></div>)}</div>
+    <p className="mt-3 border-t border-white/10 pt-3 text-xs leading-5 text-white/60">This activates future scheduled runs only. No device will be operated now.</p>
+    <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" disabled={disabled||!referenceId} onClick={()=>onDecision(confirmation,"cancel")} className="rounded-full border border-white/15 py-2.5 text-sm text-white disabled:opacity-40">{cancelLabel}</button><button type="button" disabled={disabled||!referenceId} onClick={()=>onDecision(confirmation,"confirm")} className="rounded-full bg-sky-100 py-2.5 text-sm font-semibold text-slate-900 disabled:opacity-40">{confirmLabel}</button></div>
+  </div>;
   return (
     <div className="mt-3">
       <OyiConfirmation proposal={operationProposal} confirmLabel={confirmLabel} cancelLabel={cancelLabel} targetLabel={targetLabel} disabled={disabled || !referenceId} onConfirm={() => onDecision(confirmation, "confirm")} onCancel={() => onDecision(confirmation, "cancel")} />
@@ -1549,7 +1571,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                           ) : null}
                         </>
                       ) : null}
-                      {message.role==="assistant"&&!message.pending?<ConversationalChoices actions={message.suggested_actions} disabled={controlsBusy||message!==messages[messages.length-1]} onChoose={value=>void handleSend(value)}/>:null}
+                      {message.role==="assistant"&&!message.pending?<ConversationalChoices key={message.id} actions={message.suggested_actions} disabled={controlsBusy||message!==messages[messages.length-1]} onChoose={value=>void handleSend(value)}/>:null}
                       {message.role==="assistant"&&!message.pending&&message.automation_suggestion?.home_id===activeContext.home_id&&message.automation_suggestion?.estate_id===activeContext.estate_id&&message.automation_suggestion?.proposal?.enabled===false?<button type="button" disabled={controlsBusy} onClick={()=>reviewAutomationSuggestion(message)} className="mt-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-sky-100 disabled:opacity-40">Review automation suggestion</button>:null}
                       {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.filter(confirmation => !messages.some(later => { const action = later.execution?.action; return Boolean(confirmation.action_id && action?.action_id === confirmation.action_id && terminalActionStatus(String(action.status || ""))); })).map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
                       {message.role === "assistant" && !message.pending ? (
