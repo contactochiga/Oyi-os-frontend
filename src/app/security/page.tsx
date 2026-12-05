@@ -34,6 +34,11 @@ export default function SecurityPage() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [section, setSection] = useState<"overview" | "access" | "visitors" | "members" | "cameras" | "activity">("overview");
+  useEffect(()=>{
+    if(!ready)return;
+    const requested=new URLSearchParams(window.location.search).get("section");
+    if(requested==="cameras"&&canCameras||requested==="visitors"&&canVisitors||requested==="members"&&canMembers||requested==="access"&&canDevices||requested==="activity"&&canActivity)setSection(requested);
+  },[ready,scope,canCameras,canVisitors,canMembers,canDevices,canActivity]);
   const [selection,setSelection] = useState<{scope:string;id:string}|null>(null);
   const [visitorSelection,setVisitorSelection]=useState<{scope:string;id:string}|null>(null);
   const selectedVisitorId=ready && canVisitors && section==="visitors" && visitorSelection?.scope===scope ? visitorSelection.id : null;
