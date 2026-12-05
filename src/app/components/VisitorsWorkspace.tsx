@@ -215,12 +215,13 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
     loadMine();
   }, []);
 
+  const consumedVisitorLink=useRef("");
   useEffect(() => {
-    if (embedded || typeof window === "undefined") return;
+    if (typeof window === "undefined") return;
     const visitorId = String(new URLSearchParams(window.location.search).get("visitorId") || "").trim();
     if (!visitorId || !items.length) return;
     const found = items.find((item) => String(item.id) === visitorId);
-    if (found) void openVisitorInfo(visitorId);
+    if (found && consumedVisitorLink.current!==visitorId) {consumedVisitorLink.current=visitorId;void openVisitorInfo(visitorId);}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
