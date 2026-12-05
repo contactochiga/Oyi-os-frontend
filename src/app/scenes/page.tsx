@@ -320,6 +320,18 @@ export default function ScenesPage() {
 
   useEffect(() => { void refresh(); }, [contextReady, activeContext.contextKey]);
 
+  useEffect(() => {
+    if (tab !== "automations" || !contextReady || activeContext.switching || !homeId || !estateId) return;
+    const onVerified = (event: Event) => {
+      const detail = (event as CustomEvent<{home_id: string; estate_id: string}>).detail;
+      if (detail?.home_id === homeId && detail?.estate_id === estateId) void refresh();
+    };
+    window.addEventListener("oyi:automation-verified", onVerified);
+    return () => window.removeEventListener("oyi:automation-verified", onVerified);
+    // Refresh captures the current authorized workspace scope.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, contextReady, activeContext.contextKey, activeContext.switching, homeId, estateId]);
+
   useEffect(()=>{
     if(tab!=="automations"||!contextReady||loading||!capabilities||!user?.id||activeContext.switching||capabilities.scope.home_id!==homeId||capabilities.scope.estate_id!==estateId)return;
     if(new URLSearchParams(window.location.search).get("review")!=="1")return;
