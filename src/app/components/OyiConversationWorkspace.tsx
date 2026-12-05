@@ -518,6 +518,11 @@ function ActionLifecycleCard({ execution, hasConfirmationPrompt = false }: { exe
   if (truthView) {
     const canonicalAction = execution?.action;
     const operation = String(canonicalAction?.requested_operation || "");
+    if (/^automation\.(create|edit|pause|resume|delete)$/.test(operation)) {
+      const headline = ({ "automation.create": "Automation activated", "automation.edit": "Automation updated", "automation.pause": "Automation paused", "automation.resume": "Automation resumed", "automation.delete": "Automation deleted" } as Record<string,string>)[operation];
+      const view = truthView.verified ? { ...truthView, headline, detail: "Oyi verified the saved automation record." } : canonicalAction?.status === "unobservable" ? { ...truthView, headline: "Automation outcome not verified", detail: "Check My automations before retrying. No immediate physical device state is expected." } : truthView;
+      return <div className="mt-3"><OyiActionResult view={view} showTerminalNote /></div>;
+    }
     const verifiedLabel = ({ "maintenance.request.create": "Maintenance request submitted", "maintenance.appointment.confirm": "Appointment confirmed", "maintenance.appointment.reschedule": "Rescheduling requested", "maintenance.review.verify": "Resolution confirmed", "maintenance.review.reopen": "Maintenance request reopened" } as Record<string, string>)[operation];
     return <div className="mt-3">{canonicalAction?.status === "confirmed" && verifiedLabel ? <p className="mb-2 flex items-center gap-2 text-sm font-medium text-emerald-200"><Check className="h-4 w-4" />{verifiedLabel}</p> : null}<OyiActionResult view={verifiedLabel && truthView.verified ? { ...truthView, headline: verifiedLabel, detail: "Oyi verified the updated maintenance record." } : truthView} showTerminalNote /></div>;
   }
@@ -609,6 +614,11 @@ function isNavigationSuggestion(action: Record<string, any>) {
   return action?.type === "navigation" || action?.type === "open_module" || action?.operation_class === "navigate";
 }
 
+function ConversationalChoices({ actions, disabled, onChoose }: { actions?: Array<Record<string, any>>; disabled: boolean; onChoose: (value:string)=>void }) {
+  const choices=(actions||[]).filter(a=>(a.action_type||a.type)==="clarification_choice"&&typeof a.label==="string"&&typeof a.value==="string"&&a.value.trim());
+  if(!choices.length)return null;
+  return <div className="mt-3 grid gap-2" aria-label="Clarification options">{choices.map((choice,index)=><button key={index} type="button" disabled={disabled} onClick={()=>onChoose(choice.value)} className="flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/[0.045] px-3 py-3 text-left text-sm text-white/90 transition hover:bg-white/[0.09] disabled:opacity-40"><span>{choice.label}</span><span aria-hidden="true">›</span></button>)}</div>;
+}
 function SuggestedActions({ actions, onOpen, onTarget }: { actions?: Array<Record<string, any>>; onOpen: (route: string) => void; onTarget: (target: OyiTarget | null | undefined) => boolean }) {
   const rows = (actions || []).filter((action) => action?.label && (action?.route || (action?.target && action.target.target_type !== "none")));
   if (!rows.length) return null;
@@ -1074,7 +1084,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       const content = replyFromResponse(resp) || emptyResponseText(resp);
       const state = responseState(resp);
       const verifiedAutomation = resp.execution?.action;
-      if (verifiedAutomation?.status === "confirmed" && /^automation\.(create|edit|pause|resume|delete|test)$/.test(String(verifiedAutomation.requested_operation || "")) && verifiedAutomation.target?.home_id === turnContext.home_id && verifiedAutomation.target?.estate_id === turnContext.estate_id && turnContext.home_id && turnContext.estate_id) {
+      if (["confirmed","unobservable"].includes(String(verifiedAutomation?.status||"")) && /^automation\.(create|edit|pause|resume|delete|test)$/.test(String(verifiedAutomation?.requested_operation || "")) && verifiedAutomation?.target?.home_id === turnContext.home_id && verifiedAutomation?.target?.estate_id === turnContext.estate_id && turnContext.home_id && turnContext.estate_id) {
         window.dispatchEvent(new CustomEvent("oyi:automation-verified", { detail: { home_id: turnContext.home_id, estate_id: turnContext.estate_id } }));
       }
       if (["informational", "report_ready", "recommendation", "action_confirmed"].includes(String(state))) remember(options?.usageLabel || command);
@@ -1539,6 +1549,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                           ) : null}
                         </>
                       ) : null}
+                      {message.role==="assistant"&&!message.pending?<ConversationalChoices actions={message.suggested_actions} disabled={controlsBusy||message!==messages[messages.length-1]} onChoose={value=>void handleSend(value)}/>:null}
                       {message.role==="assistant"&&!message.pending&&message.automation_suggestion?.home_id===activeContext.home_id&&message.automation_suggestion?.estate_id===activeContext.estate_id&&message.automation_suggestion?.proposal?.enabled===false?<button type="button" disabled={controlsBusy} onClick={()=>reviewAutomationSuggestion(message)} className="mt-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-sky-100 disabled:opacity-40">Review automation suggestion</button>:null}
                       {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.filter(confirmation => !messages.some(later => { const action = later.execution?.action; return Boolean(confirmation.action_id && action?.action_id === confirmation.action_id && terminalActionStatus(String(action.status || ""))); })).map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
                       {message.role === "assistant" && !message.pending ? (
