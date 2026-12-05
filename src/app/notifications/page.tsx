@@ -4,6 +4,8 @@ import { Bell, Activity, Check, Settings2, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { consumerNotificationDestination } from "@/lib/consumerNotificationDestination";
 import ConsumerShell from "@/app/components/ConsumerShell";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
+import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import { listMyNotifications, acknowledgeNotification, type AppNotification } from "@/services/notificationsService";
@@ -74,9 +76,10 @@ function NotificationCenter() {
     } catch { if(mounted.current)setError("Unable to mark notification as read."); }
     finally { lock.current=false; if(mounted.current)setPending(null); }
   }
-  return <ConsumerShell title="Notifications" hideStrip wide>
-    <div className="space-y-4 pb-8">
-      <div className="flex flex-wrap gap-2 border-b border-white/[0.07] pb-3" aria-label="Notification views">
+  return <PhysicalWorkspaceChrome view="Notifications" switchDisabled={pending!==null} sidebar={<nav aria-label="Notification sections">{([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity},{key:"preferences",label:"Preferences",Icon:Settings2}] as const).map(({key,label,Icon})=><button key={key} type="button" aria-current={tab===key?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>setTab(key)}><Icon size={16}/>{label}</button>)}</nav>}><div className="oyi-security-shell"><ConsumerShell title="Notifications" hideStrip>
+    <div className="oyi-living-page mx-auto w-full max-w-[760px] space-y-4 pb-8 lg:max-w-[860px]">
+      <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{tab==="activity"?"Activity":tab==="preferences"?"Notification preferences":"Your notifications"}</h1><p className="mt-1 text-xs text-white/55">{tab==="activity"?"Review recent activity in your home.":tab==="preferences"?"Manage how Oyi keeps you informed.":"Stay informed about your home and household."}</p></div>
+      <div className="flex flex-wrap gap-2 border-b border-white/[0.07] pb-3 lg:hidden" aria-label="Notification views">
         {([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity},{key:"preferences",label:"Preferences",Icon:Settings2}] as const).map(({key,label,Icon}) => <button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${tab===key?"border-sky-400/70 bg-sky-400/10 text-sky-200":"border-white/10 text-white/60"}`}><Icon size={16}/>{label}</button>)}
       </div>
       {tab==="activity" ? <ActivityContent/> : tab==="preferences" ? <NotificationPreferences/> : <>
@@ -92,5 +95,5 @@ function NotificationCenter() {
         </article>)}
       </>}
     </div>
-  </ConsumerShell>;
+  </ConsumerShell>{context.ready?<OyiConversationWorkspace key={context.contextKey+":notifications:"+tab} embedded embeddedModule="notifications"/>:null}</div></PhysicalWorkspaceChrome>;
 }
