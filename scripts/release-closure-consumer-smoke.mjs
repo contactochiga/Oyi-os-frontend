@@ -117,7 +117,10 @@ assert(/function residentState/.test(servicesPage) && /return \{ label: "Connect
 assert(!/Configured by Facility; provider integration pending/.test(servicesPage), "services page no longer exposes provider-readiness copy on resident cards");
 assert(/sectionCards\.filter\(\(item\) => isProvisioned\(item\)\)/.test(servicesPage), "services readiness count is based on provisioned home services in the selected section");
 assert(/looksLikeInternalId/.test(servicesPage) && !/Account \{maskIdentifier/.test(servicesPage), "service cards avoid UUID fragments as resident account labels");
-assert(!/document\.addEventListener\("scroll"/.test(bottomNav) && /VIEWPORT_RESIZE_GUARD_MS/.test(bottomNav), "bottom navigation uses one scroll source and ignores viewport resize noise");
+assert(!/(?:document|window)\.addEventListener\(["'](?:scroll|resize)["']/.test(bottomNav) && !/visualViewport|scrollToPage|NAV_GROUPS/.test(bottomNav), "fixed mobile navigation does not react to viewport or scroll noise");
+assert(["Home","Devices","Access","Community","Wallet","Maintenance"].every(label=>bottomNav.includes('label:"'+label+'"')) && /aria-label="More modules"/.test(bottomNav), "mobile navigation exposes the six canonical modules and More");
+assert(/visibleModules\(user,CONSUMER_MODULES\)/.test(bottomNav) && /s\.scopeKey===scope\?s\.unreadCount:0/.test(bottomNav), "mobile navigation respects permissions and household notification scope");
+assert(!/markNotificationsRead\(|markBucketViewed\(|markViewedLocal\(/.test(bottomNav), "navigation does not implicitly acknowledge notifications");
 assert(/proximityDiagnostic/.test(geoFenceBridge) && /proximity_monitor_started/.test(geoFenceBridge) && /proximity_event_suppressed/.test(geoFenceBridge), "proximity bridge exposes scoped diagnostic lifecycle events");
 assert(/getSettings\(scope/.test(proximityService), "proximity settings requests include active context scope");
 assert(/useActiveContext/.test(doorPanel) && !/localStorage\.getItem\("ochiga_estate"\)/.test(doorPanel), "door panel uses active context instead of legacy local storage");
