@@ -167,6 +167,7 @@ export default function RoomsClient() {
 
   const [rooms, setRooms] = useState<RoomDTO[]>([]);
   const [selectedId, setSelectedId] = useState("all");
+  const consumedRoomLink=useRef("");
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -188,7 +189,14 @@ export default function RoomsClient() {
 	      if (loadContextKey !== activeContextKeyRef.current) return;
 	      const next = Array.isArray(list) ? list : [];
       setRooms(next);
-      setSelectedId((current) => (current !== "all" && !next.some((room) => String(room.id) === current) ? "all" : current));
+      const requested=new URLSearchParams(window.location.search).get("roomId");
+      const linkKey=loadContextKey+":"+String(requested||"");
+      if(requested&&consumedRoomLink.current!==linkKey){
+        consumedRoomLink.current=linkKey;
+        const match=next.find(room=>String(room.id)===requested);
+        setSelectedId(match?String(match.id):"all");
+        if(!match)setErr("The requested space is not available in this home.");
+      }else setSelectedId((current) => (current !== "all" && !next.some((room) => String(room.id) === current) ? "all" : current));
     } catch (e: any) {
       setErr(e?.response?.data?.error || e?.message || "Failed to load spaces");
     } finally {
@@ -419,7 +427,7 @@ export default function RoomsClient() {
                       const active = selectedId === "all" || selectedId === space.id;
                       const RoomIcon = space.Icon;
                       return (
-                        <button key={space.id} type="button" onClick={() => router.push(`/room?roomId=${encodeURIComponent(space.id)}&roomName=${encodeURIComponent(space.name)}`)} className={cn("absolute rounded-[16px] border text-left transition-all duration-500 ease-out", active ? "z-10 scale-[1.035] border-sky-300/85 bg-sky-400/[0.13] shadow-[0_0_38px_rgba(0,122,255,0.58),inset_0_0_32px_rgba(0,122,255,0.22)]" : "scale-[0.985] border-slate-400/18 bg-white/[0.03] opacity-56 hover:scale-[1.01] hover:opacity-90")} style={{ left: `${space.x}%`, top: `${space.y}%`, width: `${space.w}%`, height: `${space.h}%` }}>
+                        <button key={space.id} type="button" onClick={() => focusSpace(String(space.id))} className={cn("absolute rounded-[16px] border text-left transition-all duration-500 ease-out", active ? "z-10 scale-[1.035] border-sky-300/85 bg-sky-400/[0.13] shadow-[0_0_38px_rgba(0,122,255,0.58),inset_0_0_32px_rgba(0,122,255,0.22)]" : "scale-[0.985] border-slate-400/18 bg-white/[0.03] opacity-56 hover:scale-[1.01] hover:opacity-90")} style={{ left: `${space.x}%`, top: `${space.y}%`, width: `${space.w}%`, height: `${space.h}%` }}>
                           <div className="relative flex h-full flex-col items-center justify-center gap-1.5 px-1 text-center">
                             {active ? <span className="pointer-events-none absolute inset-1 rounded-[14px] border border-sky-200/30 animate-pulse" /> : null}
                             {active && selectedId !== "all" ? <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-emerald-300/12 px-2 py-0.5 text-[9px] font-semibold text-emerald-200">{summary.occupancy}</span> : null}
