@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "@/app/components/ConsumerShell";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
+import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
+import { Inbox, SquarePen, MessageCircle } from "lucide-react";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import messagesService, {
@@ -491,7 +494,10 @@ function MessagesWorkspace() {
   ) : null;
 
   return (
-    <ConsumerShell title="Messages" subtitle={subtitle} strip={strip} hideStrip disableContentScroll={view === "chat"} wide backHref="/home">
+    <PhysicalWorkspaceChrome view="Messages" switchDisabled={sending||uploadingMedia||Boolean(compose.trim()||pendingAttachment)} sidebar={<nav aria-label="Messages sections"><button type="button" aria-current={view==="list"&&!showPeople?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>{selectThread(null);setView("list");setShowPeople(false);}}><Inbox size={16}/>Inbox</button><button type="button" aria-current={showPeople&&view==="list"?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>{selectThread(null);setView("list");setShowPeople(true);}}><SquarePen size={16}/>New message</button>{activeThread?<button type="button" aria-current={view==="chat"?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>setView("chat")}><MessageCircle size={16}/>{displayName(activeThread.peer)}</button>:null}</nav>}>
+    <div className="oyi-security-shell"><ConsumerShell title="Messages" subtitle={subtitle} strip={strip} hideStrip disableContentScroll={view === "chat"}>
+    <div className="oyi-living-page mx-auto w-full max-w-[760px] lg:max-w-[860px]">
+    {view==="list"?<div className="mb-4 hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">Your messages</h1><p className="mt-1 text-xs text-white/55">Stay connected with your household.</p></div>:null}
 
       {err ? (
         <div className="mb-3 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
@@ -562,7 +568,7 @@ function MessagesWorkspace() {
 
           {loading ? <div className="py-4 text-xs text-white/50">Loading...</div> : null}
           {!loading && filteredThreads.length === 0 ? (
-            <div className="py-6 text-center text-xs text-white/45">No messages yet.</div>
+            <div className="rounded-[20px] border border-white/[0.075] bg-white/[0.03] px-4 py-8 text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><MessageCircle size={20}/></div><h2 className="mt-3 text-sm font-semibold">No messages yet</h2><p className="mt-1 text-xs text-white/50">Start a conversation with a household member.</p><button type="button" onClick={()=>setShowPeople(true)} className="mt-4 rounded-lg border border-sky-300/30 bg-sky-900/40 px-4 py-2 text-sm">New message</button></div>
           ) : null}
 
           <div className="divide-y divide-white/[0.06]">
@@ -688,6 +694,8 @@ function MessagesWorkspace() {
           {composerDock}
         </div>
       )}
-    </ConsumerShell>
+    </div></ConsumerShell>
+    {contextReady&&view==="list"?<OyiConversationWorkspace key={activeContext.contextKey+":messages"} embedded embeddedModule="messages"/>:null}</div>
+    </PhysicalWorkspaceChrome>
   );
 }
