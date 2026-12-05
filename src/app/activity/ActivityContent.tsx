@@ -83,10 +83,10 @@ function summaryValue(value: number | undefined) {
   return Number.isFinite(value) ? String(value) : "0";
 }
 
-export function ActivityContent() {
+export function ActivityContent({initialFilter}:{initialFilter?:FilterKey}={}) {
   const { user, token, ready } = useAuth();
   const activeContext = useActiveContext();
-  const [filter, setFilter] = useState<FilterKey>("all");
+  const [filter, setFilter] = useState<FilterKey>(initialFilter||"all");
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [summary, setSummary] = useState<ActivitySummary>(EMPTY_SUMMARY);
   const [loading, setLoading] = useState(true);
