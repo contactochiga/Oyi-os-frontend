@@ -41,6 +41,7 @@ type PanelKey =
   | "security"
   | "notifications"
   | "proximity"
+  | "devices"
   | "integrations"
   | "preferences"
   | "support"
@@ -100,7 +101,7 @@ export default function SettingsPage() {
   const router = useRouter();
   const { user, token, logout, ready, setSession } = useAuth() as any;
   const active = useActiveContext();
-  const { notificationsEnabled, voiceEnabled, darkMode } = useSettingsStore();
+  const { voiceEnabled, darkMode } = useSettingsStore();
 
   const [members, setMembers] = useState<HomeAccessMember[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -111,6 +112,7 @@ export default function SettingsPage() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreference[]>([]);
   const [notificationPreferenceBusy, setNotificationPreferenceBusy] = useState("");
+  const [notificationPreferenceError, setNotificationPreferenceError] = useState("");
   const [residentContext, setResidentContext] = useState<ResidentVerificationContext | null>(null);
   const [panel, setPanel] = useState<PanelKey>(null);
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -191,7 +193,8 @@ export default function SettingsPage() {
         const payload = (contextRes.value as any)?.data?.data ?? (contextRes.value as any)?.data ?? null;
         setResidentContext(payload);
       }
-      if (notificationPreferenceRes.status === "fulfilled") setNotificationPreferences(notificationPreferenceRes.value);
+      if (notificationPreferenceRes.status === "fulfilled") { setNotificationPreferences(notificationPreferenceRes.value); setNotificationPreferenceError(""); }
+      else { setNotificationPreferences([]); setNotificationPreferenceError("Notification preferences could not be loaded."); }
     }
     void load();
     return () => {
@@ -212,6 +215,7 @@ export default function SettingsPage() {
     { key: "security" as const, label: "Security", body: "Account security and verification status", icon: ShieldCheck, color: "text-violet-300" },
     { key: "notifications" as const, label: "Notifications", body: "Alert preferences and delivery", icon: Bell, color: "text-amber-300" },
     { key: "proximity" as const, label: "Proximity Awareness", body: "Opt-in home checks near your estate", icon: MapPin, color: "text-emerald-300" },
+    { key: "devices" as const, label: "Devices & Spaces", body: "Manage favorites and room assignments", icon: Plug, color: "text-sky-300" },
     { key: "integrations" as const, label: "Connected Systems", body: "External services and device providers", icon: Plug, color: "text-sky-300" },
     { key: "preferences" as const, label: "Preferences", body: "Current language, units and appearance", icon: Settings, color: "text-white/55" },
     { key: "support" as const, label: "Help & Support", body: "FAQs, guides, and contact us", icon: HelpCircle, color: "text-white/55" },
@@ -346,7 +350,9 @@ export default function SettingsPage() {
   }
 
   async function updateNotificationPreference(category: string, patch: Partial<NotificationPreference>) {
+    if (notificationPreferenceBusy) return;
     setNotificationPreferenceBusy(category);
+    setNotificationPreferenceError("");
     try {
       const updated = await notificationPreferencesService.update(category, patch);
       setNotificationPreferences((current) => {
@@ -354,6 +360,8 @@ export default function SettingsPage() {
         const next = current.map((item) => item.category === category ? { ...item, ...updated } : item);
         return exists ? next : [...next, updated as NotificationPreference];
       });
+    } catch (error: any) {
+      setNotificationPreferenceError(error?.response?.data?.error || error?.message || "Notification preferences could not be saved.");
     } finally {
       setNotificationPreferenceBusy("");
     }
@@ -445,7 +453,8 @@ export default function SettingsPage() {
             ) : null}
             {panel === "notifications" ? (
               <>
-                <InfoRow label="Push" value={notificationsEnabled ? "Enabled" : "Disabled"} />
+                <InfoRow label="Push preferences" value="Per category" />
+                {notificationPreferenceError ? <p role="alert" className="text-xs text-red-200">{notificationPreferenceError}</p> : null}
                 <InfoRow label="Email" value={String((user as any)?.email_notifications_enabled ? "Enabled" : "Not configured")} />
                 <InfoRow label="SMS" value={String((user as any)?.sms_notifications_enabled ? "Enabled" : "Not configured")} />
                 <InfoRow label="Unread alerts" value={`${notifications.filter((item) => item.status !== "read").length}`} />
@@ -456,7 +465,7 @@ export default function SettingsPage() {
                 <div className="space-y-2">
                   {notificationPreferences.map((preference) => {
                     const title = preference.category.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-                    const busy = notificationPreferenceBusy === preference.category;
+                    const busy = Boolean(notificationPreferenceBusy);
                     return (
                       <div key={preference.category} className="rounded-[18px] border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
                         <div className="flex items-center justify-between gap-3">
@@ -488,6 +497,7 @@ export default function SettingsPage() {
             ) : null}
             {panel === "preferences" ? (
               <>
+                <p className="text-xs text-white/50">These values are informational. Editing is not available here yet.</p>
                 <InfoRow label="Appearance" value={darkMode ? "Dark" : "Light"} />
                 <InfoRow label="Voice" value={voiceEnabled ? "Enabled" : "Disabled"} />
                 <InfoRow label="Language" value={(user as any)?.language || "Device default"} />
@@ -559,7 +569,7 @@ export default function SettingsPage() {
               {menu.map((item, index) => {
                 const Icon = item.icon;
                 return (
-                  <button key={item.key} type="button" onClick={() => item.key === "integrations" ? router.push("/settings/connected-systems") : item.key === "proximity" ? router.push("/settings/proximity") : item.key === "support" ? router.push("/settings/support") : setPanel(item.key)} className={`flex w-full items-center gap-3 py-3 text-left ${index ? "border-t border-white/[0.055]" : ""} ${index === 1 ? "lg:border-t-0" : ""}`}>
+                  <button key={item.key} type="button" onClick={() => item.key === "devices" ? router.push("/settings/devices") : item.key === "integrations" ? router.push("/settings/connected-systems") : item.key === "proximity" ? router.push("/settings/proximity") : item.key === "support" ? router.push("/settings/support") : setPanel(item.key)} className={`flex w-full items-center gap-3 py-3 text-left ${index ? "border-t border-white/[0.055]" : ""} ${index === 1 ? "lg:border-t-0" : ""}`}>
                     <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/[0.035] ${item.color}`}><Icon className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] font-semibold tracking-[-0.03em] text-white">{item.label}</span>
