@@ -26,7 +26,7 @@ const targets=rows.filter(d=>selected.includes(external(d)));
 if(!targets.length||!window.confirm("Assign selected devices to this home?"))return;
 lock.current=true;setBusy(true);onBusy(true);setError("");
 try{if(!authority.current||window.localStorage.getItem("oyi_context_switching")==="1")throw Error("context changed");
-await deviceService.assignDevices({devices:targets.map(d=>({external_id:external(d),vendor:d.vendor||d.adapter||"tuya",adapter:d.adapter||d.vendor||"tuya",name:d.name||d.type||"Device",type:d.type||d.category||"device",icon:d.icon,ip:d.ip,protocol:d.protocol,online:typeof d.online==="boolean"?d.online:undefined,metadata:d.metadata??d})),room:room.trim()||null,estate_id:estateId,home_id:homeId});
+await deviceService.assignDevices({devices:targets.map(d=>({external_id:external(d),vendor:d.vendor||d.adapter||"tuya",adapter:d.adapter||d.vendor||"tuya",name:d.name||d.type||"Device",type:d.type||d.category||"device",icon:d.icon,ip:d.ip,protocol:d.protocol,online:typeof d.online==="boolean"?d.online:undefined,metadata:d.metadata??d})),room:room.trim()||null});
 if(alive.current&&authority.current)onDone();
 }catch{if(alive.current)setError("Assignment could not be confirmed. Refresh the registry before retrying.");}finally{lock.current=false;if(alive.current){setBusy(false);onBusy(false);}}
 }

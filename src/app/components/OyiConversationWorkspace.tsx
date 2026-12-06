@@ -697,8 +697,8 @@ function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation
   );
 }
 
-type WorkspaceProps = { embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; selectedCameraId?: string | null; selectedPostId?: string | null; selectedTransactionId?: string | null; selectedServiceId?: string | null; selectedMaintenanceId?: string | null; embeddedModule?: "security" | "visitors" | "cameras" | "community" | "wallet" | "maintenance" | "scenes" | "automations" | "integrations" | "messages" | "notifications" | "ai" };
-function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, selectedMaintenanceId = null, embeddedModule = "security" }: WorkspaceProps) {
+type WorkspaceProps = { settingsCategory?: string; embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; selectedCameraId?: string | null; selectedPostId?: string | null; selectedTransactionId?: string | null; selectedServiceId?: string | null; selectedMaintenanceId?: string | null; embeddedModule?: "security" | "visitors" | "cameras" | "community" | "wallet" | "maintenance" | "scenes" | "automations" | "integrations" | "messages" | "notifications" | "ai" };
+function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, selectedMaintenanceId = null, embeddedModule = "security", settingsCategory }: WorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
   const routeSearchParams = useSearchParams();
@@ -837,7 +837,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         active_intelligence_context: currentRegisteredContext,
         page_launch_context: currentRegisteredContext,
         selected_ui_object: selectedUiObject,
-        current_turn_hints: null,
+        current_turn_hints: settingsCategory ? { settings_category: settingsCategory, workspace: "settings", context_only: true } : null,
         authorised_scope: {
           estate_id: routeContext.estate_id,
           home_id: routeContext.home_id,
@@ -849,10 +849,11 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
           context_version: currentRegisteredContext?.context_version || null,
           selected_subobject: currentRegisteredContext?.selected_subobject || null,
           visible_state: currentRegisteredContext?.visible_state || null,
+          settings_workspace: settingsCategory ? { category: settingsCategory, route: pathname || "/settings", authority: "context_only" } : null,
         },
       };
     },
-    [activeContext.estate_id, activeContext.home_id, latestRegisteredContext, moduleContext, pathname, searchParams, user, embedded, embeddedModule],
+    [activeContext.estate_id, activeContext.home_id, latestRegisteredContext, moduleContext, pathname, searchParams, user, embedded, embeddedModule, settingsCategory],
   );
 
   // Consumer surface adapter: context, permission-filtered navigation,
@@ -1685,10 +1686,10 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   );
 }
 
-export default function OyiAiCommandCenter({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, selectedMaintenanceId = null, embeddedModule = "security" }: WorkspaceProps) {
+export default function OyiAiCommandCenter({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, selectedMaintenanceId = null, embeddedModule = "security", settingsCategory }: WorkspaceProps) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#02060b]" />}>
-      <OyiAiCommandCenterContent embedded={embedded} selectedDeviceId={selectedDeviceId} selectedVisitorId={selectedVisitorId} selectedCameraId={selectedCameraId} selectedPostId={selectedPostId} selectedTransactionId={selectedTransactionId} selectedServiceId={selectedServiceId} selectedMaintenanceId={selectedMaintenanceId} embeddedModule={embeddedModule} />
+      <OyiAiCommandCenterContent embedded={embedded} selectedDeviceId={selectedDeviceId} selectedVisitorId={selectedVisitorId} selectedCameraId={selectedCameraId} selectedPostId={selectedPostId} selectedTransactionId={selectedTransactionId} selectedServiceId={selectedServiceId} selectedMaintenanceId={selectedMaintenanceId} embeddedModule={embeddedModule} settingsCategory={settingsCategory} />
     </Suspense>
   );
 }

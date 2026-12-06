@@ -210,7 +210,7 @@ export default function DeviceIntegrationsPage() {
         {currentScope && syncMessage ? <div className="border-t border-white/[0.055] px-3.5 py-3 text-xs text-white/54">{syncMessage}</div> : null}
 
       </section>
-    </ConsumerShell>{activeContext.ready && activeContext.home_id ? <OyiConversationWorkspace key={activeContext.contextKey+":integrations"} embedded embeddedModule="integrations"/> : null}</div>
+    </ConsumerShell>{activeContext.ready && activeContext.home_id ? <OyiConversationWorkspace key={activeContext.contextKey+":integrations"} embedded embeddedModule="integrations" settingsCategory="Connected Systems"/> : null}</div>
     </PhysicalWorkspaceChrome>
   );
 }

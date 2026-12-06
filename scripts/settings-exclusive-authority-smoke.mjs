@@ -21,3 +21,5 @@ assert.ok(!read("src/app/scenes/page.tsx").includes('href="/devices/integrations
 const intelligence=read("src/app/components/OyiConversationWorkspace.tsx");assert.ok(!intelligence.includes('{label:"Account security",href:'));assert.ok(!intelligence.includes('{label:"Connected systems",href:'));
 
 assert.ok(!device.includes("deviceService.assignDevices("));assert.ok(read("src/app/settings/devices/DeviceOnboarding.tsx").includes("deviceService.assignDevices("));
+
+assert.ok(intelligence.includes("settings_workspace: settingsCategory ?"));assert.ok(read("src/app/components/AccountConversation.tsx").includes("settingsCategory="));
