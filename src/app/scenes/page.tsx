@@ -484,7 +484,7 @@ export default function ScenesPage() {
             }}
           />
           ) : (          <div className="oyi-living-page mx-auto w-full max-w-[1100px] space-y-4 pb-24">
-            {tab === "automations" ? automationNav(true) : <div className="md:hidden flex gap-3 text-xs"><a href="/spaces">Spaces</a><a href="/devices">Devices</a><a href="/devices/integrations">Integrations</a><a href="/automation">Automation</a></div>}
+            {tab === "automations" ? automationNav(true) : <div className="md:hidden flex gap-3 text-xs"><a href="/spaces">Spaces</a><a href="/devices">Devices</a><a href="/automation">Automation</a></div>}
             <header><h1 className="text-[25px] font-semibold tracking-tight">{tab === "scenes" ? "Scenes" : "Automation"}</h1><p className="mt-1 text-xs text-white/55">{tab === "scenes" ? "Create experiences across your home." : "Manage scheduled and event-driven routines for your home."}</p></header>
             {tab === "automations" && automationView === "overview" ? <section className="grid grid-cols-3 gap-3">{[["Active",automations.filter(a=>a.enabled).length],["Paused",automations.filter(a=>!a.enabled).length],["Saved",automations.length]].map(([label,count])=><div key={label} className="rounded-2xl border border-white/10 bg-white/[0.035] p-3"><p className="text-xs text-white/55">{label}</p><p className="mt-1 text-xl">{loading||error?"—":count}</p></div>)}</section>:null}
             {error ? <p role="alert" className="rounded-xl border border-amber-300/20 p-3 text-xs text-amber-100">{error}</p> : null}

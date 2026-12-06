@@ -709,7 +709,6 @@ export default function DeviceClient() {
   const [bindRoom, setBindRoom] = useState("");
   const [assignDevice, setAssignDevice] = useState<AnyDevice | null>(null);
   const [assignRoom, setAssignRoom] = useState("");
-  const [editingFavorites, setEditingFavorites] = useState(false);
   const [tool, setTool] = useState<{ kind: DeviceTool; device: AnyDevice } | null>(null);
   const [deviceExecutions, setDeviceExecutions] = useState<Array<Record<string, any>>>([]);
   const irTapSequenceRef = useRef(0);
@@ -1551,28 +1550,6 @@ export default function DeviceClient() {
     }
   }
 
-  async function toggleFavorite(device: AnyDevice) {
-    const dbId = pickDbId(device);
-    if (!dbId || !device?.home_id || busyId) return;
-    const sid = String(dbId);
-    const favorite = !isFavoriteDevice(device);
-    setBusyId(sid);
-    setErr(null);
-    try {
-      await deviceService.setFavorite(sid, favorite);
-      setItems((current) =>
-        current.map((item) =>
-          String(pickDbId(item) || "") === sid
-            ? { ...item, favorite, is_favorite: favorite, metadata: { ...(item?.metadata || {}), favorite } }
-            : item,
-        ),
-      );
-    } catch (e: any) {
-      setErr(e?.response?.data?.error || e?.message || "Failed to update favorite");
-    } finally {
-      setBusyId(null);
-    }
-  }
 
   async function viewFriendlyDetails(device: AnyDevice) {
     const dbId = pickDbId(device);
@@ -1684,7 +1661,7 @@ export default function DeviceClient() {
               <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {CATEGORIES.map((item) => {
                   const active = category === item.key;
-                  return <button key={item.key} type="button" onClick={() => { setCategory(item.key); if (item.key !== "favorites") setEditingFavorites(false); }} className={cn("shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition active:scale-[0.98]", active ? "border-sky-400/70 bg-sky-400/10 text-sky-200 shadow-[0_0_20px_rgba(0,132,255,0.18)]" : "border-white/[0.075] bg-white/[0.025] text-white/62 hover:bg-white/[0.05]")}>{item.label}</button>;
+                  return <button key={item.key} type="button" onClick={() => { setCategory(item.key); }} className={cn("shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition active:scale-[0.98]", active ? "border-sky-400/70 bg-sky-400/10 text-sky-200 shadow-[0_0_20px_rgba(0,132,255,0.18)]" : "border-white/[0.075] bg-white/[0.025] text-white/62 hover:bg-white/[0.05]")}>{item.label}</button>;
                 })}
               </div>
               <button type="button" onClick={openAddDevice} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs font-medium text-sky-100 shadow-[0_0_18px_rgba(0,132,255,0.14)] active:scale-[0.98]">
@@ -1705,7 +1682,7 @@ export default function DeviceClient() {
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-white">{listTitle}</h2>
                 {category === "favorites" ? (
-                  <button type="button" onClick={() => router.push("/settings/devices")} className="text-xs text-sky-200/76">{editingFavorites ? "Done" : "Edit favorites"}</button>
+                  <button type="button" onClick={() => router.push("/settings/devices")} className="text-xs text-sky-200/76">Edit favorites</button>
                 ) : null}
               </div>
               <label className="oyi-device-search flex h-11 items-center gap-2 rounded-full border border-white/[0.075] bg-white/[0.035] px-4 text-white/70 shadow-[0_12px_34px_rgba(0,0,0,0.24)] backdrop-blur-2xl focus-within:border-sky-300/25 focus-within:bg-sky-400/[0.045]">
@@ -1716,7 +1693,7 @@ export default function DeviceClient() {
               <div data-device-view={desktopView} className="oyi-device-list mt-3 overflow-hidden rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl">
                 {loading && !filtered.length ? <div className="px-4 py-5 text-sm text-white/50">Loading devices…</div> : null}
                 {!loading && !filtered.length ? <div className="px-4 py-5 text-sm text-white/50">{category === "favorites" ? "No favorite devices yet." : "No devices available."}</div> : null}
-                {filtered.map((device, index) => <DeviceRow key={String(pickDbId(device) || pickExternalId(device) || pickName(device))} device={device} state={stateMap[String(pickDbId(device))] || {}} runtime={runtimeMap[String(pickDbId(device))] || null} busy={busyId === String(pickDbId(device))} bordered={index > 0} editingFavorites={editingFavorites} onOpen={openDevice} onPower={toggleMasterPower} onFavorite={toggleFavorite} />)}
+                {filtered.map((device, index) => <DeviceRow key={String(pickDbId(device) || pickExternalId(device) || pickName(device))} device={device} state={stateMap[String(pickDbId(device))] || {}} runtime={runtimeMap[String(pickDbId(device))] || null} busy={busyId === String(pickDbId(device))} bordered={index > 0} onOpen={openDevice} onPower={toggleMasterPower} />)}
               </div>
             </section>
           </div>
@@ -1769,7 +1746,7 @@ function UnassignedDeviceSheet({ device, room, setRoom, binding, onClose, onAssi
   );
 }
 
-function DeviceRow({ device, state, runtime, busy, bordered, editingFavorites, onOpen, onPower, onFavorite }: { device: AnyDevice; state: any; runtime?: Partial<DeviceRuntimeContract> | null; busy: boolean; bordered: boolean; editingFavorites: boolean; onOpen: (device: AnyDevice) => void; onPower: (device: AnyDevice) => void; onFavorite: (device: AnyDevice) => void }) {
+function DeviceRow({ device, state, runtime, busy, bordered, onOpen, onPower }: { device: AnyDevice; state: any; runtime?: Partial<DeviceRuntimeContract> | null; busy: boolean; bordered: boolean; onOpen: (device: AnyDevice) => void; onPower: (device: AnyDevice) => void }) {
   const Icon = deviceIcon(device, runtime);
   const simple = isSimpleControlDevice(device, state, runtime);
   const stateText = busy ? "Working…" : displayState(device, state, runtime);
@@ -1785,7 +1762,7 @@ function DeviceRow({ device, state, runtime, busy, bordered, editingFavorites, o
         </span>
       </button>
       <span className="oyi-device-state shrink-0 text-right text-[13px] font-medium text-white/72">{stateText}</span>
-      {editingFavorites && device?.home_id ? <button type="button" onClick={() => void onFavorite(device)} className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full border transition", isFavoriteDevice(device) ? "border-amber-300/35 bg-amber-300/12 text-amber-200" : "border-white/10 bg-white/[0.05] text-white/38")} aria-label={isFavoriteDevice(device) ? "Remove favorite" : "Add favorite"}><Star className={cn("h-4 w-4", isFavoriteDevice(device) && "fill-current")} /></button> : simple ? <button type="button" disabled={busy} onClick={() => void onPower(device)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.05] text-white/60" aria-label={`Toggle ${pickName(device)}`}><Power className="h-4 w-4" /></button> : <ChevronRight className="h-4 w-4 shrink-0 text-white/32" />}
+      {simple ? <button type="button" disabled={busy} onClick={() => void onPower(device)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.05] text-white/60" aria-label={`Toggle ${pickName(device)}`}><Power className="h-4 w-4" /></button> : <ChevronRight className="h-4 w-4 shrink-0 text-white/32" />}
     </div>
   );
 }

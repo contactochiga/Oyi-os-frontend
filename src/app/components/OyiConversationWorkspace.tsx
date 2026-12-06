@@ -1475,10 +1475,6 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     {label:"Messages",href:moduleLink("messages")},
     {label:"Notifications",href:moduleLink("activity") ? "/notifications" : undefined},
     {label:"Settings",href:user ? "/settings" : undefined},
-    {label:"Account security",href:user ? "/account" : undefined},
-    {label:"Proximity awareness",href:user ? "/profile/proximity" : undefined},
-    {label:"Connected systems",href:moduleLink("devices") ? "/devices/integrations" : undefined},
-    {label:"Help & support",href:user ? "/support" : undefined},
     {label:"Watch",href:moduleLink("watch")},
   ];
   const desktop = layout === "desktop";
@@ -1659,7 +1655,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
             {mobilePrimary.filter(item=>item.href).map(({label,href,Icon})=><a key={label} href={href} aria-current={href===pathname?"page":undefined} onClick={closeDrawers}><Icon size={18}/><span>{label}</span></a>)}
             <details className="rounded-lg border border-white/10"><summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm"><Ellipsis size={18}/>More</summary><div className="flex flex-col">{mobileMore.filter(item=>item.href).map(({label,href})=><a key={label} href={href} onClick={closeDrawers}>{label}</a>)}</div></details>
           </nav>
-          {user ? <a className="oyi-reference-account" href="/profile"><UserRound size={17} /><span>Account</span></a> : null}
+          {user ? <a className="oyi-reference-account" href="/settings"><UserRound size={17} /><span>Account &amp; Settings</span></a> : null}
         </> : null}
         sidebar={desktop ? <div className="oyi-desktop-history"><button type="button" className="oyi-history-new" disabled={controlsBusy} onClick={newConversation}><Plus size={18} />New conversation</button>{historyContent}{surfaceAdapter.context().scopeLabel ? <p className="oyi-desktop-context">{surfaceAdapter.context().scopeLabel}</p> : null}</div> : historyContent}
         history={historyContent}
