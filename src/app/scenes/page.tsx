@@ -561,7 +561,7 @@ export default function ScenesPage() {
                               <button key={template.name} type="button" onClick={() => setPresentation({ mode: "editor", tab: "scenes", scene: null, template })} className="flex items-center gap-3 rounded-[16px] border border-[var(--ois-line-55)] bg-[var(--ois-wash-25)] p-3 text-left transition active:scale-[0.99]">
                                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-400/10 text-sky-200"><Icon className="h-4 w-4" /></span>
                                 <span className="min-w-0 flex-1">
-                                  <span className="block truncate text-[13px] font-semibold text-white">{template.name}</span>
+                                  <span className="block truncate text-[13px] font-semibold text-[color:var(--ois-foreground)]">{template.name}</span>
                                   <span className="mt-0.5 line-clamp-1 text-[11px] text-[color:var(--ois-ink-420)]">{template.description}</span>
                                 </span>
                               </button>
@@ -1012,7 +1012,7 @@ function SceneResultSurface({ result, onClose, onRunAgain, kind }: { result: Sce
     : ["completed","succeeded","partially_completed","partially_succeeded"].includes(result.status) ? `${successful} completed action(s), ${failed} failed, ${other} skipped or unknown.`
     : "Execution outcome is not yet verified.";
   return (
-    <div className="mx-auto w-full max-w-[1100px] space-y-4 pb-24 text-white" role="region" aria-labelledby="scene-result-title" aria-describedby="scene-result-description">
+    <div className="mx-auto w-full max-w-[1100px] space-y-4 pb-24 text-[color:var(--ois-foreground)]" role="region" aria-labelledby="scene-result-title" aria-describedby="scene-result-description">
       <header className="border-b border-[var(--ois-line-100)] pb-4">
         <div className="mx-auto flex max-w-[900px] items-center justify-between gap-3">
           <button type="button" onClick={onClose} className="rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-40)] px-3 py-2 text-xs text-[color:var(--ois-ink-720)]">Back</button>
@@ -1069,7 +1069,7 @@ function Metric({ label, value, tone }: { label: string; value: number; tone: "e
 
 function AutomationHistorySurface({ automation, runs, onClose }: { automation: ConsumerAutomation; runs: SceneRunResult[]; onClose: () => void }) {
   return (
-    <div className="mx-auto w-full max-w-[1100px] space-y-4 pb-24 text-white" role="region" aria-labelledby="automation-history-title">
+    <div className="mx-auto w-full max-w-[1100px] space-y-4 pb-24 text-[color:var(--ois-foreground)]" role="region" aria-labelledby="automation-history-title">
       <header className="border-b border-[var(--ois-line-100)] pb-4">
         <div className="mx-auto flex max-w-[900px] items-center justify-between gap-3">
           <button type="button" onClick={onClose} className="rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-40)] px-3 py-2 text-xs text-[color:var(--ois-ink-720)]">Back</button>

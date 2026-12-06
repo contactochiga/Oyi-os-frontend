@@ -287,7 +287,7 @@ export default function WalletPage() {
       {view==="overview"?<>
       <section className="rounded-[26px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-5">
         <div className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--ois-ink-400)]">Available balance</div>
-        <div className="mt-1.5 text-[34px] font-semibold tracking-[-0.04em] text-white">
+        <div className="mt-1.5 text-[34px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">
           {loading ? (
             <span className="text-[color:var(--ois-ink-350)]">Loading…</span>
           ) : err ? (
@@ -319,7 +319,7 @@ export default function WalletPage() {
 
       <section className="rounded-[24px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-4">
         <div>
-          <div className="text-sm font-medium text-white">Fund wallet</div>
+          <div className="text-sm font-medium text-[color:var(--ois-foreground)]">Fund wallet</div>
           <div className="mt-1 text-xs text-[color:var(--ois-ink-400)]">
             Payments run securely through Paystack.
           </div>
@@ -347,7 +347,7 @@ export default function WalletPage() {
               onChange={(e) => setAmount(e.target.value)}
               inputMode="numeric"
               placeholder="Amount"
-              className="flex-1 bg-transparent outline-none text-sm text-white placeholder-[var(--ois-ink-300)]"
+              className="flex-1 bg-transparent outline-none text-sm text-[color:var(--ois-foreground)] placeholder-[var(--ois-ink-300)]"
             />
 
             <button
@@ -404,7 +404,7 @@ export default function WalletPage() {
           <button type="button" aria-label="Close transaction details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedPayment(null)} />
           <section className="absolute inset-x-4 bottom-[calc(16px+var(--sab))] mx-auto max-w-xl rounded-[26px] border border-[var(--ois-line-100)] bg-zinc-950 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
             <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/54">Wallet transaction</div>
-            <h2 className="mt-1 text-lg font-semibold tracking-[-0.04em] text-white">{selectedPayment.service_title || selectedPayment.service_key.replaceAll("_", " ")}</h2>
+            <h2 className="mt-1 text-lg font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">{selectedPayment.service_title || selectedPayment.service_key.replaceAll("_", " ")}</h2>
             <div className="mt-2 text-2xl font-semibold text-cyan-100">{formatMoney(selectedPayment.amount, currency)}</div>
             <div className="mt-3 rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-3 text-xs text-[color:var(--ois-ink-580)]">
               <div>Reference: <span className="text-[color:var(--ois-ink-820)]">{selectedPayment.reference || "—"}</span></div>
@@ -421,7 +421,7 @@ export default function WalletPage() {
           <button type="button" aria-label="Close receipt" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedReceipt(null)} />
           <section className="absolute inset-x-4 bottom-[calc(16px+var(--sab))] mx-auto max-w-xl rounded-[26px] border border-[var(--ois-line-100)] bg-zinc-950 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
             <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/54">Wallet receipt</div>
-            <h2 className="mt-1 text-lg font-semibold tracking-[-0.04em] text-white">Funding confirmed</h2>
+            <h2 className="mt-1 text-lg font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">Funding confirmed</h2>
             <div className="mt-2 text-2xl font-semibold text-cyan-100">
               {formatMoney(Number(selectedReceipt.credited_amount || selectedReceipt.amount || 0), selectedReceipt.currency || currency)}
             </div>

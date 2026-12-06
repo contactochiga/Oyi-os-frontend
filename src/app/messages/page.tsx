@@ -485,7 +485,7 @@ function MessagesWorkspace() {
             }}
             rows={1}
             placeholder="Type a message"
-            className="min-h-[40px] max-h-32 flex-1 resize-none bg-transparent px-1 py-2 text-sm text-white outline-none placeholder:text-[color:var(--ois-ink-350)]"
+            className="min-h-[40px] max-h-32 flex-1 resize-none bg-transparent px-1 py-2 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-350)]"
           />
           <button
             type="button"
@@ -521,7 +521,7 @@ function MessagesWorkspace() {
               value={listQuery}
               onChange={(e) => setListQuery(e.target.value)}
               placeholder="Search messages"
-              className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-[color:var(--ois-ink-350)]"
+              className="flex-1 bg-transparent text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-350)]"
             />
             <button
               type="button"
@@ -552,7 +552,7 @@ function MessagesWorkspace() {
                     void loadResidents(e.target.value);
                   }}
                   placeholder="Find resident"
-                  className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-[color:var(--ois-ink-350)]"
+                  className="flex-1 bg-transparent text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-350)]"
                 />
               </div>
               <div className="mt-2 max-h-44 overflow-auto space-y-1">
@@ -563,7 +563,7 @@ function MessagesWorkspace() {
                     onClick={() => void openThreadFromResident(r.id)}
                     className="w-full rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] hover:bg-[var(--ois-wash-100)] px-3 py-2 text-left"
                   >
-                    <div className="text-sm text-white">{displayName(r)}</div>
+                    <div className="text-sm text-[color:var(--ois-foreground)]">{displayName(r)}</div>
                     <div className="mt-0.5 text-[11px] text-[color:var(--ois-ink-450)]">{presenceLabel(r)}</div>
                   </button>
                 ))}
@@ -596,7 +596,7 @@ function MessagesWorkspace() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-sm text-white font-medium truncate">{displayName(t.peer)}</div>
+                      <div className="text-sm text-[color:var(--ois-foreground)] font-medium truncate">{displayName(t.peer)}</div>
                       <div className="text-[11px] text-[color:var(--ois-ink-400)]">{presenceLabel(t.peer)}</div>
                     </div>
                     <div className="text-[10px] text-[color:var(--ois-ink-450)] shrink-0">{shortTime(t.last_message_at)}</div>
@@ -638,7 +638,7 @@ function MessagesWorkspace() {
               {initials(activeThread?.peer)}
             </div>
             <div className="min-w-0">
-              <div className="text-sm text-white font-semibold truncate">{displayName(activeThread?.peer)}</div>
+              <div className="text-sm text-[color:var(--ois-foreground)] font-semibold truncate">{displayName(activeThread?.peer)}</div>
               <div className="text-[11px] text-[color:var(--ois-ink-450)]">{presenceLabel(activeThread?.peer)}</div>
             </div>
           </div>

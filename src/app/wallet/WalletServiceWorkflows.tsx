@@ -655,7 +655,7 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--ois-ink-380)]">Electricity</div>
-                <h2 id="electricity-purchase-title" className="mt-1 text-lg font-semibold text-white">Buy Electricity</h2>
+                <h2 id="electricity-purchase-title" className="mt-1 text-lg font-semibold text-[color:var(--ois-foreground)]">Buy Electricity</h2>
                 <p className="mt-1 text-sm text-[color:var(--ois-ink-540)]">
                   {(() => {
                     const meter = purchaseQuote?.meter?.meter_id
@@ -680,7 +680,7 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
                     value={purchaseAmount}
                     onChange={(event) => setPurchaseAmount(event.target.value)}
                     placeholder="₦0"
-                    className="mt-2 h-12 w-full rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-40)] px-4 text-base text-white outline-none"
+                    className="mt-2 h-12 w-full rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-40)] px-4 text-base text-[color:var(--ois-foreground)] outline-none"
                   />
                 </label>
                 {quickAmounts.length ? (
@@ -754,7 +754,7 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
                 {purchaseResult?.receipt?.token_code ? (
                   <div className="rounded-2xl border border-[var(--ois-line-100)] bg-black/20 p-3">
                     <div className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--ois-ink-360)]">{purchaseResult.receipt.test_mode ? "Test token" : "Token"}</div>
-                    <div className="mt-1 font-mono text-lg font-semibold tracking-[0.18em] text-white">{purchaseResult.receipt.token_code}</div>
+                    <div className="mt-1 font-mono text-lg font-semibold tracking-[0.18em] text-[color:var(--ois-foreground)]">{purchaseResult.receipt.token_code}</div>
                     {purchaseResult.receipt.test_mode ? <div className="mt-2 text-xs text-amber-100/72">This is a test token and will not vend a live meter.</div> : null}
                   </div>
                 ) : null}
@@ -773,7 +773,7 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--ois-ink-380)]">Estate Fees</div>
-                <h2 id="service-charge-payment-title" className="mt-1 text-lg font-semibold text-white">Pay Service Charge</h2>
+                <h2 id="service-charge-payment-title" className="mt-1 text-lg font-semibold text-[color:var(--ois-foreground)]">Pay Service Charge</h2>
                 {registry?.estate_fees?.outstanding ? (
                   <p className="mt-1 text-sm text-[color:var(--ois-ink-540)]">Outstanding {toNaira(Number(registry.estate_fees.outstanding))}</p>
                 ) : null}
@@ -792,7 +792,7 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
                   value={feeAmount}
                   onChange={(event) => setFeeAmount(event.target.value.replace(/[^0-9.]/g, ""))}
                   placeholder="0.00"
-                  className="mt-2 w-full rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-40)] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-[var(--ois-line-250)]"
+                  className="mt-2 w-full rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-40)] px-4 py-3 text-lg font-semibold text-[color:var(--ois-foreground)] outline-none focus:border-[var(--ois-line-250)]"
                 />
               </label>
               <button

@@ -1539,14 +1539,14 @@ export default function DeviceClient() {
   return (
     <LayoutWrapper>
       <PhysicalWorkspaceChrome view="Devices" switchDisabled={Boolean(busyId || sheetOpen || stateOpen || tool)} sidebar={<div className="oyi-physical-room-list"><h3>Rooms</h3><button type="button" aria-pressed={!desktopRoom} onClick={() => setDesktopRoom(null)}><LayoutGrid size={15}/>All rooms</button>{desktopRooms.map(([id, name]) => { const Icon = /bed/i.test(name) ? BedDouble : /living|lounge/i.test(name) ? Sofa : /kitchen/i.test(name) ? CookingPot : DoorOpen; return <button type="button" key={id} aria-pressed={desktopRoom === id} onClick={() => setDesktopRoom(id)}><Icon size={15}/>{name}</button>; })}</div>}>
-      <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[var(--ois-module-canvas)] text-white md:left-[108px]">
+      <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[var(--ois-module-canvas)] text-[color:var(--ois-foreground)] md:left-[108px]">
         <div className="oyi-ambient-bg" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_76%_12%,rgba(0,132,255,0.16),transparent_30%),radial-gradient(circle_at_18%_38%,rgba(14,165,233,0.08),transparent_34%),linear-gradient(180deg,rgba(4,12,22,0.18),rgba(0,0,0,0.93))]" />
 
         <div className="oyi-physical-legacy-header fixed inset-x-0 z-[80] px-5 md:left-[108px]" style={{ top: "calc(8px + var(--sat))" }}>
           <div className="mx-auto flex max-w-[430px] items-center justify-between gap-3 md:max-w-[860px] lg:max-w-[1180px] xl:max-w-[1400px]">
             <div className="flex min-w-0 items-center gap-2.5">
-              <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-white">Devices</h1>
+              <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-[color:var(--ois-foreground)]">Devices</h1>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <div className="grid h-10 w-10 place-items-center rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-28)] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl"><MessagesInboxButton /></div>
@@ -1573,7 +1573,7 @@ export default function DeviceClient() {
 
             {attentionItems.length ? (
               <section className="oyi-device-attention mt-5" data-attention-expanded={attentionExpanded}>
-                <h2 className="oyi-attention-mobile-title text-[17px] font-semibold tracking-[-0.04em] text-white">Attention Needed</h2><button type="button" className="oyi-attention-toggle" aria-expanded={attentionExpanded} aria-controls="device-attention-list" onClick={() => setAttentionExpanded(v => !v)}><AlertTriangle size={17}/><span>{attentionItems.length} {attentionItems.length === 1 ? "device needs" : "devices need"} attention</span>{attentionExpanded ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}</button>
+                <h2 className="oyi-attention-mobile-title text-[17px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">Attention Needed</h2><button type="button" className="oyi-attention-toggle" aria-expanded={attentionExpanded} aria-controls="device-attention-list" onClick={() => setAttentionExpanded(v => !v)}><AlertTriangle size={17}/><span>{attentionItems.length} {attentionItems.length === 1 ? "device needs" : "devices need"} attention</span>{attentionExpanded ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}</button>
                 <div id="device-attention-list" className="oyi-device-attention-list mt-3 space-y-2">
                   {attentionItems.map(({ device, reason, critical }) => <div className="oyi-attention-entry" data-critical={critical} key={String(pickDbId(device) || pickExternalId(device) || pickName(device))}><AttentionRow key={String(pickDbId(device) || pickExternalId(device) || pickName(device))} device={device} runtime={runtimeMap[String(pickDbId(device))] || null} reason={String(reason)} /></div>)}
                 </div>
@@ -1582,14 +1582,14 @@ export default function DeviceClient() {
 
             <section className="oyi-device-catalogue mt-5">
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-white">{listTitle}</h2>
+                <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">{listTitle}</h2>
                 {category === "favorites" ? (
                   <button type="button" onClick={() => router.push("/settings/devices")} className="text-xs text-sky-200/76">Edit favorites</button>
                 ) : null}
               </div>
               <label className="oyi-device-search flex h-11 items-center gap-2 rounded-full border border-[var(--ois-line-75)] bg-[var(--ois-wash-35)] px-4 text-[color:var(--ois-ink-700)] shadow-[0_12px_34px_rgba(0,0,0,0.24)] backdrop-blur-2xl focus-within:border-sky-300/25 focus-within:bg-sky-400/[0.045]">
                 <Search className="h-4 w-4 text-[color:var(--ois-ink-360)]" />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search devices" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-[color:var(--ois-ink-340)]" />
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search devices" className="min-w-0 flex-1 bg-transparent text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-340)]" />
               </label>
 
               <div data-device-view={desktopView} className="oyi-device-list mt-3 overflow-hidden rounded-[24px] border border-[var(--ois-line-70)] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl">
@@ -1623,7 +1623,7 @@ function DeviceRow({ device, state, runtime, busy, bordered, onOpen, onPower }: 
       <button type="button" onClick={() => onOpen(device)} className="oyi-device-open flex min-w-0 flex-1 items-center gap-3 text-left">
         <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full border", iconTone(device, runtime))}><Icon className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-semibold tracking-[-0.025em] text-white">{pickName(device)}</span>
+          <span className="block truncate text-[14px] font-semibold tracking-[-0.025em] text-[color:var(--ois-foreground)]">{pickName(device)}</span>
           <span className="oyi-device-secondary mt-0.5 block truncate text-xs text-[color:var(--ois-ink-440)]">{secondary}</span><span className="oyi-device-location mt-0.5 truncate text-xs text-[color:var(--ois-ink-440)]">{pickRoomName(device, contract) || "Unassigned"}</span>
         </span>
       </button>
@@ -1637,7 +1637,7 @@ function AttentionRow({ device, runtime, reason }: { device: AnyDevice; runtime?
   return (
     <div className="flex items-center gap-3 rounded-[20px] border border-amber-300/12 bg-amber-400/[0.055] px-3.5 py-3 text-left">
       <span className="grid h-9 w-9 place-items-center rounded-full border border-amber-300/15 bg-amber-400/10 text-amber-200"><AlertTriangle className="h-4.5 w-4.5" /></span>
-      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{pickName(device)}</span><span className="mt-0.5 block text-xs text-amber-100/66">{reason} · {healthLabel(runtime?.health_status, "Attention")}</span></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[color:var(--ois-foreground)]">{pickName(device)}</span><span className="mt-0.5 block text-xs text-amber-100/66">{reason} · {healthLabel(runtime?.health_status, "Attention")}</span></span>
     </div>
   );
 }
@@ -2318,7 +2318,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
           <div className="oyi-device-detail-handle flex shrink-0 justify-center pt-3"><div className="h-1 w-10 rounded-full bg-[var(--ois-wash-180)]" /></div>
           <div className="oyi-device-detail-header flex shrink-0 items-start justify-between gap-3 px-4 py-3">
             <div className="min-w-0">
-              <h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-white">{pickName(device)}</h2>
+              <h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">{pickName(device)}</h2>
               <p className="mt-1 truncate text-xs text-[color:var(--ois-ink-460)]">{pickRoomName(device) || "Unassigned"} • {formatTemperatureLabel(displayState(device, state, runtime), unit)}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -2398,7 +2398,7 @@ function UnsupportedDeviceRenderer({ device, runtime }: { device: AnyDevice; run
   const isRemoteLike = family === "remote" || /ir|infrared|remote/i.test(`${device?.category || ""} ${device?.type || ""} ${device?.name || ""} ${JSON.stringify(device?.metadata || {})}`);
   return (
     <div className="rounded-[24px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-35)] p-4">
-      <div className="text-sm font-semibold text-white">{isRemoteLike ? "Device profile required" : "Control profile unavailable"}</div>
+      <div className="text-sm font-semibold text-[color:var(--ois-foreground)]">{isRemoteLike ? "Device profile required" : "Control profile unavailable"}</div>
       <p className="mt-2 text-xs leading-5 text-[color:var(--ois-ink-460)]">
         {isRemoteLike ? "Choose or sync the IR profile before Oyi shows remote controls for this device." : `Oyi has not unlocked a safe ${profile.toLowerCase()} control surface for this device yet.`}
       </p>
@@ -2416,7 +2416,7 @@ function IRProfilePicker({ options, onSelect }: { options?: IrProfileOption[]; o
   );
   return (
     <div className="rounded-[24px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-35)] p-4">
-      <div className="text-sm font-semibold text-white">Choose remote profile</div>
+      <div className="text-sm font-semibold text-[color:var(--ois-foreground)]">Choose remote profile</div>
       <p className="mt-1 text-xs leading-5 text-[color:var(--ois-ink-440)]">
         {profiles.length
           ? "Select the exact appliance profile the connected provider exposed for this hub."
@@ -2466,7 +2466,7 @@ function SwitchRenderer({ device, state, runtime, caps, gangCount, values, switc
     <div className="space-y-3">
       <div className="rounded-[24px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-35)] p-4">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="text-sm font-semibold text-white">Controls</div>
+          <div className="text-sm font-semibold text-[color:var(--ois-foreground)]">Controls</div>
           <div className="text-[11px] text-[color:var(--ois-ink-450)]">
             {changingCount ? `${confirmedOnCount} confirmed on · ${changingCount} changing` : `${values.slice(0, safeGangCount).filter((value) => value === true).length} of ${safeGangCount} confirmed on`}
           </div>
@@ -2514,7 +2514,7 @@ function ACRenderer({ device, state, runtime, busy, onCommand }: { device: AnyDe
         <div className="flex items-center justify-between">
           <div>
             <div className="text-xs uppercase tracking-[0.24em] text-sky-100/44">Climate</div>
-            <div className="mt-1 text-4xl font-semibold tracking-[-0.08em] text-white">{temp ? formatTemperatureLabel(temp, unit) : "—"}</div>
+            <div className="mt-1 text-4xl font-semibold tracking-[-0.08em] text-[color:var(--ois-foreground)]">{temp ? formatTemperatureLabel(temp, unit) : "—"}</div>
             <div className="mt-1 text-xs text-[color:var(--ois-ink-420)]">Supported range {formatTemperature(16,unit)} – {formatTemperature(30,unit)}</div>
           </div>
           {canPower ? <button type="button" disabled={busy || isOnline(device, runtime) === false} onClick={() => sendAc({ type: "ac_remote", power: nextPower }, { power: nextPower, ...(powerCode ? { [powerCode]: nextPower } : {}) })} className="grid h-14 w-14 place-items-center rounded-full border border-sky-300/22 bg-sky-400/12 text-sky-100 shadow-[0_0_28px_rgba(56,189,248,0.18)]" aria-label="Power">
@@ -2736,7 +2736,7 @@ function DeviceToolSheet({ kind, device, runtime, executionHistory, busy, onClos
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-[10px] uppercase tracking-[0.2em] text-sky-100/48">{title}</div>
-            <h2 className="mt-1 text-lg font-semibold tracking-[-0.04em] text-white">{pickName(device)}</h2>
+            <h2 className="mt-1 text-lg font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">{pickName(device)}</h2>
           </div>
           <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-600)]"><X className="h-4 w-4" /></button>
         </div>
@@ -2755,7 +2755,7 @@ function DeviceToolSheet({ kind, device, runtime, executionHistory, busy, onClos
 
         {kind === "schedule" ? (
           <div className="mt-4 space-y-3">
-            <input type="time" value={time} onChange={(event) => setTime(event.target.value)} className="h-11 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)] px-3 text-sm text-white outline-none" />
+            <input type="time" value={time} onChange={(event) => setTime(event.target.value)} className="h-11 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)] px-3 text-sm text-[color:var(--ois-foreground)] outline-none" />
             <div className="grid grid-cols-7 gap-1.5">
               {dayOptions.map(([key, label]) => <button key={key} type="button" onClick={() => toggleDay(key)} className={cn("rounded-full border px-2 py-2 text-[11px] font-semibold", days.includes(key) ? "border-sky-300/35 bg-sky-400/12 text-sky-100" : "border-[var(--ois-line-70)] bg-[var(--ois-wash-30)] text-[color:var(--ois-ink-480)]")}>{label}</button>)}
             </div>
@@ -2792,7 +2792,7 @@ function DetailsModal({ title, meta, loading, onClose }: { title: string; meta: 
   return (
     <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/65 px-5 backdrop-blur-md">
       <section className="w-full max-w-[360px] rounded-[28px] border border-[var(--ois-line-80)] bg-[var(--ois-module-dialog)]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
-        <div className="flex items-center justify-between gap-3"><h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-white">{title}</h2><button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-600)]"><X className="h-4 w-4" /></button></div>
+        <div className="flex items-center justify-between gap-3"><h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">{title}</h2><button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-600)]"><X className="h-4 w-4" /></button></div>
         <div className="mt-4 space-y-2">
           {loading ? <div className="text-sm text-[color:var(--ois-ink-540)]">Fetching state…</div> : (meta?.rows || []).map((row) => <div key={row.label} className="flex items-center justify-between gap-3 rounded-[16px] border border-[var(--ois-line-60)] bg-[var(--ois-wash-30)] px-3 py-2.5"><span className="text-xs text-[color:var(--ois-ink-420)]">{row.label}</span><span className="truncate text-right text-sm font-medium capitalize text-[color:var(--ois-ink-840)]">{formatTemperatureLabel(row.value,unit)}</span></div>)}
         </div>

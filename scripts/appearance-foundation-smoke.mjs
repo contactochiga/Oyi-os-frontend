@@ -34,3 +34,6 @@ assert.ok(dark.includes("--ois-foreground: #ffffff;"));
 assert.ok(light.includes("--ois-foreground: #172b42;"));
 const settings=fs.readFileSync("src/app/settings/page.tsx","utf8");
 for(const label of ["Measurement units","Temperature unit"]){ const select=settings.slice(settings.indexOf('aria-label="'+label+'"'),settings.indexOf("</select>",settings.indexOf('aria-label="'+label+'"')));assert.ok(select.includes("var(--ois-foreground)")); }
+
+const globalCss=fs.readFileSync("src/app/globals.css","utf8");
+for(const selector of [".oyi-ambient-bg",".oyi-device-row",".oyi-reference .oyi-shell",".oyi-physical-main"])assert.ok(globalCss.includes(':root[data-oyi-appearance="light"] '+selector)||globalCss.includes(selector));

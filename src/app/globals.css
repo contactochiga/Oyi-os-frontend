@@ -361,3 +361,42 @@ svg {
 :root[data-oyi-appearance="light"] select { color-scheme:light; }
 :root[data-oyi-appearance="light"] button[role="switch"] { color:#172b42; border-color:#9bafc7; }
 :root[data-oyi-appearance="light"] button[role="switch"][aria-checked="true"] { background:#dbeafe; color:#174579; border-color:#8baedb; }
+
+/* One light workspace palette, including the previously independent interaction shell.
+   Media and the Oyi orb deliberately retain their native rendering. */
+:root[data-oyi-appearance="light"] { color-scheme:light; }
+:root[data-oyi-appearance="light"] .oyi-ambient-bg {
+  background:radial-gradient(ellipse at 50% 0%,#e2edfc 0%,transparent 48%),linear-gradient(180deg,#f4f7fb,#edf3f9);
+}
+:root[data-oyi-appearance="light"] .oyi-ambient-bg::before { opacity:.02; }
+:root[data-oyi-appearance="light"] .oyi-glass,
+:root[data-oyi-appearance="light"] .oyi-soft-card,
+:root[data-oyi-appearance="light"] .oyi-environment-hero,
+:root[data-oyi-appearance="light"] .oyi-presence-row { background:#fff; border-color:#d1dce9; box-shadow:0 5px 18px rgba(23,43,66,.06); }
+:root[data-oyi-appearance="light"] .oyi-living-page { --oyi-surface:#fff; --oyi-surface-strong:#e9eff7; --oyi-line:#d1dce9; color:var(--ois-foreground); }
+:root[data-oyi-appearance="light"] .oyi-physical-main,
+:root[data-oyi-appearance="light"] .oyi-physical-scroll { color:var(--ois-foreground); }
+:root[data-oyi-appearance="light"] .oyi-device-list[data-device-view="grid"] > .oyi-device-row { background:#fff; border-color:#cdd9e8; color:var(--ois-foreground); }
+:root[data-oyi-appearance="light"] .oyi-device-list[data-device-view="grid"] .oyi-device-state { color:#52677d; }
+:root[data-oyi-appearance="light"] .oyi-device-attention { background:#fff8e9; border-color:#d9bb79; }
+:root[data-oyi-appearance="light"] .oyi-device-attention h2,
+:root[data-oyi-appearance="light"] .oyi-attention-toggle { color:#795016; }
+:root[data-oyi-appearance="light"] .oyi-device-view-toggle { border-color:#bacbdf; }
+:root[data-oyi-appearance="light"] .oyi-device-view-toggle button[aria-pressed="true"] { color:#174579; }
+:root[data-oyi-appearance="light"] .oyi-device-detail-composer { background:var(--ois-workspace-canvas); }
+:root[data-oyi-appearance="light"] .oyi-device-conversation-turn[data-role="user"] { background:#e1ebf7; color:var(--ois-foreground); }
+:root[data-oyi-appearance="light"] .oyi-reference,
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-shell {
+  --oyi-bg:#f4f7fb; --oyi-bg-raised:#e9eff7; --oyi-text:#172b42; --oyi-text-muted:#52677d;
+  --oyi-border:#c5d2e1; --oyi-surface:#e8eef6; --oyi-surface-hover:#dbe7f5;
+  --oyi-accent-soft:#dbeafe; --oyi-accent-strong:#245a96;
+  background:#f4f7fb; color:#172b42; color-scheme:light;
+}
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-shell-stage { background:radial-gradient(ellipse at 50% 35%,#e0ebfa,transparent 65%); }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-shell-sidebar { background:#e9eff7; color:#172b42; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-home-switcher-menu { background:#fff; color:#172b42; }
+/* Status foregrounds on pale operational surfaces, scoped away from media and brand artwork. */
+:root[data-oyi-appearance="light"] :is(.oyi-physical-main,.oyi-physical-scroll,.oyi-living-page) :is(.text-sky-100,.text-sky-200,.text-sky-300,.text-blue-200,.text-blue-300) { color:#245a96; }
+:root[data-oyi-appearance="light"] :is(.oyi-physical-main,.oyi-physical-scroll,.oyi-living-page) :is(.text-amber-100,.text-amber-200,.text-amber-300,.text-yellow-200) { color:#795016; }
+:root[data-oyi-appearance="light"] :is(.oyi-physical-main,.oyi-physical-scroll,.oyi-living-page) :is(.text-emerald-200,.text-emerald-300,.text-green-200,.text-green-300) { color:#17633d; }
+:root[data-oyi-appearance="light"] :is(.oyi-physical-main,.oyi-physical-scroll,.oyi-living-page) :is(.text-red-200,.text-red-300,.text-rose-200,.text-rose-300) { color:#a12738; }

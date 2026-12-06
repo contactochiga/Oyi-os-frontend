@@ -470,7 +470,7 @@ export default function CommunityPage() {
                   onChange={(event) => setDraft(event.target.value)}
                   placeholder={`Share a quiet update with ${estateName}...`}
                   rows={2}
-                  className="w-full resize-none bg-transparent px-0.5 py-1 text-[14px] leading-6 text-white outline-none placeholder:text-[color:var(--ois-ink-380)]"
+                  className="w-full resize-none bg-transparent px-0.5 py-1 text-[14px] leading-6 text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-380)]"
                 />
                 {attachments.length ? (
                   <div className="mt-2 grid grid-cols-2 gap-2">
@@ -553,7 +553,7 @@ function EmptyState({ title, body }: { title: string; body: string }) {
   return (
     <div className="rounded-[20px] border border-[var(--ois-line-65)] bg-[var(--ois-wash-30)] px-4 py-5 text-center shadow-[0_18px_60px_rgba(0,0,0,0.25)] backdrop-blur-xl">
       <div className="mx-auto grid h-9 w-9 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><Bell className="h-4 w-4" /></div>
-      <div className="mt-2.5 text-[14px] font-semibold text-white">{title}</div>
+      <div className="mt-2.5 text-[14px] font-semibold text-[color:var(--ois-foreground)]">{title}</div>
       <div className="mt-1 whitespace-pre-line text-[11px] leading-5 text-[color:var(--ois-ink-450)]">{body}</div>
     </div>
   );
@@ -575,7 +575,7 @@ function OfficialNoticeLane({ notices, onOpen }: { notices: Array<{ post: any; t
                 <span className={cn("h-2 w-2 rounded-full", notice.tab === "urgent" ? "bg-red-300 shadow-[0_0_12px_rgba(248,113,113,0.75)]" : "bg-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.65)]")} />
                 <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--ois-ink-420)]">{label}</span>
               </div>
-              <div className="mt-2 line-clamp-1 text-[13px] font-semibold text-white">{normalizeText(notice.post?.title || notice.parsed?.text || "Estate notice")}</div>
+              <div className="mt-2 line-clamp-1 text-[13px] font-semibold text-[color:var(--ois-foreground)]">{normalizeText(notice.post?.title || notice.parsed?.text || "Estate notice")}</div>
               <div className="mt-1 line-clamp-2 text-[11px] leading-5 text-[color:var(--ois-ink-500)]">{normalizeText(notice.parsed?.text || notice.post?.body || notice.post?.content || "Tap to view details.")}</div>
             </button>
           );
@@ -608,7 +608,7 @@ function CommunityCard({ data, onAskOyi, featured, open, comments, commentDraft,
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.025em] text-white">{title}</h2>
+            <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.025em] text-[color:var(--ois-foreground)]">{title}</h2>
             {featured ? <span className="rounded-full border border-sky-300/16 bg-sky-400/10 px-1.5 py-0.5 text-[9px] text-sky-200">Pinned</span> : null}
             {tab === "urgent" ? <span className="rounded-full border border-red-300/18 bg-red-500/12 px-1.5 py-0.5 text-[9px] text-red-100">Urgent</span> : null}
           </div>
@@ -652,7 +652,7 @@ function CommunityCard({ data, onAskOyi, featured, open, comments, commentDraft,
         <div className="mt-3 rounded-[18px] border border-[var(--ois-line-70)] bg-black/20 p-3">
           {comments.length ? <div className="mb-3 max-h-48 space-y-2 overflow-auto pr-1">{comments.map((comment: any) => <div key={String(comment.id)} className="rounded-[15px] bg-[var(--ois-wash-35)] px-3 py-2.5"><div className="text-[11px] font-medium text-[color:var(--ois-ink-760)]">{comment.author_name || "Resident"}</div><div className="mt-1 text-[12px] leading-5 text-[color:var(--ois-ink-600)]">{comment.content}</div></div>)}</div> : <div className="mb-3 text-[12px] text-[color:var(--ois-ink-400)]">No comments yet.</div>}
           <div className="flex items-center gap-2">
-            <input disabled={!canWrite} value={commentDraft} onChange={(event) => onCommentDraft(event.target.value)} placeholder="Write a calm reply..." className="h-9 min-w-0 flex-1 rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)] px-3.5 text-[12px] text-white outline-none placeholder:text-[color:var(--ois-ink-320)]" />
+            <input disabled={!canWrite} value={commentDraft} onChange={(event) => onCommentDraft(event.target.value)} placeholder="Write a calm reply..." className="h-9 min-w-0 flex-1 rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)] px-3.5 text-[12px] text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-320)]" />
             <button type="button" onClick={onSendComment} disabled={!canWrite || busy || !commentDraft.trim()} className="grid h-9 w-9 place-items-center rounded-full bg-white text-black disabled:opacity-50"><Send className="h-4 w-4" /></button>
           </div>
         </div>

@@ -375,12 +375,12 @@ export default function RoomsClient() {
   return (
     <LayoutWrapper>
       <PhysicalWorkspaceChrome view="Spaces" switchDisabled={Boolean(busyId || detailsOpen || createOpen)} sidebar={<div className="oyi-physical-room-list"><h3>Rooms</h3>{chips.map(({id,label,Icon}) => <button type="button" key={id} aria-pressed={selectedId === id} onClick={() => focusSpace(id)}><Icon size={15}/>{label}</button>)}</div>}>
-      <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[var(--ois-module-canvas)] text-white md:left-[108px]">
+      <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[var(--ois-module-canvas)] text-[color:var(--ois-foreground)] md:left-[108px]">
         <div className="oyi-ambient-bg" />
         <div className="oyi-physical-legacy-header fixed inset-x-0 z-[80] px-4 md:left-[108px]" style={{ top: "calc(8px + var(--sat))" }}>
           <div className="mx-auto flex w-full max-w-[860px] items-center justify-between gap-3 lg:max-w-[1180px] xl:max-w-[1400px]">
             <div className="flex min-w-0 items-center gap-2.5">
-              <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-white">Spaces</h1>
+              <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-[color:var(--ois-foreground)]">Spaces</h1>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <div className="grid h-10 w-10 place-items-center rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-28)] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl"><MessagesInboxButton /></div>
@@ -445,7 +445,7 @@ export default function RoomsClient() {
                   <div className="absolute inset-0 grid place-items-center p-6 text-center">
                     <div>
                       <div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><Home className="h-5 w-5" /></div>
-                      <div className="mt-3 text-sm font-semibold text-white">No spaces mapped yet.</div>
+                      <div className="mt-3 text-sm font-semibold text-[color:var(--ois-foreground)]">No spaces mapped yet.</div>
                       <div className="mt-1 text-xs text-[color:var(--ois-ink-450)]">Add your first room to build the living environment map.</div>
                       <button type="button" onClick={() => setCreateOpen(true)} disabled={loading || !homeId} className="mt-4 rounded-full bg-white px-4 py-2 text-[12px] font-semibold text-black disabled:opacity-50">Add Space</button>
                     </div>
@@ -464,7 +464,7 @@ export default function RoomsClient() {
 
             <section className="space-y-2">
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-white">Room controls</h2>
+                <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">Room controls</h2>
                 <button type="button" onClick={loadRooms} disabled={loading || !homeId} className="text-[11px] font-medium text-sky-300/76">Refresh</button>
               </div>
               {favoriteControls.length ? (
@@ -482,7 +482,7 @@ export default function RoomsClient() {
                         <div className="flex h-full flex-col justify-between">
                           <div>
                             <span className="grid h-7 w-7 place-items-center rounded-full border border-sky-300/12 bg-sky-400/10 text-sky-200"><Icon className="h-3.5 w-3.5" /></span>
-                            <div className="mt-2 line-clamp-1 text-[12px] font-semibold leading-4 text-white">{pickName(device)}</div>
+                            <div className="mt-2 line-clamp-1 text-[12px] font-semibold leading-4 text-[color:var(--ois-foreground)]">{pickName(device)}</div>
                             <div className="mt-0.5 text-[10px] text-[color:var(--ois-ink-420)]">{device.__roomName || selectedLabel}</div>
                           </div>
                           <div className="mt-2 flex items-end justify-between gap-2">
@@ -499,7 +499,7 @@ export default function RoomsClient() {
 
             <section className="space-y-2">
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-white">Active Scenes</h2>
+                <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">Active Scenes</h2>
                 <button type="button" onClick={() => router.push("/scenes")} className="text-[11px] font-medium text-sky-300/76">Manage</button>
               </div>
               {scenes.length ? (
@@ -509,7 +509,7 @@ export default function RoomsClient() {
                     return (
                       <button key={scene.id} type="button" onClick={() => router.push("/scenes")} className="w-[112px] shrink-0 snap-start rounded-[18px] border border-sky-300/24 bg-sky-400/[0.04] p-3 text-center shadow-[0_0_16px_rgba(0,122,255,0.12)]">
                         <span className="mx-auto grid h-8 w-8 place-items-center rounded-full border border-sky-300/12 bg-sky-400/10 text-sky-200"><Icon className="h-3.5 w-3.5" /></span>
-                        <div className="mt-2 truncate text-[12px] font-semibold text-white">{scene.name}</div>
+                        <div className="mt-2 truncate text-[12px] font-semibold text-[color:var(--ois-foreground)]">{scene.name}</div>
                         <div className="mt-1 text-[10px] text-emerald-300">Configured</div>
                       </button>
                     );
@@ -547,7 +547,7 @@ function CreateSpaceSheet({ value, loading, onChange, onClose, onCreate }: { val
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/48">Living environment</div>
-            <h2 className="mt-1 text-[18px] font-semibold tracking-[-0.04em] text-white">Add a space</h2>
+            <h2 className="mt-1 text-[18px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">Add a space</h2>
             <p className="mt-1 text-xs text-[color:var(--ois-ink-450)]">Name the room exactly as residents should see it.</p>
           </div>
           <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-500)] transition hover:bg-[var(--ois-wash-100)]" aria-label="Close">
@@ -559,7 +559,7 @@ function CreateSpaceSheet({ value, loading, onChange, onClose, onCreate }: { val
           onChange={(event) => onChange(event.target.value)}
           autoFocus
           placeholder="Living Room"
-          className="mt-4 w-full rounded-[18px] border border-[var(--ois-line-80)] bg-black/24 px-4 py-3 text-sm text-white outline-none placeholder:text-[color:var(--ois-ink-300)] focus:border-sky-300/30"
+          className="mt-4 w-full rounded-[18px] border border-[var(--ois-line-80)] bg-black/24 px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-300)] focus:border-sky-300/30"
         />
         <div className="mt-3 flex gap-2">
           <button type="button" onClick={onClose} className="flex-1 rounded-[16px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-45)] px-4 py-3 text-sm text-[color:var(--ois-ink-680)]">Cancel</button>
@@ -578,7 +578,7 @@ function RoomSummaryPanel({ selectedLabel, selectedRoom, summary, onDetails }: {
   const unit=useTemperatureUnit();
   return (
     <div className="relative z-20 rounded-[22px] border border-[var(--ois-line-55)] bg-[var(--ois-space-dialog)]/82 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_18px_50px_rgba(0,0,0,0.30)] backdrop-blur-xl">
-      <h2 className="line-clamp-2 text-[21px] font-semibold leading-6 tracking-[-0.05em] text-white">{selectedLabel}</h2>
+      <h2 className="line-clamp-2 text-[21px] font-semibold leading-6 tracking-[-0.05em] text-[color:var(--ois-foreground)]">{selectedLabel}</h2>
       <div className="mt-3 grid grid-cols-2 gap-3 md:mt-4 md:block md:space-y-3.5">
         <MiniMetric Icon={Waves} label="Occupancy" value={summary.occupancy} tone="text-emerald-300" />
         <MiniMetric Icon={Thermometer} label="Environment" value={summary.temp != null ? formatTemperature(summary.temp,unit) : "Unavailable"} tone="text-cyan-300" />
@@ -613,7 +613,7 @@ function RoomDetailsSheet({ roomName, summary, onClose }: { roomName: string; su
       <div className="mx-auto max-w-[820px] rounded-[28px] border border-[var(--ois-line-75)] bg-[var(--ois-space-dialog)]/96 p-4 shadow-[0_-24px_80px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
         <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-[var(--ois-wash-350)]" />
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-[20px] font-semibold tracking-[-0.045em] text-white">{roomName} Details</h2>
+          <h2 className="text-[20px] font-semibold tracking-[-0.045em] text-[color:var(--ois-foreground)]">{roomName} Details</h2>
           <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-660)]"><X className="h-4 w-4" /></button>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
