@@ -48,7 +48,7 @@ const ITEMS: Item[] = [
   { key: "wallet", label: "Wallet", href: "/wallet", icon: FiCreditCard, activeRoutes: ["/wallet"] },
   { key: "maintenance", label: "Maint.", href: "/maintenance", icon: FiTool, activeRoutes: ["/maintenance"] },
   { key: "services", label: "Services", href: "/services", icon: FiHelpCircle, activeRoutes: ["/services"] },
-  { key: "profile", label: "Profile", href: "/profile", icon: FiUser, activeRoutes: ["/profile", "/account", "/settings"] },
+  { key: "profile", label: "Settings", href: "/settings", icon: FiUser, activeRoutes: ["/profile", "/account", "/settings"] },
 ];
 
 // Two swipeable groups (P2 nav-restore correction): the single-group
