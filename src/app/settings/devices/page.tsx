@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import DeviceOnboarding from "./DeviceOnboarding";
 import AccountConversation from "@/app/components/AccountConversation";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import SettingsSidebar from "../SettingsSidebar";
@@ -22,14 +23,17 @@ function roomOf(d: Device) {
 
 export default function DeviceSettingsPage() {
   const context = useActiveContext();
-  return <PhysicalWorkspaceChrome view="Settings" sidebar={<SettingsSidebar active="devices"/>}><div className="oyi-security-shell"><ConsumerShell title="Settings" subtitle="Device configuration" backHref="/settings" hideStrip>
+  const [onboardingBusy,setOnboardingBusy]=useState(false);
+  return <PhysicalWorkspaceChrome view="Settings" switchDisabled={onboardingBusy} sidebar={<SettingsSidebar active="devices"/>}><div className="oyi-security-shell"><ConsumerShell title="Settings" subtitle="Device configuration" backHref="/settings" hideStrip>
     {context.ready && !context.switching && context.estate_id && context.home_id
-      ? <HomeDeviceSettings key={context.contextKey} estateId={context.estate_id} homeId={context.home_id} />
+      ? <HomeDeviceSettings key={context.contextKey} estateId={context.estate_id} homeId={context.home_id} onBusy={setOnboardingBusy} />
       : <p className="p-4 text-sm text-white/55">Select a home to manage its devices.</p>}
   </ConsumerShell><AccountConversation workspace="Settings · Devices & Spaces"/></div></PhysicalWorkspaceChrome>;
 }
 
-function HomeDeviceSettings({ estateId, homeId }: { estateId: string; homeId: string }) {
+function HomeDeviceSettings({ estateId, homeId, onBusy }: { estateId: string; homeId: string; onBusy:(busy:boolean)=>void }) {
+  const [adding,setAdding]=useState(false);
+  useEffect(()=>{setAdding(new URLSearchParams(window.location.search).get("add")==="device");},[]);
   const [devices, setDevices] = useState<Device[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -79,6 +83,8 @@ function HomeDeviceSettings({ estateId, homeId }: { estateId: string; homeId: st
   }
 
   return <div className="space-y-3 pb-6">
+    <button type="button" disabled={busy} onClick={()=>setAdding(v=>!v)} className="rounded-full border border-sky-300/25 px-4 py-2 text-sm text-sky-200">{adding?"Close device onboarding":"Add devices"}</button>
+    {adding?<DeviceOnboarding estateId={estateId} homeId={homeId} onBusy={onBusy} onDone={()=>{setMessage("Assignment submitted. Refreshing devices.");void load().catch(()=>setMessage("Refresh failed."));}}/>:null}
     <p className="text-xs text-white/55">Manage devices assigned to the selected home. Live controls, timers and schedules remain in Devices.</p>
     {message ? <p role="status" className="rounded-xl bg-white/5 p-3 text-sm">{message}</p> : null}
     {loading ? <p className="p-3 text-sm text-white/55">Loading devices…</p> : null}

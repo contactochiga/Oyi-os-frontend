@@ -700,15 +700,6 @@ export default function DeviceClient() {
   const [stateMeta, setStateMeta] = useState<{ rows?: Array<{ label: string; value: string }> } | null>(null);
   const [stateLoading, setStateLoading] = useState(false);
   const [statePanelDeviceId, setStatePanelDeviceId] = useState<string | null>(null);
-  const [addDeviceOpen, setAddDeviceOpen] = useState(false);
-  const [addDeviceTab, setAddDeviceTab] = useState<AddDeviceTab>("nearby");
-  const [discovering, setDiscovering] = useState(false);
-  const [binding, setBinding] = useState(false);
-  const [discovered, setDiscovered] = useState<DiscoveryDevice[]>([]);
-  const [selectedDiscover, setSelectedDiscover] = useState<Record<string, boolean>>({});
-  const [bindRoom, setBindRoom] = useState("");
-  const [assignDevice, setAssignDevice] = useState<AnyDevice | null>(null);
-  const [assignRoom, setAssignRoom] = useState("");
   const [tool, setTool] = useState<{ kind: DeviceTool; device: AnyDevice } | null>(null);
   const [deviceExecutions, setDeviceExecutions] = useState<Array<Record<string, any>>>([]);
   const irTapSequenceRef = useRef(0);
@@ -1107,7 +1098,7 @@ export default function DeviceClient() {
   }, [contextReady, activeContext.contextKey, estateId, homeId, items]);
 
   useEffect(() => {
-    if (["1", "device"].includes(String(searchParams.get("add") || ""))) void openAddDevice();
+    if (["1", "device"].includes(String(searchParams.get("add") || ""))) router.replace("/settings/devices?add=device");
     if (String(searchParams.get("edit") || "") === "favorites") router.replace("/settings/devices");
     const categoryParam = String(searchParams.get("category") || "").toLowerCase();
     const normalizedCategory = categoryParam === "light" ? "lights" : categoryParam;
@@ -1175,9 +1166,6 @@ export default function DeviceClient() {
       if (statePanelDeviceId) void deviceService.releaseDeviceView(statePanelDeviceId);
     };
   }, [stateOpen, statePanelDeviceId]);
-
-  const selectedDiscoveryIds = useMemo(() => Object.keys(selectedDiscover).filter((k) => selectedDiscover[k]), [selectedDiscover]);
-  const providerDevices = useMemo(() => items.filter((device) => !device?.home_id && String(device?.provider || device?.vendor || device?.adapter || "").toLowerCase() === "tuya"), [items]);
   const residentItems = useMemo(() => {
     const parentIds = new Set(
       items
@@ -1506,8 +1494,7 @@ export default function DeviceClient() {
     // items is fetched scoped to the active home, so a device found there is
     // already assigned even when the record itself omits home_id.
     if (!device?.home_id && !options?.alreadyAssigned) {
-      setAssignDevice(device);
-      setAssignRoom(String(suggestedRoom(device) || ""));
+      router.push("/settings/devices?add=device");
       return;
     }
     setSheetDevice(device);
@@ -1521,35 +1508,6 @@ export default function DeviceClient() {
     }).catch(() => {});
     if (renderer !== "lock") void hydrateDeviceIntelligence(device);
   }
-
-  async function assignListedDevice() {
-    if (!assignDevice || binding) return;
-    setBinding(true);
-    setErr(null);
-    try {
-      await deviceService.assignDevices({
-        devices: [{
-          external_id: String(pickExternalId(assignDevice) || ""),
-          vendor: assignDevice?.vendor || assignDevice?.adapter || assignDevice?.provider || "tuya",
-          adapter: assignDevice?.adapter || assignDevice?.vendor || assignDevice?.provider || "tuya",
-          name: pickName(assignDevice),
-          type: assignDevice?.type || assignDevice?.category || "device",
-          icon: assignDevice?.icon,
-          online: typeof assignDevice?.online === "boolean" ? assignDevice.online : undefined,
-          metadata: assignDevice?.metadata || {},
-        }],
-        room: assignRoom.trim() || null,
-      } as any);
-      setAssignDevice(null);
-      setAssignRoom("");
-      await load();
-    } catch (e: any) {
-      setErr(e?.response?.data?.error || e?.message || "Failed to assign device");
-    } finally {
-      setBinding(false);
-    }
-  }
-
 
   async function viewFriendlyDetails(device: AnyDevice) {
     const dbId = pickDbId(device);
@@ -1571,72 +1529,13 @@ export default function DeviceClient() {
     }
   }
 
-  async function refreshDiscovery(adapter = addDeviceTab === "nearby" ? "ssdp" : "tuya") {
-    setDiscovering(true);
-    setErr(null);
-    try {
-      const found = await deviceService.discoverDevices(adapter);
-      setDiscovered(Array.isArray(found) ? found : []);
-    } catch (e: any) {
-      setErr(e?.response?.data?.error || e?.message || "Failed to discover devices");
-      setDiscovered([]);
-    } finally {
-      setDiscovering(false);
-    }
-  }
-
-  async function openAddDevice() {
-    setAddDeviceOpen(true);
-    setAddDeviceTab("nearby");
-    setSelectedDiscover({});
-    await refreshDiscovery("ssdp");
-  }
-
-  async function bindSelectedDevices() {
-    if (!selectedDiscoveryIds.length) return;
-    setBinding(true);
-    setErr(null);
-    try {
-      const targets = [...discovered, ...providerDevices].filter((d, index, list) => {
-        const ext = pickDiscoveryExternalId(d);
-        return ext && selectedDiscover[String(ext)] && list.findIndex((entry) => String(pickDiscoveryExternalId(entry)) === String(ext)) === index;
-      });
-      const payload: any = {
-        devices: targets.map((d) => ({
-          external_id: String(pickDiscoveryExternalId(d)),
-          vendor: d?.vendor || d?.adapter || "tuya",
-          adapter: d?.adapter || d?.vendor || "tuya",
-          name: d?.name || d?.type || "Device",
-          type: d?.type || d?.category || "device",
-          icon: d?.icon,
-          ip: d?.ip,
-          protocol: d?.protocol,
-          online: typeof d?.online === "boolean" ? d.online : undefined,
-          metadata: d?.metadata ?? d,
-        })),
-        room: bindRoom || null,
-        estate_id: estateId || undefined,
-        home_id: homeId || undefined,
-      };
-      await deviceService.assignDevices(payload);
-      setAddDeviceOpen(false);
-      setBindRoom("");
-      setSelectedDiscover({});
-      await load();
-    } catch (e: any) {
-      setErr(e?.response?.data?.error || e?.message || "Failed to add selected devices");
-    } finally {
-      setBinding(false);
-    }
-  }
-
   const desktopRooms = Array.from(new Map(residentItems.flatMap(d => { const name = pickRoomName(d, runtimeMap[String(pickDbId(d))]); const id = String(pickRoomId(d) || name || ""); return id && name ? [[id, String(name)] as const] : []; })).entries());
   const selectedRoomName = desktopRooms.find(([id]) => id === desktopRoom)?.[1];
   const listTitle = category === "all" ? "All Devices" : CATEGORIES.find((item) => item.key === category)?.label || "All Devices";
 
   return (
     <LayoutWrapper>
-      <PhysicalWorkspaceChrome view="Devices" switchDisabled={Boolean(busyId || sheetOpen || stateOpen || addDeviceOpen || discovering || binding || assignDevice || tool)} sidebar={<div className="oyi-physical-room-list"><h3>Rooms</h3><button type="button" aria-pressed={!desktopRoom} onClick={() => setDesktopRoom(null)}><LayoutGrid size={15}/>All rooms</button>{desktopRooms.map(([id, name]) => { const Icon = /bed/i.test(name) ? BedDouble : /living|lounge/i.test(name) ? Sofa : /kitchen/i.test(name) ? CookingPot : DoorOpen; return <button type="button" key={id} aria-pressed={desktopRoom === id} onClick={() => setDesktopRoom(id)}><Icon size={15}/>{name}</button>; })}</div>}>
+      <PhysicalWorkspaceChrome view="Devices" switchDisabled={Boolean(busyId || sheetOpen || stateOpen || tool)} sidebar={<div className="oyi-physical-room-list"><h3>Rooms</h3><button type="button" aria-pressed={!desktopRoom} onClick={() => setDesktopRoom(null)}><LayoutGrid size={15}/>All rooms</button>{desktopRooms.map(([id, name]) => { const Icon = /bed/i.test(name) ? BedDouble : /living|lounge/i.test(name) ? Sofa : /kitchen/i.test(name) ? CookingPot : DoorOpen; return <button type="button" key={id} aria-pressed={desktopRoom === id} onClick={() => setDesktopRoom(id)}><Icon size={15}/>{name}</button>; })}</div>}>
       <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[#02060b] text-white md:left-[108px]">
         <div className="oyi-ambient-bg" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_76%_12%,rgba(0,132,255,0.16),transparent_30%),radial-gradient(circle_at_18%_38%,rgba(14,165,233,0.08),transparent_34%),linear-gradient(180deg,rgba(4,12,22,0.18),rgba(0,0,0,0.93))]" />
@@ -1664,7 +1563,7 @@ export default function DeviceClient() {
                   return <button key={item.key} type="button" onClick={() => { setCategory(item.key); }} className={cn("shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition active:scale-[0.98]", active ? "border-sky-400/70 bg-sky-400/10 text-sky-200 shadow-[0_0_20px_rgba(0,132,255,0.18)]" : "border-white/[0.075] bg-white/[0.025] text-white/62 hover:bg-white/[0.05]")}>{item.label}</button>;
                 })}
               </div>
-              <button type="button" onClick={openAddDevice} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs font-medium text-sky-100 shadow-[0_0_18px_rgba(0,132,255,0.14)] active:scale-[0.98]">
+              <button type="button" onClick={()=>router.push("/settings/devices?add=device")} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs font-medium text-sky-100 shadow-[0_0_18px_rgba(0,132,255,0.14)] active:scale-[0.98]">
                 <Plus className="h-3.5 w-3.5" /> Add
               </button>
             </section>
@@ -1698,9 +1597,6 @@ export default function DeviceClient() {
             </section>
           </div>
         </div>
-
-        {addDeviceOpen ? <AddDeviceSheet tab={addDeviceTab} setTab={setAddDeviceTab} discovering={discovering} binding={binding} discovered={discovered} providerDevices={providerDevices} selectedDiscover={selectedDiscover} selectedCount={selectedDiscoveryIds.length} bindRoom={bindRoom} setBindRoom={setBindRoom} setSelectedDiscover={setSelectedDiscover} onClose={() => setAddDeviceOpen(false)} onScan={refreshDiscovery} onBind={bindSelectedDevices} /> : null}
-        {assignDevice ? <UnassignedDeviceSheet device={assignDevice} room={assignRoom} setRoom={setAssignRoom} binding={binding} onClose={() => setAssignDevice(null)} onAssign={assignListedDevice} /> : null}
         {sheetOpen && sheetDevice ? <DeviceModalRouter key={`${estateId}:${homeId}:${pickDbId(sheetDevice)}`} device={sheetDevice} state={stateMap[String(pickDbId(sheetDevice))] || {}} runtime={runtimeMap[String(pickDbId(sheetDevice))] || null} switchCommands={switchCommands} busy={busyId === String(pickDbId(sheetDevice))} awareness={latestAwareness} recommendation={latestRecommendations[0] || null} onClose={() => setSheetOpen(false)} onToggleGang={toggleGang} onPower={toggleMasterPower} onCommand={sendDeviceCommand} onTool={(kind, device) => { if(kind==="settings"){const id=pickDbId(device);router.push("/settings/devices"+(id?"?deviceId="+encodeURIComponent(String(id)):""));return;}setTool({ kind, device }); }} onCreateScene={(device) => router.push(`/scenes?create=scene&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onCreateAutomation={(device) => router.push(`/scenes?tab=automations&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onBindIrAppliance={bindIrAppliance} /> : null}
         {tool ? <DeviceToolSheet kind={tool.kind} device={tool.device} runtime={runtimeMap[String(pickDbId(tool.device))] || null} executionHistory={deviceExecutions} busy={busyId === String(pickDbId(tool.device))} onClose={() => setTool(null)} onTimer={(command, patch) => sendDeviceCommand(tool.device, command, patch)} onSchedule={(input) => saveDeviceSchedule(tool.device, input)} /> : null}
         {stateOpen ? <DetailsModal title={stateTitle} meta={stateMeta} loading={stateLoading} onClose={() => setStateOpen(false)} /> : null}
@@ -1711,40 +1607,6 @@ export default function DeviceClient() {
   );
 }
 
-
-function UnassignedDeviceSheet({ device, room, setRoom, binding, onClose, onAssign }: { device: AnyDevice; room: string; setRoom: (value: string) => void; binding: boolean; onClose: () => void; onAssign: () => void }) {
-  const Icon = deviceIcon(device);
-  const suggestion = suggestedRoom(device);
-  return (
-    <div className="fixed inset-0 z-[135]">
-      <div className="absolute inset-0 bg-black/65 backdrop-blur-md" onClick={onClose} />
-      <div className="absolute inset-x-0 bottom-0 px-4 pb-[calc(14px+var(--sab))]">
-        <section className="mx-auto max-w-[430px] overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#050a12]/96 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
-          <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-4 py-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full border", iconTone(device, null))}><Icon className="h-5 w-5" /></span>
-              <div className="min-w-0"><h2 className="truncate text-base font-semibold text-white">{pickName(device)}</h2><p className="mt-0.5 text-xs capitalize text-white/44">{providerLabel(device)} · {inferFamily(device)}</p></div>
-            </div>
-            <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[0.06] text-white/60"><X className="h-4 w-4" /></button>
-          </div>
-          <div className="p-4">
-            <div className="rounded-[20px] border border-white/[0.07] bg-white/[0.03] p-3">
-              <div className="flex items-center justify-between text-xs"><span className="text-white/42">Connection</span><span className={isOnline(device) === false ? "text-amber-200" : "text-emerald-200"}>{isOnline(device) === false ? "Offline" : isOnline(device) === true ? "Online" : "Awaiting sync"}</span></div>
-              <p className="mt-3 text-xs text-white/42">Assign this device to make it available in your home controls.</p>
-            </div>
-            <div className="mt-3 rounded-[20px] border border-white/[0.07] bg-white/[0.03] p-3">
-              <div className="text-xs font-medium text-white/76">Assign to this home</div>
-              <p className="mt-1 text-xs leading-5 text-white/42">Assign this imported device before controlling it. Add a room now or organize it later.</p>
-              {suggestion ? <p className="mt-2 text-[11px] text-sky-200/72">Suggested room: {String(suggestion)}</p> : null}
-              <input value={room} onChange={(event) => setRoom(event.target.value)} placeholder="Room name (optional)" className="mt-3 h-10 w-full rounded-full border border-white/[0.08] bg-black/20 px-4 text-sm text-white outline-none placeholder:text-white/30" disabled={binding} />
-              <button type="button" onClick={onAssign} disabled={binding} className="mt-2 h-10 w-full rounded-full bg-white text-sm font-semibold text-black disabled:opacity-45">{binding ? "Assigning…" : "Add to Oyi Home"}</button>
-            </div>
-          </div>
-        </section>
-      </div>
-    </div>
-  );
-}
 
 function DeviceRow({ device, state, runtime, busy, bordered, onOpen, onPower }: { device: AnyDevice; state: any; runtime?: Partial<DeviceRuntimeContract> | null; busy: boolean; bordered: boolean; onOpen: (device: AnyDevice) => void; onPower: (device: AnyDevice) => void }) {
   const Icon = deviceIcon(device, runtime);
@@ -1778,41 +1640,6 @@ function AttentionRow({ device, runtime, reason }: { device: AnyDevice; runtime?
 
 function AmbientEmpty({ title, body, className }: { title: string; body: string; className?: string }) {
   return <div className={cn("rounded-[22px] border border-white/[0.07] bg-white/[0.025] p-4 text-sm text-white/54", className)}><div className="font-medium text-white/74">{title}</div><div className="mt-1 text-xs text-white/42">{body}</div></div>;
-}
-
-function AddDeviceSheet({ tab, setTab, discovering, binding, discovered, providerDevices, selectedDiscover, selectedCount, bindRoom, setBindRoom, setSelectedDiscover, onClose, onScan, onBind }: any) {
-  const visibleDevices = tab === "provider" ? providerDevices : discovered;
-  return (
-    <div className="fixed inset-0 z-[130]">
-      <div className="absolute inset-0 bg-black/65 backdrop-blur-md" onClick={onClose} />
-      <div className="absolute inset-x-0 bottom-0 px-4 pb-[calc(14px+var(--sab))]">
-        <section className="mx-auto max-w-[430px] overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#050a12]/96 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
-          <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
-            <div><h2 className="text-base font-semibold tracking-[-0.035em] text-white">Add Devices</h2><p className="mt-0.5 text-xs text-white/44">Discover and assign devices to this home.</p></div>
-            <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.06] text-white/60"><X className="h-4 w-4" /></button>
-          </div>
-          <div className="max-h-[62vh] overflow-y-auto p-4">
-            <div className="flex gap-1.5 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {([["nearby", "Nearby / Local"], ["provider", "Provider Devices"], ["manual", "Manual Setup"]] as const).map(([key, label]) => <button key={key} type="button" onClick={() => { setTab(key); setSelectedDiscover({}); if (key === "nearby") void onScan("ssdp"); }} className={cn("shrink-0 rounded-full border px-3 py-1.5 text-xs", tab === key ? "border-sky-300/35 bg-sky-400/10 text-sky-100" : "border-white/[0.07] bg-white/[0.025] text-white/52")}>{label}</button>)}
-            </div>
-            {tab === "manual" ? <AmbientEmpty title="Automatic discovery first" body="Connect a provider or install Oyi Edge to discover devices automatically. Manual enrollment is not enabled for this home." /> : null}
-            {tab !== "manual" ? <div className="mb-3 flex items-center justify-between gap-3"><p className="text-xs leading-5 text-white/42">{tab === "nearby" ? "Search supported LAN devices. Deeper local discovery requires Oyi Edge." : "Assign devices imported from Tuya / Smart Life cloud sync."}</p>{tab === "nearby" ? <button type="button" onClick={() => void onScan("ssdp")} disabled={discovering || binding} className="shrink-0 rounded-full border border-sky-300/16 bg-sky-400/10 px-3 py-1.5 text-xs text-sky-100 disabled:opacity-50">{discovering ? "Scanning" : "Scan"}</button> : null}</div> : null}
-            {tab !== "manual" && discovering ? <div className="text-sm text-white/56">Scanning for devices…</div> : null}
-            {tab !== "manual" && !discovering && !visibleDevices.length ? <AmbientEmpty title={tab === "provider" ? "No provider devices ready" : "No nearby devices found"} body={tab === "provider" ? "Sync your provider in Connected Systems, then return to assign imported devices." : "Local discovery requires Oyi Edge or supported LAN devices."} /> : null}
-            <div className="space-y-2">
-              {tab !== "manual" && visibleDevices.map((d: DiscoveryDevice, index: number) => {
-                const ext = pickDiscoveryExternalId(d);
-                const key = ext ? String(ext) : `tmp-${index}`;
-                const selected = ext ? Boolean(selectedDiscover[String(ext)]) : false;
-                return <button key={key} type="button" disabled={!ext || binding} onClick={() => ext && setSelectedDiscover((prev: Record<string, boolean>) => ({ ...prev, [String(ext)]: !prev[String(ext)] }))} className={cn("flex w-full items-center justify-between gap-3 rounded-[18px] border px-3 py-2.5 text-left", selected ? "border-sky-300/25 bg-sky-400/10" : "border-white/[0.07] bg-white/[0.035]", !ext && "opacity-50")}><span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{d?.name || d?.type || "Device"}</span><span className="mt-0.5 block truncate text-xs text-white/42">{d?.protocol || d?.adapter || d?.vendor || "device"} · {tab === "provider" ? "Available / Unassigned" : "Nearby"}</span></span><span className="text-xs text-white/50">{selected ? "Selected" : typeof d?.online === "boolean" ? (d.online ? "Online" : "Offline") : "Found"}</span></button>;
-              })}
-            </div>
-            {selectedCount ? <div className="mt-3 rounded-[20px] border border-white/[0.07] bg-white/[0.035] p-3"><input value={bindRoom} onChange={(e) => setBindRoom(e.target.value)} placeholder="Room name (optional)" className="h-10 w-full rounded-full border border-white/[0.08] bg-black/20 px-4 text-sm text-white outline-none placeholder:text-white/34" disabled={binding} /><button type="button" onClick={onBind} disabled={binding} className="mt-2 h-10 w-full rounded-full bg-white text-sm font-semibold text-black disabled:opacity-50">{binding ? "Adding…" : `Add ${selectedCount} device${selectedCount === 1 ? "" : "s"}`}</button></div> : null}
-          </div>
-        </section>
-      </div>
-    </div>
-  );
 }
 
 function DeviceModalRouter({ device, state, runtime, switchCommands, busy, awareness, recommendation, onClose, onToggleGang, onPower, onCommand, onTool, onCreateScene, onCreateAutomation, onBindIrAppliance }: { device: AnyDevice; state: any; runtime?: Partial<DeviceRuntimeContract> | null; switchCommands?: Record<string, SwitchChannelCommandState>; busy: boolean; awareness?: Record<string, any> | null; recommendation?: Record<string, any> | null; onClose: () => void; onToggleGang: (device: AnyDevice, gangIndex: number, next: boolean) => void; onPower: (device: AnyDevice) => void; onCommand: (device: AnyDevice, command: Record<string, any>, optimisticPatch?: Record<string, any>) => Promise<void>; onTool: (kind: DeviceTool, device: AnyDevice) => void; onCreateScene: (device: AnyDevice) => void; onCreateAutomation: (device: AnyDevice) => void; onBindIrAppliance: (device: AnyDevice, profile: IrProfile) => void }) {
