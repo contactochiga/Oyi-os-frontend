@@ -400,3 +400,24 @@ svg {
 :root[data-oyi-appearance="light"] :is(.oyi-physical-main,.oyi-physical-scroll,.oyi-living-page) :is(.text-amber-100,.text-amber-200,.text-amber-300,.text-yellow-200) { color:#795016; }
 :root[data-oyi-appearance="light"] :is(.oyi-physical-main,.oyi-physical-scroll,.oyi-living-page) :is(.text-emerald-200,.text-emerald-300,.text-green-200,.text-green-300) { color:#17633d; }
 :root[data-oyi-appearance="light"] :is(.oyi-physical-main,.oyi-physical-scroll,.oyi-living-page) :is(.text-red-200,.text-red-300,.text-rose-200,.text-rose-300) { color:#a12738; }
+
+/* Light-mode acceptance refinements: dark atmospheric overlays are decorative
+   only and must never obscure the light workspace. */
+:root[data-oyi-appearance="light"] .oyi-workspace-atmosphere { background:none; }
+:root[data-oyi-appearance="light"] .oyi-ambient-bg { background:linear-gradient(180deg,#f4f7fb,#edf3f9); }
+:root[data-oyi-appearance="light"] .oyi-device-categories button { border-color:#bdccde; color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-device-categories button[aria-pressed="true"] { background:#dbeafe; color:#174579; border-color:#8baedb; }
+:root[data-oyi-appearance="light"] .oyi-device-search { background:#fff; border-color:#bdccde; box-shadow:none; color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-device-search input::placeholder { color:#52677d; }
+:root[data-oyi-appearance="light"] .oyi-device-attention :is(.text-amber-100\\/66,.text-amber-200,.text-amber-300) { color:#795016; }
+:root[data-oyi-appearance="light"] .oyi-reference,
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-shell {
+  --oyi-text-muted:#40566f; --oyi-text:#172b42; --oyi-border:#b7c7da;
+}
+:root[data-oyi-appearance="light"] .oyi-reference :is(.oyi-suggestion,.oyi-caption,.oyi-reference-search,.oyi-reference-hint) { color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-reference :is(.oyi-composer,.oyi-composer-input) { color:#172b42; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-composer button:not(:disabled) { color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-composer-input::placeholder { color:#40566f; }
+:root[data-oyi-appearance="light"] :is(.oyi-desktop-rail,.oyi-physical-sidebar) { color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-desktop-nav-link[aria-current="page"] { background:#d3e5fc; color:#174579; }
+:root[data-oyi-appearance="light"] .oyi-physical-global-actions > .oyi-physical-global { color:#40566f; border-color:#b7c7da; }

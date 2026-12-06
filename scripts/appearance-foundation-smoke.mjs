@@ -37,3 +37,6 @@ for(const label of ["Measurement units","Temperature unit"]){ const select=setti
 
 const globalCss=fs.readFileSync("src/app/globals.css","utf8");
 for(const selector of [".oyi-ambient-bg",".oyi-device-row",".oyi-reference .oyi-shell",".oyi-physical-main"])assert.ok(globalCss.includes(':root[data-oyi-appearance="light"] '+selector)||globalCss.includes(selector));
+
+assert.ok(fs.readFileSync("src/app/devices/DevicesClient.tsx","utf8").includes("oyi-workspace-atmosphere"));
+assert.ok(globalCss.includes('.oyi-workspace-atmosphere { background:none; }'));
