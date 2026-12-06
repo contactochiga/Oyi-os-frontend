@@ -23,12 +23,10 @@ import {
 import LayoutWrapper from "@/app/components/LayoutWrapper";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import BottomNav from "@/app/components/BottomNav";
-import ActivityMetricsRail from "@/app/components/ActivityMetricsRail";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import { deleteMyAccount, removeMyProfileImage, updateMyProfile, uploadMyProfileImage } from "@/services/authService";
 import { homeAccessService, type HomeAccessMember } from "@/services/homeAccessService";
-import { walletService } from "@/services/walletService";
 import { listMyNotifications, type AppNotification } from "@/services/notificationsService";
 import { notificationPreferencesService, type NotificationPreference } from "@/services/notificationPreferencesService";
 import { useSettingsStore } from "@/store/useSettingsStore";
@@ -108,7 +106,6 @@ export default function SettingsPage() {
   const [inviteRole, setInviteRole] = useState("resident");
   const [accessBusy, setAccessBusy] = useState("");
   const [accessMessage, setAccessMessage] = useState<string | null>(null);
-  const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreference[]>([]);
   const [notificationPreferenceBusy, setNotificationPreferenceBusy] = useState("");
@@ -176,18 +173,14 @@ export default function SettingsPage() {
     if (!ready || !token || !active.ready) return;
     let cancelled = false;
     async function load() {
-      const [memberRes, walletRes, notificationRes, contextRes, notificationPreferenceRes] = await Promise.allSettled([
+      const [memberRes, notificationRes, contextRes, notificationPreferenceRes] = await Promise.allSettled([
         active.home_id ? homeAccessService.listHomeUsers(active.home_id) : Promise.resolve([]),
-        walletService.getWallet(),
         listMyNotifications(),
         API.get("/me/context"),
         notificationPreferencesService.list(),
       ]);
       if (cancelled) return;
       if (memberRes.status === "fulfilled") setMembers(asArray<HomeAccessMember>(memberRes.value));
-      if (walletRes.status === "fulfilled" && !(walletRes.value as any)?.error) {
-        setWalletBalance(Number((walletRes.value as any)?.balance ?? 0));
-      }
       if (notificationRes.status === "fulfilled") setNotifications(asArray<AppNotification>(notificationRes.value));
       if (contextRes.status === "fulfilled") {
         const payload = (contextRes.value as any)?.data?.data ?? (contextRes.value as any)?.data ?? null;
@@ -202,22 +195,16 @@ export default function SettingsPage() {
     };
   }, [ready, token, active.ready, active.contextKey, user]);
 
-  const overview = [
-    { label: "Current Home", value: currentHome, icon: Home, tint: "text-sky-300" },
-    { label: "Devices", value: "Manage", icon: Plug, tint: "text-emerald-300" },
-    { label: "Members", value: String(members.length), icon: Users, tint: "text-violet-300" },
-    { label: "Security", value: securityState, icon: ShieldCheck, tint: "text-amber-300" },
-  ];
 
   const menu = [
-    { key: "personal" as const, label: "Personal Information", body: "Name, email, phone", icon: User, color: "text-sky-300" },
-    { key: "access" as const, label: "Homes & Access", body: "Manage your homes and permissions", icon: Home, color: "text-emerald-300" },
-    { key: "security" as const, label: "Security", body: "Account security and verification status", icon: ShieldCheck, color: "text-violet-300" },
-    { key: "notifications" as const, label: "Notifications", body: "Alert preferences and delivery", icon: Bell, color: "text-amber-300" },
-    { key: "proximity" as const, label: "Proximity Awareness", body: "Opt-in home checks near your estate", icon: MapPin, color: "text-emerald-300" },
+    { key: "personal" as const, label: "Account", body: "Name, email, phone", icon: User, color: "text-sky-300" },
+    { key: "access" as const, label: "Home & Household", body: "Manage your homes and permissions", icon: Home, color: "text-emerald-300" },
+    { key: "security" as const, label: "Privacy & Security", body: "Account security and verification status", icon: ShieldCheck, color: "text-violet-300" },
+    { key: "notifications" as const, label: "Notifications & Messages", body: "Alert preferences and delivery", icon: Bell, color: "text-amber-300" },
+    { key: "proximity" as const, label: "Oyi Intelligence · Proximity", body: "Opt-in home checks near your estate", icon: MapPin, color: "text-emerald-300" },
     { key: "devices" as const, label: "Devices & Spaces", body: "Manage favorites and room assignments", icon: Plug, color: "text-sky-300" },
     { key: "integrations" as const, label: "Connected Systems", body: "External services and device providers", icon: Plug, color: "text-sky-300" },
-    { key: "preferences" as const, label: "Preferences", body: "Current language, units and appearance", icon: Settings, color: "text-white/55" },
+    { key: "preferences" as const, label: "System Preferences", body: "Current language, units and appearance", icon: Settings, color: "text-white/55" },
     { key: "support" as const, label: "Help & Support", body: "FAQs, guides, and contact us", icon: HelpCircle, color: "text-white/55" },
   ];
 
@@ -541,7 +528,7 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <div className="relative h-[126px] w-[126px] shrink-0 sm:h-[142px] sm:w-[142px]">
+              <div className="relative h-[80px] w-[80px] shrink-0">
                 <div className="absolute inset-0 rounded-full border border-sky-300/58 bg-[radial-gradient(circle_at_center,rgba(0,132,255,0.15),rgba(3,8,16,0.95)_66%)] shadow-[0_0_28px_rgba(0,132,255,0.38)]" />
                 {displayedAvatarUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -555,15 +542,7 @@ export default function SettingsPage() {
               </div>
             </section>
 
-            <ActivityMetricsRail
-              className="mt-6"
-              items={overview.map((item) => ({
-                icon: item.icon,
-                label: item.label === "Current Home" ? "Home" : item.label,
-                value: item.value,
-                color: item.tint,
-              }))}
-            />
+            <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.025] px-4 py-3 text-sm text-white/65">Active home: <span className="font-medium text-white">{currentHome}</span></div>
 
             <section className="mt-4 overflow-hidden rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-3 shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl lg:grid lg:grid-cols-2 lg:gap-x-4">
               {menu.map((item, index) => {
@@ -586,9 +565,9 @@ export default function SettingsPage() {
               </button>
             </section>
 
-            <button type="button" onClick={() => setPanel("preferences")} className="mt-4 flex w-full items-center gap-3 rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-3 text-left shadow-[0_14px_48px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
+            <button type="button" onClick={() => setPanel("preferences")} aria-label="System information and preferences" className="mt-4 flex w-full items-center gap-3 rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-3 text-left shadow-[0_14px_48px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
               <span className="grid h-14 w-14 place-items-center rounded-full border border-sky-300/36 bg-[radial-gradient(circle_at_center,rgba(0,132,255,0.24),rgba(2,7,14,0.95)_66%)] text-[20px] font-semibold tracking-[-0.08em] shadow-[0_0_18px_rgba(0,132,255,0.30)]">Oyi</span>
-              <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-white">Oyi Home</span><span className="mt-0.5 block text-[13px] text-white/58">Version {pkg.version}{appBuildNumber() ? ` · Build ${appBuildNumber()}` : ""}{appCommitHash() ? ` · ${appCommitHash()}` : ""}</span><span className="mt-0.5 block text-[13px] text-sky-200/72">Environment: {appEnvironment()}</span>{walletBalance !== null ? <span className="mt-0.5 block text-[11px] text-white/38">Wallet balance: ₦{walletBalance.toLocaleString()}</span> : null}</span>
+              <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-white">Oyi Home</span><span className="mt-0.5 block text-[13px] text-white/58">Version {pkg.version}{appBuildNumber() ? ` · Build ${appBuildNumber()}` : ""}{appCommitHash() ? ` · ${appCommitHash()}` : ""}</span><span className="mt-0.5 block text-[13px] text-sky-200/72">Environment: {appEnvironment()}</span></span>
               <ChevronRight className="h-[18px] w-[18px] text-white/38" />
             </button>
           </div>
