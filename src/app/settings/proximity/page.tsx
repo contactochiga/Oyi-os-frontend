@@ -23,11 +23,11 @@ function statusLabel(state?: string | null) {
 }
 
 export default function ProximityAwarenessPage() {
- const unit=useMeasurementUnit();
   const context = useActiveContext();
   return <ProximityContent key={context.contextKey+":"+String(context.ready)}/>;
 }
 function ProximityContent(){
+  const unit=useMeasurementUnit();
   const context = useActiveContext();
   const [settings, setSettings] = useState<ProximitySettings>(DEFAULT_PROXIMITY_SETTINGS);
   const [busy, setBusy] = useState("");
