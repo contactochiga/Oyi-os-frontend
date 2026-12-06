@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const read=p=>fs.readFileSync("src/app/"+p,"utf8");
+const nav=read("components/BottomNav.tsx");
+assert.ok(nav.includes('label:"Access"'));
+assert.ok(nav.includes('aria-label="More modules"'));
+assert.ok(!nav.includes('label: "Visitors"'));
+assert.ok(!nav.includes('label: "Services"'));
+assert.ok(read("components/ConsumerDesktopRail.tsx").includes("oyi-desktop-account"));
+assert.ok(read("settings/page.tsx").includes("PhysicalWorkspaceChrome"));
+assert.ok(read("settings/page.tsx").includes("AccountConversation"));
+for(const [from,to] of Object.entries({"profile":"/settings","account":"/settings","profile/proximity":"/settings/proximity","devices/integrations":"/settings/connected-systems","support":"/settings/support"}))assert.ok(read(from+"/page.tsx").includes('redirect("'+to+'")'));
+console.log("Consolidated Consumer UI and Settings route source contracts passed");

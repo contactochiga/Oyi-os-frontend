@@ -1,0 +1,95 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import AccountConversation from "@/app/components/AccountConversation";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
+import ConsumerShell from "@/app/components/ConsumerShell";
+import useActiveContext from "@/hooks/useActiveContext";
+import { deviceService } from "@/services/deviceService";
+
+type Device = Awaited<ReturnType<typeof deviceService.getRuntimeDevicesWithPreferences>>[number];
+
+function favoriteOf(d: Device) {
+  const row = d as Device & { favorite?: boolean; is_favorite?: boolean; pinned?: boolean };
+  return [row.favorite, row.is_favorite, row.pinned, row.metadata?.favorite, row.metadata?.is_favorite, row.metadata?.pinned].find(v => typeof v === "boolean") ?? false;
+}
+
+function roomOf(d: Device) {
+  const row = d as Device & { room_name?: string; room?: { name?: string } };
+  return String(row.canonical_presentation?.assignment?.roomName || row.room_name || row.room?.name || row.metadata?.room_name || "");
+}
+
+export default function DeviceSettingsPage() {
+  const context = useActiveContext();
+  return <PhysicalWorkspaceChrome view="Settings" sidebar={<nav><a href="/settings">Settings overview</a></nav>}><div className="oyi-security-shell"><ConsumerShell title="Devices & Spaces" subtitle="Device configuration" backHref="/settings" hideStrip>
+    {context.ready && !context.switching && context.estate_id && context.home_id
+      ? <HomeDeviceSettings key={context.contextKey} estateId={context.estate_id} homeId={context.home_id} />
+      : <p className="p-4 text-sm text-white/55">Select a home to manage its devices.</p>}
+  </ConsumerShell><AccountConversation workspace="Device settings"/></div></PhysicalWorkspaceChrome>;
+}
+
+function HomeDeviceSettings({ estateId, homeId }: { estateId: string; homeId: string }) {
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [selected, setSelected] = useState<Device | null>(null);
+  const [favorite, setFavorite] = useState(false);
+  const [room, setRoom] = useState("");
+  const mounted = useRef(false);
+  const saving = useRef(false);
+
+  async function load() {
+    const rows = await deviceService.getRuntimeDevicesWithPreferences(estateId, homeId, { force: true });
+    if (mounted.current) setDevices(rows.filter(d => String(d.home_id || "") === String(homeId)));
+  }
+
+  useEffect(() => {
+    mounted.current = true;
+    void load().catch(() => { if (mounted.current) setMessage("Devices could not be loaded."); }).finally(() => { if (mounted.current) setLoading(false); });
+    return () => { mounted.current = false; };
+  }, [estateId, homeId]);
+
+  async function save() {
+    if (!selected || saving.current || String(selected.home_id) !== String(homeId)) return;
+    const id = selected.id || selected.device_id;
+    if (!id || !devices.some(d => (d.id || d.device_id) === id)) return;
+    saving.current = true;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (favorite !== favoriteOf(selected)) await deviceService.setFavorite(id, favorite);
+      if (!mounted.current) return;
+      if (room.trim() && room.trim() !== roomOf(selected)) await deviceService.assignDevices({ deviceIds: [id], room: room.trim() });
+      if (!mounted.current) return;
+      await load();
+      if (mounted.current) { setSelected(null); setMessage("Device settings saved."); }
+    } catch {
+      if (mounted.current) {
+        setMessage("Could not confirm all changes. Reloaded settings may include partially saved changes.");
+        setSelected(null);
+        try { await load(); } catch { if (mounted.current) setDevices([]); }
+      }
+    } finally {
+      saving.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  }
+
+  return <div className="space-y-3 pb-6">
+    <p className="text-xs text-white/55">Manage devices assigned to the selected home. Live controls, timers and schedules remain in Devices.</p>
+    {message ? <p role="status" className="rounded-xl bg-white/5 p-3 text-sm">{message}</p> : null}
+    {loading ? <p className="p-3 text-sm text-white/55">Loading devices…</p> : null}
+    {!loading && !devices.length ? <p className="p-3 text-sm text-white/55">No verified devices in this home.</p> : null}
+    {devices.map(d => <button key={d.id || d.device_id} type="button" disabled={busy} onClick={() => { setSelected(d); setFavorite(favoriteOf(d)); setRoom(roomOf(d)); setMessage(""); }} className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/5 p-3 text-left">
+      <span><span className="block text-sm font-semibold">{d.name || "Device"}</span><span className="text-xs text-white/50">{roomOf(d) || "Unassigned"}{favoriteOf(d) ? " · Favorite" : ""}</span></span><span className="text-xs text-sky-200">Edit</span>
+    </button>)}
+    {selected ? <section className="space-y-3 rounded-2xl border border-sky-300/20 bg-[#050a12] p-4">
+      <h2 className="font-semibold">{selected.name || "Device"}</h2>
+      <label className="flex justify-between text-sm">Favorite <input type="checkbox" checked={favorite} disabled={busy} onChange={e => setFavorite(e.target.checked)} /></label>
+      <label className="block text-sm">Room<input className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 p-3" value={room} disabled={busy} onChange={e => setRoom(e.target.value)} /></label>
+      <p className="text-xs text-white/50">Leave the room unchanged to retain its assignment.</p>
+      <div className="flex gap-2"><button type="button" disabled={busy} onClick={() => setSelected(null)} className="flex-1 rounded-full bg-white/10 p-3 text-sm">Cancel</button><button type="button" disabled={busy || (!room.trim() && Boolean(roomOf(selected)))} onClick={() => void save()} className="flex-1 rounded-full bg-white p-3 text-sm font-semibold text-black disabled:opacity-40">{busy ? "Saving…" : "Save"}</button></div>
+    </section> : null}
+  </div>;
+}

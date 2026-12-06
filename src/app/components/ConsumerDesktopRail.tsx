@@ -45,11 +45,8 @@ export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel =
       <summary className="oyi-desktop-nav-link" title="Account and settings" aria-label="Account and settings"><span className="relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full border border-sky-200/30 bg-[#203b5d] text-[11px] font-semibold text-sky-100">{initials}{avatar&&failedAvatar!==avatar?<img src={avatar} alt="" className="absolute inset-0 h-full w-full object-cover" onError={()=>setFailedAvatar(avatar)}/>:null}</span></summary>
       <div className="oyi-desktop-menu-items min-w-[220px]">
         <div className="border-b border-white/10 px-3 py-2"><p className="truncate text-sm font-semibold text-white">{name}</p><p className="text-xs text-white/50">My account</p></div>
-        <Link href="/profile"><UserRound size={15}/> My profile</Link>
         <Link href="/settings"><Settings size={15}/> Settings</Link>
-        <Link href="/account"><LockKeyhole size={15}/> Account security</Link>
-        {href("devices")?<Link href="/devices/integrations"><Plug size={15}/> Connected systems</Link>:null}
-        {href("maintenance")?<Link href="/support"><CircleHelp size={15}/> Help &amp; support</Link>:null}
+        {href("maintenance")?<Link href="/settings/support"><CircleHelp size={15}/> Help &amp; support</Link>:null}
         <div className="border-t border-white/10 p-2">{confirmLogout?<div className="space-y-2"><p className="text-xs text-white/70">Log out of Oyi?</p><div className="flex gap-2"><button type="button" className="rounded-lg bg-white/10 px-2 py-2 text-xs" onClick={()=>setConfirmLogout(false)}>Cancel</button><button type="button" className="rounded-lg bg-red-500/15 px-2 py-2 text-xs text-red-200" onClick={()=>logout()}>Log out</button></div></div>:<button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-red-200 hover:bg-white/5" onClick={()=>setConfirmLogout(true)}><LogOut size={15}/> Log out</button>}</div>
       </div></details> : null}
   </nav>;
@@ -74,7 +71,7 @@ export function PhysicalWorkspaceChrome({ view, children, sidebar, switchDisable
   const automation = view === "Automation";
   const communication = view === "Messages" || view === "Notifications";
   const account = view === "Profile" || view === "Settings" || view === "Account" || view === "Proximity" || view === "Support" || view === "Watch";
-  const workspaceRoute = account ? (view==="Watch"?"/watch":view==="Proximity"?"/profile/proximity":view==="Support"?"/support":view==="Settings"?"/settings":view==="Account"?"/account":"/profile") : communication ? (view === "Messages" ? "/messages" : "/notifications") : automation ? "/automation" : view === "Scenes" ? "/scenes" : view === "Integrations" ? "/devices/integrations" : maintenance ? "/maintenance" : wallet ? "/wallet" : community ? "/community" : security ? "/security" : view === "Devices" ? "/devices" : "/spaces";
+  const workspaceRoute = account ? (view==="Watch"?"/watch":view==="Proximity"?"/settings/proximity":view==="Support"?"/settings/support":view==="Settings"?"/settings":view==="Account"?"/account":"/profile") : communication ? (view === "Messages" ? "/messages" : "/notifications") : automation ? "/automation" : view === "Scenes" ? "/scenes" : view === "Integrations" ? "/settings/connected-systems" : maintenance ? "/maintenance" : wallet ? "/wallet" : community ? "/community" : security ? "/security" : view === "Devices" ? "/devices" : "/spaces";
   async function switchHome(home: AvailableHomeContext) {
     if (blocked || switchDisabled || !context.ready || context.switching) return;
     if (home.home_id === context.home_id && home.estate_id === context.estate_id) return;

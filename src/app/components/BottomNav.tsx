@@ -32,12 +32,7 @@ export default function BottomNav(){
  {label:"Spaces",href:href("rooms"),Icon:LayoutGrid},
  {label:"Messages",href:href("messages"),Icon:MessageCircle},
  {label:"Notifications",href:href("activity")?"/notifications":undefined,Icon:Bell},
- {label:"Profile",href:user?"/profile":undefined,Icon:UserRound},
  {label:"Settings",href:user?"/settings":undefined,Icon:Settings},
- {label:"Account security",href:user?"/account":undefined,Icon:LockKeyhole},
- {label:"Proximity awareness",href:user?"/profile/proximity":undefined,Icon:MapPin},
- {label:"Connected systems",href:href("devices")?"/devices/integrations":undefined,Icon:Plug},
- {label:"Help & support",href:user?"/support":undefined,Icon:CircleHelp},
  {label:"Watch",href:href("watch"),Icon:Watch}
  ].filter(item=>item.href);
  const matches=(path:string)=>pathname===path||pathname.startsWith(path+"/");
