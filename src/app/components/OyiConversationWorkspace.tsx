@@ -498,7 +498,7 @@ function ReviewCard({ workflow }: { workflow?: Record<string, any> | null }) {
   return (
     <div className="mt-3 rounded-[20px] border border-cyan-200/12 bg-cyan-300/[0.055] p-3.5">
       <div className="text-[11px] uppercase tracking-[0.18em] text-cyan-100/58">Review</div>
-      <div className="mt-1.5 text-sm font-semibold text-white">{target.label && !containsInternalConversationText(target.label) && target.label !== workflow.capability_key ? target.label : "Review this request"}</div>
+      <div className="mt-1.5 text-sm font-semibold text-[color:var(--ois-foreground)]">{target.label && !containsInternalConversationText(target.label) && target.label !== workflow.capability_key ? target.label : "Review this request"}</div>
       {proposed.command || proposed.desired_state !== undefined ? (
         <div className="mt-2 text-xs leading-5 text-[color:var(--ois-ink-600)]">
           {proposed.command ? <div>Action: {String(proposed.command).replace(/_/g, " ")}</div> : null}
@@ -684,11 +684,11 @@ function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation
   const review=confirmation.review;
   const structured=confirmation.command==="automation.create"&&review?.kind==="scheduled_automation"&&typeof review.schedule==="string"&&Array.isArray(review.actions)&&review.actions.length>0&&review.actions.every((a:any)=>typeof a.device==="string"&&typeof a.channel==="string"&&["Turn on","Turn off"].includes(a.action));
   if(structured)return <div className="mt-3 rounded-2xl border border-sky-200/15 bg-sky-400/[0.06] p-4">
-    <div className="flex items-center gap-3"><Clock3 className="h-5 w-5 text-sky-200"/><div><p className="text-xs text-[color:var(--ois-ink-500)]">Scheduled automation</p><p className="text-sm font-semibold text-white">{targetLabel||"New automation"}</p></div></div>
+    <div className="flex items-center gap-3"><Clock3 className="h-5 w-5 text-sky-200"/><div><p className="text-xs text-[color:var(--ois-ink-500)]">Scheduled automation</p><p className="text-sm font-semibold text-[color:var(--ois-foreground)]">{targetLabel||"New automation"}</p></div></div>
     <div className="mt-3 border-t border-[var(--ois-line-100)] pt-3"><p className="text-xs text-[color:var(--ois-ink-500)]">When</p><p className="mt-1 text-sm text-[color:var(--ois-ink-900)]">{review.schedule}</p></div>
     <div className="mt-3 border-t border-[var(--ois-line-100)] pt-3"><p className="mb-2 text-xs text-[color:var(--ois-ink-500)]">Actions</p>{review.actions.map((a:any,i:number)=><div key={i} className="flex items-center gap-2 py-1.5 text-sm"><Lightbulb className="h-4 w-4 shrink-0 text-sky-200"/><div className="min-w-0 flex-1"><div className="text-[color:var(--ois-ink-900)]">{a.device}</div><div className="text-xs text-[color:var(--ois-ink-550)]">{a.channel}</div></div><span className="shrink-0 text-[color:var(--ois-ink-900)]">{a.action}</span></div>)}</div>
     <p className="mt-3 border-t border-[var(--ois-line-100)] pt-3 text-xs leading-5 text-[color:var(--ois-ink-600)]">This activates future scheduled runs only. No device will be operated now.</p>
-    <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" disabled={disabled||!referenceId} onClick={()=>onDecision(confirmation,"cancel")} className="rounded-full border border-[var(--ois-line-150)] py-2.5 text-sm text-white disabled:opacity-40">{cancelLabel}</button><button type="button" disabled={disabled||!referenceId} onClick={()=>onDecision(confirmation,"confirm")} className="rounded-full bg-sky-100 py-2.5 text-sm font-semibold text-slate-900 disabled:opacity-40">{confirmLabel}</button></div>
+    <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" disabled={disabled||!referenceId} onClick={()=>onDecision(confirmation,"cancel")} className="rounded-full border border-[var(--ois-line-150)] py-2.5 text-sm text-[color:var(--ois-foreground)] disabled:opacity-40">{cancelLabel}</button><button type="button" disabled={disabled||!referenceId} onClick={()=>onDecision(confirmation,"confirm")} className="rounded-full bg-sky-100 py-2.5 text-sm font-semibold text-slate-900 disabled:opacity-40">{confirmLabel}</button></div>
   </div>;
   return (
     <div className="mt-3">

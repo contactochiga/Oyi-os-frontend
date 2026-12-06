@@ -349,3 +349,15 @@ svg {
   from { opacity: 0; transform: translate3d(10px, -8px, 0) scale(0.98); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
+
+/* Light workspace contrast; preserve explicit inverse foregrounds on media and action buttons. */
+:root[data-oyi-appearance="light"] body { color:var(--ois-foreground); background:var(--ois-app-canvas); }
+:root[data-oyi-appearance="light"] .oyi-physical-sidebar h2,
+:root[data-oyi-appearance="light"] .oyi-physical-chrome .oyi-desktop-nav-link:hover { color:var(--ois-foreground); }
+:root[data-oyi-appearance="light"] .oyi-reference { color-scheme:light; --oyi-text:#172b42; --oyi-text-muted:#52677d; --oyi-border:#c5d2e1; --oyi-surface-hover:#e3eaf3; --oyi-accent-strong:#245a96; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-composer { color:#172b42; border-color:#b8c8dc; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-composer-input { color:#172b42; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-composer-input::placeholder { color:#52677d; }
+:root[data-oyi-appearance="light"] select { color-scheme:light; }
+:root[data-oyi-appearance="light"] button[role="switch"] { color:#172b42; border-color:#9bafc7; }
+:root[data-oyi-appearance="light"] button[role="switch"][aria-checked="true"] { background:#dbeafe; color:#174579; border-color:#8baedb; }

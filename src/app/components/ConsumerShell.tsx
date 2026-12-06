@@ -96,7 +96,7 @@ export default function ConsumerShell({
 
   return (
     <LayoutWrapper>
-      <main className="fixed inset-0 flex flex-col overflow-hidden bg-[var(--ois-mobile-canvas)] text-white md:left-[108px]">
+      <main className="fixed inset-0 flex flex-col overflow-hidden bg-[var(--ois-mobile-canvas)] text-[color:var(--ois-foreground)] md:left-[108px]">
         <div className="oyi-ambient-bg" />
         <InviteSuggestionBridge />
 
@@ -113,14 +113,14 @@ export default function ConsumerShell({
                         else router.push(backHref);
                       }}
                       aria-label="Back"
-                      className="grid h-full w-full place-items-center rounded-full text-[color:var(--ois-ink-780)] transition hover:bg-[var(--ois-wash-60)] hover:text-white"
+                      className="grid h-full w-full place-items-center rounded-full text-[color:var(--ois-ink-780)] transition hover:bg-[var(--ois-wash-60)] hover:text-[color:var(--ois-foreground)]"
                     >
                       <ChevronLeft className="h-5 w-5" />
                     </button>
                   </div>
                 ) : null}
                 <div className="min-w-0">
-                  <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-white">
+                  <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-[color:var(--ois-foreground)]">
                     {title || "Oyi Home"}
                   </h1>
                   {subtitle ? (

@@ -373,10 +373,10 @@ export default function ProfilePage() {
       <div className="mt-4">
         <section className="flex w-full flex-col overflow-hidden rounded-[20px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)]">
           <div className="flex items-center gap-2.5 border-b border-[var(--ois-line-55)] px-3 py-2.5">
-            <button type="button" onClick={() => setPanel(null)} aria-label="Back" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[color:var(--ois-ink-780)] transition hover:bg-[var(--ois-wash-60)] hover:text-white">
+            <button type="button" onClick={() => setPanel(null)} aria-label="Back" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[color:var(--ois-ink-780)] transition hover:bg-[var(--ois-wash-60)] hover:text-[color:var(--ois-foreground)]">
               <ChevronLeft className="h-5 w-5" />
             </button>
-            <h2 className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.04em] text-white">{title}</h2>
+            <h2 className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">{title}</h2>
           </div>
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3.5 py-3 text-sm" style={{ WebkitOverflowScrolling: "touch" }}>
             {panel === "personal" ? (
@@ -385,7 +385,7 @@ export default function ProfilePage() {
                 <InfoRow label="Email" value={email || "Not provided"} />
                 <label className="block">
                   <span className="text-[11px] uppercase tracking-[0.16em] text-[color:var(--ois-ink-350)]">Phone</span>
-                  <input value={editPhone} onChange={(event) => setEditPhone(event.target.value)} placeholder="Not provided" className="mt-1.5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-sm text-white outline-none transition focus:border-sky-300/35" />
+                  <input value={editPhone} onChange={(event) => setEditPhone(event.target.value)} placeholder="Not provided" className="mt-1.5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-sm text-[color:var(--ois-foreground)] outline-none transition focus:border-sky-300/35" />
                 </label>
                 <InfoRow label="Address" value={address || "Not provided"} />
                 <button type="button" onClick={() => { setPanel(null); setEditOpen(true); }} className="w-full rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-black">Edit profile</button>
@@ -418,8 +418,8 @@ export default function ProfilePage() {
                 {system.error ? <p role="alert" className="text-xs text-red-200">{system.error}</p>:null}
                 {!preferenceReady && preferenceOwner ? <button type="button" disabled={system.status==="loading"} onClick={()=>void system.load(preferenceOwner)} className="text-xs text-sky-200">Reload preferences</button>:null}
                 <InfoRow label="Language" value={(user as any)?.language || "Device default"} />
-                <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><span><span className="block text-xs uppercase tracking-widest text-[color:var(--ois-ink-500)]">Units</span><span className="text-xs text-[color:var(--ois-ink-500)]">Proximity distance display</span></span><select aria-label="Measurement units" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.measurement_units || "" : ""} onChange={e=>{const v=e.target.value;if(v==="metric"||v==="imperial")void system.updateMeasurement(preferenceOwner,v);}} className="rounded-lg border border-[var(--ois-line-150)] bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-white disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="metric">Metric</option><option value="imperial">Imperial</option></select></label>
-                <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><span><span className="block text-xs uppercase tracking-widest text-[color:var(--ois-ink-500)]">Temperature</span><span className="text-xs text-[color:var(--ois-ink-500)]">Device and room temperature displays</span></span><select aria-label="Temperature unit" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.temperature_unit || "" : ""} onChange={e=>{const v=e.target.value;if(v==="celsius"||v==="fahrenheit")void system.updateTemperature(preferenceOwner,v);}} className="rounded-lg border border-[var(--ois-line-150)] bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-white disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="celsius">Celsius</option><option value="fahrenheit">Fahrenheit</option></select></label>
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><span><span className="block text-xs uppercase tracking-widest text-[color:var(--ois-ink-500)]">Units</span><span className="text-xs text-[color:var(--ois-ink-500)]">Proximity distance display</span></span><select aria-label="Measurement units" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.measurement_units || "" : ""} onChange={e=>{const v=e.target.value;if(v==="metric"||v==="imperial")void system.updateMeasurement(preferenceOwner,v);}} className="rounded-lg border border-[var(--ois-line-150)] bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-[color:var(--ois-foreground)] disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="metric">Metric</option><option value="imperial">Imperial</option></select></label>
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><span><span className="block text-xs uppercase tracking-widest text-[color:var(--ois-ink-500)]">Temperature</span><span className="text-xs text-[color:var(--ois-ink-500)]">Device and room temperature displays</span></span><select aria-label="Temperature unit" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.temperature_unit || "" : ""} onChange={e=>{const v=e.target.value;if(v==="celsius"||v==="fahrenheit")void system.updateTemperature(preferenceOwner,v);}} className="rounded-lg border border-[var(--ois-line-150)] bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-[color:var(--ois-foreground)] disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="celsius">Celsius</option><option value="fahrenheit">Fahrenheit</option></select></label>
                 <InfoRow label="Timezone" value={Intl.DateTimeFormat().resolvedOptions().timeZone} />
               </>
             ) : null}
@@ -438,7 +438,7 @@ export default function ProfilePage() {
             <section className="grid grid-cols-[1fr_auto] items-center gap-4">
               <div className="min-w-0">
                 <div>
-                  <div className="truncate text-[22px] font-semibold tracking-[-0.045em] text-white">{name}</div>
+                  <div className="truncate text-[22px] font-semibold tracking-[-0.045em] text-[color:var(--ois-foreground)]">{name}</div>
                   <div className="mt-1 truncate text-[14px] text-sky-200/76">{email || "No email on profile"}</div>
                   <div className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${verified ? "bg-emerald-400/12 text-emerald-300" : "bg-amber-300/12 text-amber-200"}`}>
                     <ShieldCheck className="h-3.5 w-3.5" /> {verificationLabel}
@@ -470,7 +470,7 @@ export default function ProfilePage() {
                   <button key={item.key} type="button" onClick={() => openSection(item.key)} className={`flex w-full items-center gap-3 py-3 text-left ${index ? "border-t border-[var(--ois-line-55)]" : ""} ${index === 1 ? "lg:border-t-0" : ""}`}>
                     <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--ois-wash-35)] ${item.color}`}><Icon className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold tracking-[-0.03em] text-white">{item.label}</span>
+                      <span className="block text-[15px] font-semibold tracking-[-0.03em] text-[color:var(--ois-foreground)]">{item.label}</span>
                       <span className="mt-0.5 block truncate text-[13px] text-[color:var(--ois-ink-500)]">{item.body}</span>
                     </span>
                     <ChevronRight className="h-[18px] w-[18px] text-[color:var(--ois-ink-380)]" />
@@ -479,14 +479,14 @@ export default function ProfilePage() {
               })}
               <button type="button" onClick={() => setLogoutOpen(true)} className="flex w-full items-center gap-3 border-t border-[var(--ois-line-55)] py-3 text-left lg:col-span-2">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-500/[0.08] text-red-300"><LogOut className="h-5 w-5" /></span>
-                <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold tracking-[-0.03em] text-white">Log Out</span><span className="mt-0.5 block text-[13px] text-[color:var(--ois-ink-500)]">Sign out of your account</span></span>
+                <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold tracking-[-0.03em] text-[color:var(--ois-foreground)]">Log Out</span><span className="mt-0.5 block text-[13px] text-[color:var(--ois-ink-500)]">Sign out of your account</span></span>
                 <ChevronRight className="h-[18px] w-[18px] text-[color:var(--ois-ink-380)]" />
               </button>
             </section>
 
             <button type="button" onClick={() => openSection("preferences")} className="mt-4 flex w-full items-center gap-3 rounded-[24px] border border-[var(--ois-line-70)] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-3 text-left shadow-[0_14px_48px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
               <span className="grid h-14 w-14 place-items-center rounded-full border border-sky-300/36 bg-[radial-gradient(circle_at_center,rgba(0,132,255,0.24),rgba(2,7,14,0.95)_66%)] text-[20px] font-semibold tracking-[-0.08em] shadow-[0_0_18px_rgba(0,132,255,0.30)]">Oyi</span>
-              <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-white">Oyi Home</span><span className="mt-0.5 block text-[13px] text-[color:var(--ois-ink-580)]">Version {pkg.version}{appBuildNumber() ? ` · Build ${appBuildNumber()}` : ""}{appCommitHash() ? ` · ${appCommitHash()}` : ""}</span><span className="mt-0.5 block text-[13px] text-sky-200/72">Environment: {appEnvironment()}</span></span>
+              <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-[color:var(--ois-foreground)]">Oyi Home</span><span className="mt-0.5 block text-[13px] text-[color:var(--ois-ink-580)]">Version {pkg.version}{appBuildNumber() ? ` · Build ${appBuildNumber()}` : ""}{appCommitHash() ? ` · ${appCommitHash()}` : ""}</span><span className="mt-0.5 block text-[13px] text-sky-200/72">Environment: {appEnvironment()}</span></span>
               <ChevronRight className="h-[18px] w-[18px] text-[color:var(--ois-ink-380)]" />
             </button>
           </>}
@@ -524,11 +524,11 @@ export default function ProfilePage() {
                       {displayedAvatarUrl ? (
                         <img src={displayedAvatarUrl} alt={name} className="h-full w-full object-cover" />
                       ) : (
-                        <div className="grid h-full w-full place-items-center text-lg font-semibold text-white">{initialsFor(name)}</div>
+                        <div className="grid h-full w-full place-items-center text-lg font-semibold text-[color:var(--ois-foreground)]">{initialsFor(name)}</div>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold text-white">Profile picture</div>
+                      <div className="text-sm font-semibold text-[color:var(--ois-foreground)]">Profile picture</div>
                       <div className="mt-0.5 text-xs text-[color:var(--ois-ink-420)]">Preview before saving. Storage keys stay hidden.</div>
                     </div>
                   </div>
@@ -541,11 +541,11 @@ export default function ProfilePage() {
                 </div>
                 <label className="block">
                   <span className="text-[11px] uppercase tracking-[0.16em] text-[color:var(--ois-ink-350)]">Full name</span>
-                  <input value={editName} onChange={(event) => setEditName(event.target.value)} className="mt-1.5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-sm text-white outline-none transition focus:border-sky-300/35" />
+                  <input value={editName} onChange={(event) => setEditName(event.target.value)} className="mt-1.5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-sm text-[color:var(--ois-foreground)] outline-none transition focus:border-sky-300/35" />
                 </label>
                 <label className="block">
                   <span className="text-[11px] uppercase tracking-[0.16em] text-[color:var(--ois-ink-350)]">Username</span>
-                  <input value={editUsername} onChange={(event) => setEditUsername(event.target.value)} className="mt-1.5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-sm text-white outline-none transition focus:border-sky-300/35" />
+                  <input value={editUsername} onChange={(event) => setEditUsername(event.target.value)} className="mt-1.5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-sm text-[color:var(--ois-foreground)] outline-none transition focus:border-sky-300/35" />
                 </label>
                 <InfoRow label="Email" value={email || "Not provided"} />
                 <InfoRow label="Phone" value={phone || "Not provided"} />
@@ -565,7 +565,7 @@ export default function ProfilePage() {
               <div className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-red-500/[0.10] text-red-200"><Trash2 className="h-5 w-5" /></div>
               <h2 className="mt-4 text-center text-lg font-semibold tracking-[-0.04em]">Delete account?</h2>
               <p className="mt-2 text-center text-sm leading-5 text-[color:var(--ois-ink-500)]">This requests permanent account deletion through the backend account endpoint. Type DELETE to continue.</p>
-              <input value={deletePhrase} onChange={(event) => setDeletePhrase(event.target.value)} placeholder="Type DELETE" className="mt-5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-center text-sm tracking-[0.08em] text-white outline-none transition focus:border-red-300/35" />
+              <input value={deletePhrase} onChange={(event) => setDeletePhrase(event.target.value)} placeholder="Type DELETE" className="mt-5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-center text-sm tracking-[0.08em] text-[color:var(--ois-foreground)] outline-none transition focus:border-red-300/35" />
               {deleteError ? <div className="mt-3 rounded-[14px] border border-red-300/15 bg-red-500/10 px-3 py-2 text-center text-xs text-red-100">{deleteError}</div> : null}
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => { setDeleteOpen(false); setDeletePhrase(""); setDeleteError(null); }} className="rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-2.5 text-sm text-[color:var(--ois-ink-700)]">Cancel</button>
