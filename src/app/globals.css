@@ -421,3 +421,24 @@ svg {
 :root[data-oyi-appearance="light"] :is(.oyi-desktop-rail,.oyi-physical-sidebar) { color:#344b64; }
 :root[data-oyi-appearance="light"] .oyi-desktop-nav-link[aria-current="page"] { background:#d3e5fc; color:#174579; }
 :root[data-oyi-appearance="light"] .oyi-physical-global-actions > .oyi-physical-global { color:#40566f; border-color:#b7c7da; }
+
+/* Oyi's illuminated identity is not a workspace theme token.
+   Preserve the pinned interaction renderer's original dark palette in light mode,
+   without changing its sizes, rings, animation or state handling. */
+:root[data-oyi-appearance="light"] .oyi-orb {
+  --oyi-bg: #04070d;
+  --oyi-text: #f5f8fc;
+  --oyi-text-faint: #8a98aa;
+  --oyi-accent: #2f8bff;
+  --oyi-accent-strong: #5fa8ff;
+  --oyi-accent-glow: rgba(47,139,255,.32);
+  --oyi-attention: #a8cfff;
+  --oyi-success: #5fd39b;
+  --oyi-warning: #f08a78;
+  --oyi-neutral: #a8b6c8;
+  color: #f5f8fc;
+}
+:root[data-oyi-appearance="light"] .oyi-orb .oyi-orb-wordmark { color:#f5f8fc; }
+/* Physical navigation previously inherited a distinct dark canvas from its shell. */
+:root[data-oyi-appearance="light"] .oyi-physical-chrome .oyi-orb { --oyi-bg:#0b1420; --oyi-text:#e0eaf6; color:#e0eaf6; }
+:root[data-oyi-appearance="light"] .oyi-physical-chrome .oyi-orb .oyi-orb-wordmark { color:#e0eaf6; }

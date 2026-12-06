@@ -40,3 +40,9 @@ for(const selector of [".oyi-ambient-bg",".oyi-device-row",".oyi-reference .oyi-
 
 assert.ok(fs.readFileSync("src/app/devices/DevicesClient.tsx","utf8").includes("oyi-workspace-atmosphere"));
 assert.ok(globalCss.includes('.oyi-workspace-atmosphere { background:none; }'));
+
+const orbPalette=globalCss.split('/* Oyi\'s illuminated identity')[1];
+assert.ok(orbPalette.includes('--oyi-bg: #04070d;'));
+assert.ok(orbPalette.includes('--oyi-accent: #2f8bff;'));
+assert.ok(orbPalette.includes('--oyi-accent-strong: #5fa8ff;'));
+assert.ok(orbPalette.includes('--oyi-text: #f5f8fc;'));
