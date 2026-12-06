@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const css=fs.readFileSync("src/app/styles/ois-tokens.css","utf8");
+const dark=css.split(':root[data-oyi-appearance="light"]')[0];
+const light=css.split(':root[data-oyi-appearance="light"]')[1];
+assert.ok(light);
+for(const [name,hex] of [["module-card","142231"],["module-panel","142335"],["module-canvas","02060b"],["module-dialog","050a12"],["space-canvas","030914"],["space-raised","020812"],["space-dialog","050b14"],["module-card-raised","1a2c40"],["maintenance-canvas","0b1422"],["maintenance-panel","111e2d"],["settings-control","101b2b"],["settings-dialog","08080c"],["scene-panel","07101c"]]){
+ assert.ok(dark.includes("--ois-"+name+": #"+hex+";"),name+" dark baseline");
+ assert.ok(light.includes("--ois-"+name+":"),name+" light token");
+}
+for(const p of ["src/app/devices/DevicesClient.tsx","src/app/rooms/RoomsClient.tsx","src/app/security/page.tsx","src/app/community/page.tsx","src/app/maintenance/page.tsx","src/app/settings/page.tsx","src/app/scenes/page.tsx"]){
+ const file=fs.readFileSync(p,"utf8");
+ for(const [,name] of file.matchAll(/bg-\[var\(--ois-([a-z-]+)\)\]/g))assert.ok(css.includes("--ois-"+name+":"),p+" "+name);
+}
+console.log("Shared appearance palette and preserved dark baseline contracts passed");

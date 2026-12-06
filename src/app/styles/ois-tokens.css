@@ -1,5 +1,19 @@
 /* OIS v1 token foundation. Existing page styles remain the active visual system. */
 :root {
+  --ois-module-card: #142231;
+  --ois-module-panel: #142335;
+  --ois-module-canvas: #02060b;
+  --ois-module-dialog: #050a12;
+  --ois-space-canvas: #030914;
+  --ois-space-raised: #020812;
+  --ois-space-dialog: #050b14;
+  --ois-module-card-raised: #1a2c40;
+  --ois-maintenance-canvas: #0b1422;
+  --ois-maintenance-panel: #111e2d;
+  --ois-settings-control: #101b2b;
+  --ois-settings-dialog: #08080c;
+  --ois-scene-panel: #07101c;
+
   /* Shared shell palette. Dark values intentionally match the accepted interface. */
   --ois-workspace-canvas: #0b1420;
   --ois-workspace-rail: #101a27;
@@ -152,6 +166,20 @@
 
 /* Light palette foundation; not exposed as a user control until all modules are audited. */
 :root[data-oyi-appearance="light"] {
+  --ois-module-card: #ffffff;
+  --ois-module-panel: #ffffff;
+  --ois-module-canvas: #f4f7fb;
+  --ois-module-dialog: #ffffff;
+  --ois-space-canvas: #f4f7fb;
+  --ois-space-raised: #e9eff7;
+  --ois-space-dialog: #ffffff;
+  --ois-module-card-raised: #e9eff7;
+  --ois-maintenance-canvas: #f4f7fb;
+  --ois-maintenance-panel: #ffffff;
+  --ois-settings-control: #ffffff;
+  --ois-settings-dialog: #ffffff;
+  --ois-scene-panel: #ffffff;
+
   --ois-canvas: #f4f7fb;
   --ois-canvas-raised: #e9eff7;
   --ois-canvas-overlay: rgba(244,247,251,.92);

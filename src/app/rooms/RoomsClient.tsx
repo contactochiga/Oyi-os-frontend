@@ -375,7 +375,7 @@ export default function RoomsClient() {
   return (
     <LayoutWrapper>
       <PhysicalWorkspaceChrome view="Spaces" switchDisabled={Boolean(busyId || detailsOpen || createOpen)} sidebar={<div className="oyi-physical-room-list"><h3>Rooms</h3>{chips.map(({id,label,Icon}) => <button type="button" key={id} aria-pressed={selectedId === id} onClick={() => focusSpace(id)}><Icon size={15}/>{label}</button>)}</div>}>
-      <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[#02060b] text-white md:left-[108px]">
+      <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[var(--ois-module-canvas)] text-white md:left-[108px]">
         <div className="oyi-ambient-bg" />
         <div className="oyi-physical-legacy-header fixed inset-x-0 z-[80] px-4 md:left-[108px]" style={{ top: "calc(8px + var(--sat))" }}>
           <div className="mx-auto flex w-full max-w-[860px] items-center justify-between gap-3 lg:max-w-[1180px] xl:max-w-[1400px]">
@@ -408,9 +408,9 @@ export default function RoomsClient() {
             {err ? <div className="rounded-[16px] border border-red-300/15 bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-100">{err}</div> : null}
             {!homeId ? <div className="rounded-[18px] border border-white/[0.07] bg-white/[0.03] p-4 text-[12px] text-white/58">No home selected yet. Join or choose a home to view spaces.</div> : null}
 
-            <section className="oyi-spaces-map relative overflow-hidden rounded-[32px] border border-white/[0.075] bg-[#030914]/90 p-3 shadow-[0_24px_86px_rgba(0,0,0,0.50)] backdrop-blur-xl">
+            <section className="oyi-spaces-map relative overflow-hidden rounded-[32px] border border-white/[0.075] bg-[var(--ois-space-canvas)]/90 p-3 shadow-[0_24px_86px_rgba(0,0,0,0.50)] backdrop-blur-xl">
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_58%_43%,rgba(0,122,255,0.24),transparent_39%),radial-gradient(circle_at_22%_24%,rgba(14,165,233,0.12),transparent_30%),linear-gradient(135deg,rgba(255,255,255,0.055),transparent)]" />
-              <div className="absolute inset-3 rounded-[26px] border border-white/[0.045] bg-[#020812]/58" />
+              <div className="absolute inset-3 rounded-[26px] border border-white/[0.045] bg-[var(--ois-space-raised)]/58" />
               <div className="absolute inset-3 opacity-[0.14] [background-image:linear-gradient(rgba(59,130,246,.45)_1px,transparent_1px),linear-gradient(90deg,rgba(59,130,246,.45)_1px,transparent_1px)] [background-size:30px_30px]" />
 
               <div className="oyi-spaces-map-layout relative z-10 grid gap-3 md:min-h-[536px] md:grid-cols-[minmax(162px,30%)_minmax(0,1fr)_42px] lg:grid-cols-[minmax(200px,280px)_minmax(0,1fr)_42px]">
@@ -541,7 +541,7 @@ function CreateSpaceSheet({ value, loading, onChange, onClose, onCreate }: { val
     <div className="fixed inset-0 z-[130] flex items-end justify-center bg-black/50 px-4 pb-[calc(18px+var(--sab))] backdrop-blur-md sm:items-center sm:pb-4">
       <button type="button" className="absolute inset-0" aria-label="Close create space" onClick={onClose} />
       <form
-        className="relative w-full max-w-[380px] rounded-[30px] border border-white/[0.09] bg-[#050a12]/94 p-4 shadow-[0_28px_90px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
+        className="relative w-full max-w-[380px] rounded-[30px] border border-white/[0.09] bg-[var(--ois-module-dialog)]/94 p-4 shadow-[0_28px_90px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
         onSubmit={(event) => { event.preventDefault(); onCreate(); }}
       >
         <div className="flex items-start justify-between gap-3">
@@ -577,7 +577,7 @@ function TwinControl({ label, Icon, active }: { label: string; Icon: any; active
 function RoomSummaryPanel({ selectedLabel, selectedRoom, summary, onDetails }: { selectedLabel: string; selectedRoom: RoomDTO | null; summary: any; onDetails: () => void }) {
   const unit=useTemperatureUnit();
   return (
-    <div className="relative z-20 rounded-[22px] border border-white/[0.055] bg-[#050b14]/82 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_18px_50px_rgba(0,0,0,0.30)] backdrop-blur-xl">
+    <div className="relative z-20 rounded-[22px] border border-white/[0.055] bg-[var(--ois-space-dialog)]/82 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_18px_50px_rgba(0,0,0,0.30)] backdrop-blur-xl">
       <h2 className="line-clamp-2 text-[21px] font-semibold leading-6 tracking-[-0.05em] text-white">{selectedLabel}</h2>
       <div className="mt-3 grid grid-cols-2 gap-3 md:mt-4 md:block md:space-y-3.5">
         <MiniMetric Icon={Waves} label="Occupancy" value={summary.occupancy} tone="text-emerald-300" />
@@ -610,7 +610,7 @@ function RoomDetailsSheet({ roomName, summary, onClose }: { roomName: string; su
   ];
   return (
     <div className="fixed inset-x-0 bottom-0 z-[110] px-4 pb-[calc(10px+var(--sab))]">
-      <div className="mx-auto max-w-[820px] rounded-[28px] border border-white/[0.075] bg-[#050b14]/96 p-4 shadow-[0_-24px_80px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
+      <div className="mx-auto max-w-[820px] rounded-[28px] border border-white/[0.075] bg-[var(--ois-space-dialog)]/96 p-4 shadow-[0_-24px_80px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
         <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-white/35" />
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-[20px] font-semibold tracking-[-0.045em] text-white">{roomName} Details</h2>

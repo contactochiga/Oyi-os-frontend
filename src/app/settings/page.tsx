@@ -418,8 +418,8 @@ export default function ProfilePage() {
                 {system.error ? <p role="alert" className="text-xs text-red-200">{system.error}</p>:null}
                 {!preferenceReady && preferenceOwner ? <button type="button" disabled={system.status==="loading"} onClick={()=>void system.load(preferenceOwner)} className="text-xs text-sky-200">Reload preferences</button>:null}
                 <InfoRow label="Language" value={(user as any)?.language || "Device default"} />
-                <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 p-3"><span><span className="block text-xs uppercase tracking-widest text-white/50">Units</span><span className="text-xs text-white/50">Proximity distance display</span></span><select aria-label="Measurement units" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.measurement_units || "" : ""} onChange={e=>{const v=e.target.value;if(v==="metric"||v==="imperial")void system.updateMeasurement(preferenceOwner,v);}} className="rounded-lg border border-white/15 bg-[#101b2b] px-3 py-2 text-sm text-white disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="metric">Metric</option><option value="imperial">Imperial</option></select></label>
-                <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 p-3"><span><span className="block text-xs uppercase tracking-widest text-white/50">Temperature</span><span className="text-xs text-white/50">Device and room temperature displays</span></span><select aria-label="Temperature unit" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.temperature_unit || "" : ""} onChange={e=>{const v=e.target.value;if(v==="celsius"||v==="fahrenheit")void system.updateTemperature(preferenceOwner,v);}} className="rounded-lg border border-white/15 bg-[#101b2b] px-3 py-2 text-sm text-white disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="celsius">Celsius</option><option value="fahrenheit">Fahrenheit</option></select></label>
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 p-3"><span><span className="block text-xs uppercase tracking-widest text-white/50">Units</span><span className="text-xs text-white/50">Proximity distance display</span></span><select aria-label="Measurement units" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.measurement_units || "" : ""} onChange={e=>{const v=e.target.value;if(v==="metric"||v==="imperial")void system.updateMeasurement(preferenceOwner,v);}} className="rounded-lg border border-white/15 bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-white disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="metric">Metric</option><option value="imperial">Imperial</option></select></label>
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 p-3"><span><span className="block text-xs uppercase tracking-widest text-white/50">Temperature</span><span className="text-xs text-white/50">Device and room temperature displays</span></span><select aria-label="Temperature unit" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.temperature_unit || "" : ""} onChange={e=>{const v=e.target.value;if(v==="celsius"||v==="fahrenheit")void system.updateTemperature(preferenceOwner,v);}} className="rounded-lg border border-white/15 bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-white disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="celsius">Celsius</option><option value="fahrenheit">Fahrenheit</option></select></label>
                 <InfoRow label="Timezone" value={Intl.DateTimeFormat().resolvedOptions().timeZone} />
               </>
             ) : null}
@@ -494,7 +494,7 @@ export default function ProfilePage() {
         </div>
         {logoutOpen ? (
           <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 px-5 backdrop-blur-md">
-            <section className="w-full max-w-[340px] rounded-[28px] border border-white/[0.08] bg-[#050a12]/95 p-5 text-center shadow-[0_28px_90px_rgba(0,0,0,0.62)]">
+            <section className="w-full max-w-[340px] rounded-[28px] border border-white/[0.08] bg-[var(--ois-module-dialog)]/95 p-5 text-center shadow-[0_28px_90px_rgba(0,0,0,0.62)]">
               <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-red-500/[0.08] text-red-300"><LogOut className="h-6 w-6" /></div>
               <h2 className="mt-4 text-xl font-semibold tracking-[-0.04em]">Log out?</h2>
               <p className="mt-2 text-sm text-white/50">You will need to sign in again to control this home.</p>
@@ -508,7 +508,7 @@ export default function ProfilePage() {
 
         {editOpen ? (
           <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 px-5 backdrop-blur-md">
-            <section className="w-full max-w-[360px] rounded-[26px] border border-white/[0.08] bg-[#050a12]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
+            <section className="w-full max-w-[360px] rounded-[26px] border border-white/[0.08] bg-[var(--ois-module-dialog)]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-lg font-semibold tracking-[-0.04em]">Profile Information</h2>
@@ -561,7 +561,7 @@ export default function ProfilePage() {
 
         {deleteOpen ? (
           <div className="fixed inset-0 z-[135] flex items-center justify-center bg-black/60 px-5 backdrop-blur-md">
-            <section className="w-full max-w-[360px] rounded-[26px] border border-red-300/14 bg-[#08080c]/96 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.66)]">
+            <section className="w-full max-w-[360px] rounded-[26px] border border-red-300/14 bg-[var(--ois-settings-dialog)]/96 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.66)]">
               <div className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-red-500/[0.10] text-red-200"><Trash2 className="h-5 w-5" /></div>
               <h2 className="mt-4 text-center text-lg font-semibold tracking-[-0.04em]">Delete account?</h2>
               <p className="mt-2 text-center text-sm leading-5 text-white/50">This requests permanent account deletion through the backend account endpoint. Type DELETE to continue.</p>

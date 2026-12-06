@@ -442,7 +442,7 @@ export default function MaintenancePage() {
 
           <div className="absolute inset-x-4 top-4 bottom-4 flex items-center justify-center pointer-events-none">
             <div className="w-full max-w-xl max-h-full overflow-y-auto rounded-[28px] pointer-events-auto shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
-              <div role="dialog" aria-modal="true" aria-labelledby="maintenance-new-title" className="rounded-[28px] border border-sky-200/15 bg-[#0b1422] overflow-hidden">
+              <div role="dialog" aria-modal="true" aria-labelledby="maintenance-new-title" className="rounded-[28px] border border-sky-200/15 bg-[var(--ois-maintenance-canvas)] overflow-hidden">
                 <div className="px-5 py-4 border-b border-white/10 flex items-start justify-between gap-3">
                   <div className="min-w-0 flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-sky-300/20 bg-sky-400/10 text-sky-200"><FiTool size={20}/></span><div>
                     <div id="maintenance-new-title" className="text-lg font-semibold tracking-tight text-white">
@@ -464,7 +464,7 @@ export default function MaintenancePage() {
                 </div>
 
                 <div className="p-5 space-y-4">
-                  <div className="overflow-hidden rounded-[22px] border border-white/15 bg-[#111e2d] focus-within:border-sky-300/40">
+                  <div className="overflow-hidden rounded-[22px] border border-white/15 bg-[var(--ois-maintenance-panel)] focus-within:border-sky-300/40">
                     <textarea aria-label="Describe the issue" autoFocus maxLength={10000} disabled={loading}
                       className="block w-full min-h-[130px] resize-y bg-transparent px-4 py-4 text-sm leading-6 text-white placeholder:text-white/45 outline-none"
                       placeholder="Describe the issue..."
@@ -488,8 +488,8 @@ export default function MaintenancePage() {
                     </div>
                   </fieldset>
                   <div className="grid grid-cols-2 gap-3">
-                    <label className="block min-w-0 space-y-2 text-xs font-medium text-white/70">Space (optional)<select aria-label="Space" value={roomId} disabled={loading||!!uploadTicketId} onChange={e=>setRoomId(e.target.value)} className="w-full rounded-2xl bg-[#111e2d] border border-white/15 px-3 py-3 text-sm text-white"><option value="">Entire home</option>{rooms.map(room=><option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
-                    <label className="block min-w-0 space-y-2 text-xs font-medium text-white/70">Priority<select aria-label="Priority" disabled={loading||!!uploadTicketId} value={form.priority} onChange={e=>setForm(p=>({...p,priority:e.target.value}))} className="w-full rounded-2xl bg-[#111e2d] border border-white/15 px-3 py-3 text-sm text-white"><option value="low">Low</option><option value="medium">Normal</option><option value="high">High</option></select></label>
+                    <label className="block min-w-0 space-y-2 text-xs font-medium text-white/70">Space (optional)<select aria-label="Space" value={roomId} disabled={loading||!!uploadTicketId} onChange={e=>setRoomId(e.target.value)} className="w-full rounded-2xl bg-[var(--ois-maintenance-panel)] border border-white/15 px-3 py-3 text-sm text-white"><option value="">Entire home</option>{rooms.map(room=><option key={room.id} value={room.id}>{room.name}</option>)}</select></label>
+                    <label className="block min-w-0 space-y-2 text-xs font-medium text-white/70">Priority<select aria-label="Priority" disabled={loading||!!uploadTicketId} value={form.priority} onChange={e=>setForm(p=>({...p,priority:e.target.value}))} className="w-full rounded-2xl bg-[var(--ois-maintenance-panel)] border border-white/15 px-3 py-3 text-sm text-white"><option value="low">Low</option><option value="medium">Normal</option><option value="high">High</option></select></label>
                   </div>
                   {roomError?<p className="text-xs text-white/50">{roomError}</p>:null}
                   {err?<p role="alert" className="rounded-xl border border-red-300/20 bg-red-500/10 p-3 text-xs text-red-100">{err}</p>:null}
@@ -522,8 +522,8 @@ export default function MaintenancePage() {
       {selectedTicket ? (
         <div className="fixed inset-0 z-[125]">
           <button type="button" aria-label="Close request details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => !reviewBusy&&!appointmentBusy&&setSelectedTicket(null)} />
-          <section role="dialog" aria-modal="true" aria-label="Maintenance request details" className="absolute inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-h-[min(85dvh,calc(100dvh-32px))] flex flex-col overflow-hidden max-w-lg rounded-2xl border border-sky-100/15 bg-[#0b1422] shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 bg-[#0b1422] px-5 py-4">
+          <section role="dialog" aria-modal="true" aria-label="Maintenance request details" className="absolute inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-h-[min(85dvh,calc(100dvh-32px))] flex flex-col overflow-hidden max-w-lg rounded-2xl border border-sky-100/15 bg-[var(--ois-maintenance-canvas)] shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 bg-[var(--ois-maintenance-canvas)] px-5 py-4">
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/54">Maintenance request</div>
                 <h2 className="mt-1 truncate text-lg font-semibold tracking-[-0.04em] text-white">{requestSubject(selectedTicket)}</h2>

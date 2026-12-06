@@ -58,3 +58,6 @@ jobs:
 
       - name: Measurement preference regression
         run: node scripts/measurement-preference-smoke.mjs
+
+      - name: Appearance palette regression
+        run: node scripts/appearance-foundation-smoke.mjs

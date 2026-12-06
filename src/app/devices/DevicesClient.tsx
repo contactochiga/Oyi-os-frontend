@@ -1539,7 +1539,7 @@ export default function DeviceClient() {
   return (
     <LayoutWrapper>
       <PhysicalWorkspaceChrome view="Devices" switchDisabled={Boolean(busyId || sheetOpen || stateOpen || tool)} sidebar={<div className="oyi-physical-room-list"><h3>Rooms</h3><button type="button" aria-pressed={!desktopRoom} onClick={() => setDesktopRoom(null)}><LayoutGrid size={15}/>All rooms</button>{desktopRooms.map(([id, name]) => { const Icon = /bed/i.test(name) ? BedDouble : /living|lounge/i.test(name) ? Sofa : /kitchen/i.test(name) ? CookingPot : DoorOpen; return <button type="button" key={id} aria-pressed={desktopRoom === id} onClick={() => setDesktopRoom(id)}><Icon size={15}/>{name}</button>; })}</div>}>
-      <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[#02060b] text-white md:left-[108px]">
+      <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[var(--ois-module-canvas)] text-white md:left-[108px]">
         <div className="oyi-ambient-bg" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_76%_12%,rgba(0,132,255,0.16),transparent_30%),radial-gradient(circle_at_18%_38%,rgba(14,165,233,0.08),transparent_34%),linear-gradient(180deg,rgba(4,12,22,0.18),rgba(0,0,0,0.93))]" />
 
@@ -2314,7 +2314,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     <div className="oyi-device-detail-overlay fixed inset-0 z-[120]">
       <div className="absolute inset-0 bg-black/65 backdrop-blur-md" onClick={onClose} />
       <div className="oyi-device-detail-position absolute inset-x-0 bottom-0 px-4 pb-[calc(10px+var(--sab))]">
-        <section className="oyi-device-detail-panel mx-auto flex max-h-[min(88dvh,720px)] max-w-[430px] flex-col overflow-hidden rounded-[30px] border border-white/[0.08] bg-[#050a12]/96 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
+        <section className="oyi-device-detail-panel mx-auto flex max-h-[min(88dvh,720px)] max-w-[430px] flex-col overflow-hidden rounded-[30px] border border-white/[0.08] bg-[var(--ois-module-dialog)]/96 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
           <div className="oyi-device-detail-handle flex shrink-0 justify-center pt-3"><div className="h-1 w-10 rounded-full bg-white/18" /></div>
           <div className="oyi-device-detail-header flex shrink-0 items-start justify-between gap-3 px-4 py-3">
             <div className="min-w-0">
@@ -2732,7 +2732,7 @@ function DeviceToolSheet({ kind, device, runtime, executionHistory, busy, onClos
   return (
     <div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/60 px-4 pb-[calc(16px+var(--sab))] backdrop-blur-md">
       <button className="absolute inset-0" onClick={onClose} aria-label={`Close ${title}`} />
-      <section className="relative w-full max-w-[410px] rounded-[28px] border border-white/[0.08] bg-[#050a12]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
+      <section className="relative w-full max-w-[410px] rounded-[28px] border border-white/[0.08] bg-[var(--ois-module-dialog)]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-[10px] uppercase tracking-[0.2em] text-sky-100/48">{title}</div>
@@ -2791,7 +2791,7 @@ function DetailsModal({ title, meta, loading, onClose }: { title: string; meta: 
   const unit = useTemperatureUnit();
   return (
     <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/65 px-5 backdrop-blur-md">
-      <section className="w-full max-w-[360px] rounded-[28px] border border-white/[0.08] bg-[#050a12]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
+      <section className="w-full max-w-[360px] rounded-[28px] border border-white/[0.08] bg-[var(--ois-module-dialog)]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
         <div className="flex items-center justify-between gap-3"><h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-white">{title}</h2><button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.06] text-white/60"><X className="h-4 w-4" /></button></div>
         <div className="mt-4 space-y-2">
           {loading ? <div className="text-sm text-white/54">Fetching state…</div> : (meta?.rows || []).map((row) => <div key={row.label} className="flex items-center justify-between gap-3 rounded-[16px] border border-white/[0.06] bg-white/[0.03] px-3 py-2.5"><span className="text-xs text-white/42">{row.label}</span><span className="truncate text-right text-sm font-medium capitalize text-white/84">{formatTemperatureLabel(row.value,unit)}</span></div>)}
