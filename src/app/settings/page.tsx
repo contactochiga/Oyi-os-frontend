@@ -211,8 +211,8 @@ export default function ProfilePage() {
     { key: "proximity" as const, label: "Proximity Awareness", body: "Opt-in home checks near your estate", icon: MapPin, color: "text-emerald-300" },
     { key: "devices" as const, label: "Devices & Spaces", body: "Manage favorites and room assignments", icon: Plug, color: "text-sky-300" },
     { key: "integrations" as const, label: "Connected Systems", body: "External services and device providers", icon: Plug, color: "text-sky-300" },
-    { key: "preferences" as const, label: "System Preferences", body: "Units, language, appearance", icon: Settings, color: "text-white/55" },
-    { key: "support" as const, label: "Help & Support", body: "FAQs, guides, and contact us", icon: HelpCircle, color: "text-white/55" },
+    { key: "preferences" as const, label: "System Preferences", body: "Units, language, appearance", icon: Settings, color: "text-[color:var(--ois-ink-550)]" },
+    { key: "support" as const, label: "Help & Support", body: "FAQs, guides, and contact us", icon: HelpCircle, color: "text-[color:var(--ois-ink-550)]" },
   ];
 
   async function saveProfile() {
@@ -371,9 +371,9 @@ export default function ProfilePage() {
     const title = menu.find((item) => item.key === panel)?.label || "Profile Information";
     return (
       <div className="mt-4">
-        <section className="flex w-full flex-col overflow-hidden rounded-[20px] border border-white/[0.08] bg-white/[0.035]">
-          <div className="flex items-center gap-2.5 border-b border-white/[0.055] px-3 py-2.5">
-            <button type="button" onClick={() => setPanel(null)} aria-label="Back" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/78 transition hover:bg-white/[0.06] hover:text-white">
+        <section className="flex w-full flex-col overflow-hidden rounded-[20px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)]">
+          <div className="flex items-center gap-2.5 border-b border-[var(--ois-line-55)] px-3 py-2.5">
+            <button type="button" onClick={() => setPanel(null)} aria-label="Back" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[color:var(--ois-ink-780)] transition hover:bg-[var(--ois-wash-60)] hover:text-white">
               <ChevronLeft className="h-5 w-5" />
             </button>
             <h2 className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.04em] text-white">{title}</h2>
@@ -384,14 +384,14 @@ export default function ProfilePage() {
                 <InfoRow label="Name" value={name} />
                 <InfoRow label="Email" value={email || "Not provided"} />
                 <label className="block">
-                  <span className="text-[11px] uppercase tracking-[0.16em] text-white/35">Phone</span>
-                  <input value={editPhone} onChange={(event) => setEditPhone(event.target.value)} placeholder="Not provided" className="mt-1.5 w-full rounded-[16px] border border-white/[0.08] bg-white/[0.045] px-3.5 py-3 text-sm text-white outline-none transition focus:border-sky-300/35" />
+                  <span className="text-[11px] uppercase tracking-[0.16em] text-[color:var(--ois-ink-350)]">Phone</span>
+                  <input value={editPhone} onChange={(event) => setEditPhone(event.target.value)} placeholder="Not provided" className="mt-1.5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-sm text-white outline-none transition focus:border-sky-300/35" />
                 </label>
                 <InfoRow label="Address" value={address || "Not provided"} />
                 <button type="button" onClick={() => { setPanel(null); setEditOpen(true); }} className="w-full rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-black">Edit profile</button>
               </>
             ) : null}
-            {panel === "access" ? (active.ready && !active.switching && active.home_id && active.estate_id ? <HomeMembersWorkspace key={active.contextKey+":"+String(user?.id)} homeId={active.home_id} estateId={active.estate_id}/> : <p className="text-sm text-white/55">Select an authorized home.</p>) : null}
+            {panel === "access" ? (active.ready && !active.switching && active.home_id && active.estate_id ? <HomeMembersWorkspace key={active.contextKey+":"+String(user?.id)} homeId={active.home_id} estateId={active.estate_id}/> : <p className="text-sm text-[color:var(--ois-ink-550)]">Select an authorized home.</p>) : null}
             {panel === "security" ? (
               <>
                 <InfoRow label="Security state" value={securityState} />
@@ -402,24 +402,24 @@ export default function ProfilePage() {
                 <InfoRow label="Trusted device" value="This session" />
                 <div className="rounded-[18px] border border-red-300/12 bg-red-500/[0.045] p-3">
                   <div className="flex items-center gap-2 text-sm font-semibold text-red-200"><LockKeyhole className="h-4 w-4" /> Danger Zone</div>
-                  <p className="mt-1 text-xs leading-5 text-white/45">Deletion removes your account access where supported by the backend.</p>
+                  <p className="mt-1 text-xs leading-5 text-[color:var(--ois-ink-450)]">Deletion removes your account access where supported by the backend.</p>
                   <button type="button" onClick={() => { setPanel(null); setDeleteOpen(true); }} className="mt-3 inline-flex items-center gap-2 rounded-full border border-red-300/20 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-100">
                     <Trash2 className="h-4 w-4" /> Delete my account
                   </button>
                 </div>
               </>
             ) : null}
-            {panel === "notifications" ? (ready && user?.id ? <NotificationPreferences key={String(user.id)}/> : <p className="text-sm text-white/55">Sign in to manage notification preferences.</p>) : null}
+            {panel === "notifications" ? (ready && user?.id ? <NotificationPreferences key={String(user.id)}/> : <p className="text-sm text-[color:var(--ois-ink-550)]">Sign in to manage notification preferences.</p>) : null}
             {panel === "preferences" ? (
               <>
-                <p className="text-xs text-white/50">Appearance and language remain informational until their runtime integration is complete. Measurement units currently apply to proximity distance.</p>
+                <p className="text-xs text-[color:var(--ois-ink-500)]">Appearance and language remain informational until their runtime integration is complete. Measurement units currently apply to proximity distance.</p>
                 <InfoRow label="Appearance" value={darkMode ? "Dark" : "Light"} />
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 p-3"><div><p className="font-medium">Oyi voice input</p><p className="text-xs text-white/50">Recording and Live Voice</p></div><button type="button" role="switch" aria-checked={preferenceReady && system.preferences?.voice_enabled === true} disabled={!preferenceReady || system.saving} onClick={()=>void system.updateVoice(preferenceOwner,!system.preferences?.voice_enabled)} className="rounded-full border border-white/15 px-3 py-2 text-xs disabled:opacity-40">{system.saving?"Saving…":preferenceReady?(system.preferences?.voice_enabled?"On":"Off"):"Unavailable"}</button></div>
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><div><p className="font-medium">Oyi voice input</p><p className="text-xs text-[color:var(--ois-ink-500)]">Recording and Live Voice</p></div><button type="button" role="switch" aria-checked={preferenceReady && system.preferences?.voice_enabled === true} disabled={!preferenceReady || system.saving} onClick={()=>void system.updateVoice(preferenceOwner,!system.preferences?.voice_enabled)} className="rounded-full border border-[var(--ois-line-150)] px-3 py-2 text-xs disabled:opacity-40">{system.saving?"Saving…":preferenceReady?(system.preferences?.voice_enabled?"On":"Off"):"Unavailable"}</button></div>
                 {system.error ? <p role="alert" className="text-xs text-red-200">{system.error}</p>:null}
                 {!preferenceReady && preferenceOwner ? <button type="button" disabled={system.status==="loading"} onClick={()=>void system.load(preferenceOwner)} className="text-xs text-sky-200">Reload preferences</button>:null}
                 <InfoRow label="Language" value={(user as any)?.language || "Device default"} />
-                <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 p-3"><span><span className="block text-xs uppercase tracking-widest text-white/50">Units</span><span className="text-xs text-white/50">Proximity distance display</span></span><select aria-label="Measurement units" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.measurement_units || "" : ""} onChange={e=>{const v=e.target.value;if(v==="metric"||v==="imperial")void system.updateMeasurement(preferenceOwner,v);}} className="rounded-lg border border-white/15 bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-white disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="metric">Metric</option><option value="imperial">Imperial</option></select></label>
-                <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 p-3"><span><span className="block text-xs uppercase tracking-widest text-white/50">Temperature</span><span className="text-xs text-white/50">Device and room temperature displays</span></span><select aria-label="Temperature unit" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.temperature_unit || "" : ""} onChange={e=>{const v=e.target.value;if(v==="celsius"||v==="fahrenheit")void system.updateTemperature(preferenceOwner,v);}} className="rounded-lg border border-white/15 bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-white disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="celsius">Celsius</option><option value="fahrenheit">Fahrenheit</option></select></label>
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><span><span className="block text-xs uppercase tracking-widest text-[color:var(--ois-ink-500)]">Units</span><span className="text-xs text-[color:var(--ois-ink-500)]">Proximity distance display</span></span><select aria-label="Measurement units" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.measurement_units || "" : ""} onChange={e=>{const v=e.target.value;if(v==="metric"||v==="imperial")void system.updateMeasurement(preferenceOwner,v);}} className="rounded-lg border border-[var(--ois-line-150)] bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-white disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="metric">Metric</option><option value="imperial">Imperial</option></select></label>
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><span><span className="block text-xs uppercase tracking-widest text-[color:var(--ois-ink-500)]">Temperature</span><span className="text-xs text-[color:var(--ois-ink-500)]">Device and room temperature displays</span></span><select aria-label="Temperature unit" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.temperature_unit || "" : ""} onChange={e=>{const v=e.target.value;if(v==="celsius"||v==="fahrenheit")void system.updateTemperature(preferenceOwner,v);}} className="rounded-lg border border-[var(--ois-line-150)] bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-white disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="celsius">Celsius</option><option value="fahrenheit">Fahrenheit</option></select></label>
                 <InfoRow label="Timezone" value={Intl.DateTimeFormat().resolvedOptions().timeZone} />
               </>
             ) : null}
@@ -433,7 +433,7 @@ export default function ProfilePage() {
     <PhysicalWorkspaceChrome view={workspace} switchDisabled={Boolean(editOpen||editBusy||avatarBusy||deleteOpen||deleteBusy||logoutOpen||accessBusy||notificationPreferenceBusy)} sidebar={<SettingsSidebar active={panel || "overview"} onSelect={key=>key==="overview"?setPanel(null):openSection(key as PanelKey)} onLogout={()=>setLogoutOpen(true)}/>}>
       <div className="oyi-security-shell"><ConsumerShell title={workspace} hideStrip>
         <div className="oyi-living-page mx-auto w-full max-w-[760px] space-y-4 pb-8 lg:max-w-[860px]">
-          <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">Your settings</h1><p className="mt-1 text-xs text-white/55">Manage your identity and preferences.</p></div>
+          <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">Your settings</h1><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">Manage your identity and preferences.</p></div>
           {panel ? renderPanel() : <>
             <section className="grid grid-cols-[1fr_auto] items-center gap-4">
               <div className="min-w-0">
@@ -461,45 +461,45 @@ export default function ProfilePage() {
               </div>
             </section>
 
-            <div className="mt-4 rounded-xl border border-white/10 p-3 text-sm">Active home: {currentHome}</div>
+            <div className="mt-4 rounded-xl border border-[var(--ois-line-100)] p-3 text-sm">Active home: {currentHome}</div>
 
-            <section className="mt-4 overflow-hidden rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-3 shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl lg:grid lg:grid-cols-2 lg:gap-x-4">
+            <section className="mt-4 overflow-hidden rounded-[24px] border border-[var(--ois-line-70)] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-3 shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl lg:grid lg:grid-cols-2 lg:gap-x-4">
               {menu.map((item, index) => {
                 const Icon = item.icon;
                 return (
-                  <button key={item.key} type="button" onClick={() => openSection(item.key)} className={`flex w-full items-center gap-3 py-3 text-left ${index ? "border-t border-white/[0.055]" : ""} ${index === 1 ? "lg:border-t-0" : ""}`}>
-                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/[0.035] ${item.color}`}><Icon className="h-5 w-5" /></span>
+                  <button key={item.key} type="button" onClick={() => openSection(item.key)} className={`flex w-full items-center gap-3 py-3 text-left ${index ? "border-t border-[var(--ois-line-55)]" : ""} ${index === 1 ? "lg:border-t-0" : ""}`}>
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--ois-wash-35)] ${item.color}`}><Icon className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] font-semibold tracking-[-0.03em] text-white">{item.label}</span>
-                      <span className="mt-0.5 block truncate text-[13px] text-white/50">{item.body}</span>
+                      <span className="mt-0.5 block truncate text-[13px] text-[color:var(--ois-ink-500)]">{item.body}</span>
                     </span>
-                    <ChevronRight className="h-[18px] w-[18px] text-white/38" />
+                    <ChevronRight className="h-[18px] w-[18px] text-[color:var(--ois-ink-380)]" />
                   </button>
                 );
               })}
-              <button type="button" onClick={() => setLogoutOpen(true)} className="flex w-full items-center gap-3 border-t border-white/[0.055] py-3 text-left lg:col-span-2">
+              <button type="button" onClick={() => setLogoutOpen(true)} className="flex w-full items-center gap-3 border-t border-[var(--ois-line-55)] py-3 text-left lg:col-span-2">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-500/[0.08] text-red-300"><LogOut className="h-5 w-5" /></span>
-                <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold tracking-[-0.03em] text-white">Log Out</span><span className="mt-0.5 block text-[13px] text-white/50">Sign out of your account</span></span>
-                <ChevronRight className="h-[18px] w-[18px] text-white/38" />
+                <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold tracking-[-0.03em] text-white">Log Out</span><span className="mt-0.5 block text-[13px] text-[color:var(--ois-ink-500)]">Sign out of your account</span></span>
+                <ChevronRight className="h-[18px] w-[18px] text-[color:var(--ois-ink-380)]" />
               </button>
             </section>
 
-            <button type="button" onClick={() => openSection("preferences")} className="mt-4 flex w-full items-center gap-3 rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-3 text-left shadow-[0_14px_48px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
+            <button type="button" onClick={() => openSection("preferences")} className="mt-4 flex w-full items-center gap-3 rounded-[24px] border border-[var(--ois-line-70)] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-3 text-left shadow-[0_14px_48px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
               <span className="grid h-14 w-14 place-items-center rounded-full border border-sky-300/36 bg-[radial-gradient(circle_at_center,rgba(0,132,255,0.24),rgba(2,7,14,0.95)_66%)] text-[20px] font-semibold tracking-[-0.08em] shadow-[0_0_18px_rgba(0,132,255,0.30)]">Oyi</span>
-              <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-white">Oyi Home</span><span className="mt-0.5 block text-[13px] text-white/58">Version {pkg.version}{appBuildNumber() ? ` · Build ${appBuildNumber()}` : ""}{appCommitHash() ? ` · ${appCommitHash()}` : ""}</span><span className="mt-0.5 block text-[13px] text-sky-200/72">Environment: {appEnvironment()}</span></span>
-              <ChevronRight className="h-[18px] w-[18px] text-white/38" />
+              <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-white">Oyi Home</span><span className="mt-0.5 block text-[13px] text-[color:var(--ois-ink-580)]">Version {pkg.version}{appBuildNumber() ? ` · Build ${appBuildNumber()}` : ""}{appCommitHash() ? ` · ${appCommitHash()}` : ""}</span><span className="mt-0.5 block text-[13px] text-sky-200/72">Environment: {appEnvironment()}</span></span>
+              <ChevronRight className="h-[18px] w-[18px] text-[color:var(--ois-ink-380)]" />
             </button>
           </>}
           
         </div>
         {logoutOpen ? (
           <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 px-5 backdrop-blur-md">
-            <section className="w-full max-w-[340px] rounded-[28px] border border-white/[0.08] bg-[var(--ois-module-dialog)]/95 p-5 text-center shadow-[0_28px_90px_rgba(0,0,0,0.62)]">
+            <section className="w-full max-w-[340px] rounded-[28px] border border-[var(--ois-line-80)] bg-[var(--ois-module-dialog)]/95 p-5 text-center shadow-[0_28px_90px_rgba(0,0,0,0.62)]">
               <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-red-500/[0.08] text-red-300"><LogOut className="h-6 w-6" /></div>
               <h2 className="mt-4 text-xl font-semibold tracking-[-0.04em]">Log out?</h2>
-              <p className="mt-2 text-sm text-white/50">You will need to sign in again to control this home.</p>
+              <p className="mt-2 text-sm text-[color:var(--ois-ink-500)]">You will need to sign in again to control this home.</p>
               <div className="mt-5 grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setLogoutOpen(false)} className="rounded-full border border-white/10 bg-white/[0.05] px-4 py-3 text-sm text-white/70">Cancel</button>
+                <button type="button" onClick={() => setLogoutOpen(false)} className="rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3 text-sm text-[color:var(--ois-ink-700)]">Cancel</button>
                 <button type="button" onClick={logout} className="rounded-full bg-white px-4 py-3 text-sm font-semibold text-black">Log Out</button>
               </div>
             </section>
@@ -508,16 +508,16 @@ export default function ProfilePage() {
 
         {editOpen ? (
           <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 px-5 backdrop-blur-md">
-            <section className="w-full max-w-[360px] rounded-[26px] border border-white/[0.08] bg-[var(--ois-module-dialog)]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
+            <section className="w-full max-w-[360px] rounded-[26px] border border-[var(--ois-line-80)] bg-[var(--ois-module-dialog)]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-lg font-semibold tracking-[-0.04em]">Profile Information</h2>
-                  <p className="mt-1 text-xs text-white/45">Update the editable fields tied to your account.</p>
+                  <p className="mt-1 text-xs text-[color:var(--ois-ink-450)]">Update the editable fields tied to your account.</p>
                 </div>
-                <button type="button" onClick={() => setEditOpen(false)} className="rounded-full bg-white/[0.06] px-3 py-1.5 text-xs text-white/60">Close</button>
+                <button type="button" onClick={() => setEditOpen(false)} className="rounded-full bg-[var(--ois-wash-60)] px-3 py-1.5 text-xs text-[color:var(--ois-ink-600)]">Close</button>
               </div>
               <div className="mt-5 space-y-3">
-                <div className="rounded-[20px] border border-white/[0.07] bg-white/[0.035] p-3">
+                <div className="rounded-[20px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-35)] p-3">
                   <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => handleAvatarPicked(event.target.files?.[0] || null)} />
                   <div className="flex items-center gap-3">
                     <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-sky-300/30 bg-black/35">
@@ -529,30 +529,30 @@ export default function ProfilePage() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-semibold text-white">Profile picture</div>
-                      <div className="mt-0.5 text-xs text-white/42">Preview before saving. Storage keys stay hidden.</div>
+                      <div className="mt-0.5 text-xs text-[color:var(--ois-ink-420)]">Preview before saving. Storage keys stay hidden.</div>
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" onClick={() => avatarInputRef.current?.click()} className="rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs font-medium text-sky-100">Choose image</button>
                     <button type="button" onClick={saveAvatarImage} disabled={!avatarFile || avatarBusy} className="rounded-full bg-white px-3 py-2 text-xs font-semibold text-black disabled:opacity-45">{avatarBusy ? "Saving..." : "Save image"}</button>
-                    <button type="button" onClick={removeAvatarImage} disabled={avatarBusy || !displayedAvatarUrl} className="rounded-full border border-white/10 bg-white/[0.045] px-3 py-2 text-xs text-white/66 disabled:opacity-45">Remove</button>
+                    <button type="button" onClick={removeAvatarImage} disabled={avatarBusy || !displayedAvatarUrl} className="rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-45)] px-3 py-2 text-xs text-[color:var(--ois-ink-660)] disabled:opacity-45">Remove</button>
                   </div>
-                  {avatarMessage ? <div className="mt-2 rounded-[14px] border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-xs text-white/58">{avatarMessage}</div> : null}
+                  {avatarMessage ? <div className="mt-2 rounded-[14px] border border-[var(--ois-line-60)] bg-[var(--ois-wash-25)] px-3 py-2 text-xs text-[color:var(--ois-ink-580)]">{avatarMessage}</div> : null}
                 </div>
                 <label className="block">
-                  <span className="text-[11px] uppercase tracking-[0.16em] text-white/35">Full name</span>
-                  <input value={editName} onChange={(event) => setEditName(event.target.value)} className="mt-1.5 w-full rounded-[16px] border border-white/[0.08] bg-white/[0.045] px-3.5 py-3 text-sm text-white outline-none transition focus:border-sky-300/35" />
+                  <span className="text-[11px] uppercase tracking-[0.16em] text-[color:var(--ois-ink-350)]">Full name</span>
+                  <input value={editName} onChange={(event) => setEditName(event.target.value)} className="mt-1.5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-sm text-white outline-none transition focus:border-sky-300/35" />
                 </label>
                 <label className="block">
-                  <span className="text-[11px] uppercase tracking-[0.16em] text-white/35">Username</span>
-                  <input value={editUsername} onChange={(event) => setEditUsername(event.target.value)} className="mt-1.5 w-full rounded-[16px] border border-white/[0.08] bg-white/[0.045] px-3.5 py-3 text-sm text-white outline-none transition focus:border-sky-300/35" />
+                  <span className="text-[11px] uppercase tracking-[0.16em] text-[color:var(--ois-ink-350)]">Username</span>
+                  <input value={editUsername} onChange={(event) => setEditUsername(event.target.value)} className="mt-1.5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-sm text-white outline-none transition focus:border-sky-300/35" />
                 </label>
                 <InfoRow label="Email" value={email || "Not provided"} />
                 <InfoRow label="Phone" value={phone || "Not provided"} />
                 {editError ? <div className="rounded-[14px] border border-red-300/15 bg-red-500/10 px-3 py-2 text-xs text-red-100">{editError}</div> : null}
               </div>
               <div className="mt-5 grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setEditOpen(false)} className="rounded-full border border-white/10 bg-white/[0.05] px-4 py-2.5 text-sm text-white/70">Cancel</button>
+                <button type="button" onClick={() => setEditOpen(false)} className="rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-2.5 text-sm text-[color:var(--ois-ink-700)]">Cancel</button>
                 <button type="button" onClick={saveProfile} disabled={editBusy || !editName.trim()} className="rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-black disabled:opacity-45">{editBusy ? "Saving..." : "Save"}</button>
               </div>
             </section>
@@ -564,11 +564,11 @@ export default function ProfilePage() {
             <section className="w-full max-w-[360px] rounded-[26px] border border-red-300/14 bg-[var(--ois-settings-dialog)]/96 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.66)]">
               <div className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-red-500/[0.10] text-red-200"><Trash2 className="h-5 w-5" /></div>
               <h2 className="mt-4 text-center text-lg font-semibold tracking-[-0.04em]">Delete account?</h2>
-              <p className="mt-2 text-center text-sm leading-5 text-white/50">This requests permanent account deletion through the backend account endpoint. Type DELETE to continue.</p>
-              <input value={deletePhrase} onChange={(event) => setDeletePhrase(event.target.value)} placeholder="Type DELETE" className="mt-5 w-full rounded-[16px] border border-white/[0.08] bg-white/[0.045] px-3.5 py-3 text-center text-sm tracking-[0.08em] text-white outline-none transition focus:border-red-300/35" />
+              <p className="mt-2 text-center text-sm leading-5 text-[color:var(--ois-ink-500)]">This requests permanent account deletion through the backend account endpoint. Type DELETE to continue.</p>
+              <input value={deletePhrase} onChange={(event) => setDeletePhrase(event.target.value)} placeholder="Type DELETE" className="mt-5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-center text-sm tracking-[0.08em] text-white outline-none transition focus:border-red-300/35" />
               {deleteError ? <div className="mt-3 rounded-[14px] border border-red-300/15 bg-red-500/10 px-3 py-2 text-center text-xs text-red-100">{deleteError}</div> : null}
               <div className="mt-5 grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => { setDeleteOpen(false); setDeletePhrase(""); setDeleteError(null); }} className="rounded-full border border-white/10 bg-white/[0.05] px-4 py-2.5 text-sm text-white/70">Cancel</button>
+                <button type="button" onClick={() => { setDeleteOpen(false); setDeletePhrase(""); setDeleteError(null); }} className="rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-2.5 text-sm text-[color:var(--ois-ink-700)]">Cancel</button>
                 <button type="button" onClick={handleDeleteAccount} disabled={deleteBusy} className="rounded-full bg-red-200 px-4 py-2.5 text-sm font-semibold text-red-950 disabled:opacity-45">{deleteBusy ? "Deleting..." : "Delete"}</button>
               </div>
             </section>
@@ -582,10 +582,10 @@ export default function ProfilePage() {
 
 function InfoRow({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <div className="rounded-[18px] border border-white/[0.06] bg-white/[0.025] px-3.5 py-3">
-      <div className="text-[11px] uppercase tracking-[0.18em] text-white/34">{label}</div>
-      <div className="mt-1 text-sm font-medium text-white/82">{value}</div>
-      {detail ? <div className="mt-1 text-xs text-white/42">{detail}</div> : null}
+    <div className="rounded-[18px] border border-[var(--ois-line-60)] bg-[var(--ois-wash-25)] px-3.5 py-3">
+      <div className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--ois-ink-340)]">{label}</div>
+      <div className="mt-1 text-sm font-medium text-[color:var(--ois-ink-820)]">{value}</div>
+      {detail ? <div className="mt-1 text-xs text-[color:var(--ois-ink-420)]">{detail}</div> : null}
     </div>
   );
 }

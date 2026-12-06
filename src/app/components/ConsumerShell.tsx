@@ -105,7 +105,7 @@ export default function ConsumerShell({
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 {backHref ? (
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.03] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-30)] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
                     <button
                       type="button"
                       onClick={() => {
@@ -113,7 +113,7 @@ export default function ConsumerShell({
                         else router.push(backHref);
                       }}
                       aria-label="Back"
-                      className="grid h-full w-full place-items-center rounded-full text-white/78 transition hover:bg-white/[0.06] hover:text-white"
+                      className="grid h-full w-full place-items-center rounded-full text-[color:var(--ois-ink-780)] transition hover:bg-[var(--ois-wash-60)] hover:text-white"
                     >
                       <ChevronLeft className="h-5 w-5" />
                     </button>
@@ -124,14 +124,14 @@ export default function ConsumerShell({
                     {title || "Oyi Home"}
                   </h1>
                   {subtitle ? (
-                    <p className="mt-1 max-w-2xl truncate text-[12px] leading-5 text-white/50">
+                    <p className="mt-1 max-w-2xl truncate text-[12px] leading-5 text-[color:var(--ois-ink-500)]">
                       {subtitle}
                     </p>
                   ) : null}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                <div className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.028] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
+                <div className="grid h-10 w-10 place-items-center rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-28)] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
                   <MessagesInboxButton />
                 </div>
               </div>
@@ -140,17 +140,17 @@ export default function ConsumerShell({
             {preStripSlot ? <div className="mt-3">{preStripSlot}</div> : null}
 
             {!hideStrip ? (
-              <div className="mt-3 overflow-hidden rounded-[20px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] px-2.5 py-2 shadow-[0_12px_38px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
+              <div className="mt-3 overflow-hidden rounded-[20px] border border-[var(--ois-line-70)] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] px-2.5 py-2 shadow-[0_12px_38px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
                 <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {stripItems.slice(0, 6).map((item) => (
                     <div
                       key={`${item.label}:${item.value}`}
-                      className="min-w-[118px] shrink-0 snap-start rounded-[16px] border border-white/[0.05] bg-white/[0.028] px-3 py-2"
+                      className="min-w-[118px] shrink-0 snap-start rounded-[16px] border border-[var(--ois-line-50)] bg-[var(--ois-wash-28)] px-3 py-2"
                     >
-                      <div className="text-[9px] uppercase tracking-[0.16em] text-white/32">
+                      <div className="text-[9px] uppercase tracking-[0.16em] text-[color:var(--ois-ink-320)]">
                         {item.label}
                       </div>
-                      <div className="mt-1 text-[13px] font-semibold leading-4 tracking-[-0.03em] text-white/88">
+                      <div className="mt-1 text-[13px] font-semibold leading-4 tracking-[-0.03em] text-[color:var(--ois-ink-880)]">
                         {item.value}
                       </div>
                     </div>
@@ -174,7 +174,7 @@ export default function ConsumerShell({
         >
           <div className={`oyi-living-page oyi-page-fade mx-auto w-full pb-6 md:pb-10 ${wide ? "max-w-[860px] lg:max-w-[1180px] xl:max-w-[1400px]" : "max-w-[860px] lg:max-w-[920px] xl:max-w-[980px]"}`}>
             <OyiRefreshIndicator distance={refresh.distance} refreshing={refresh.refreshing}/>
-            {onRefresh?<div className="mb-1 hidden justify-end md:flex"><button type="button" aria-label="Refresh page" title="Refresh page" disabled={refreshDisabled||refresh.refreshing} onClick={()=>void refresh.refresh().catch(()=>{})} className="rounded-md p-1 text-white/45 hover:bg-white/5 hover:text-sky-200 disabled:opacity-30"><RefreshCw size={15} className={refresh.refreshing?"animate-spin":""}/></button></div>:null}
+            {onRefresh?<div className="mb-1 hidden justify-end md:flex"><button type="button" aria-label="Refresh page" title="Refresh page" disabled={refreshDisabled||refresh.refreshing} onClick={()=>void refresh.refresh().catch(()=>{})} className="rounded-md p-1 text-[color:var(--ois-ink-450)] hover:bg-[var(--ois-wash-50)] hover:text-sky-200 disabled:opacity-30"><RefreshCw size={15} className={refresh.refreshing?"animate-spin":""}/></button></div>:null}
             {children}
           </div>
         </div>

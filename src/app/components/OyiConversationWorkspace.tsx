@@ -390,15 +390,15 @@ function ConversationTable({ card }: { card: Record<string, any> }) {
     : null;
   if (!columns.length || !rows.length) return null;
   return (
-    <div className="mt-2 overflow-x-auto rounded-2xl border border-white/[0.06]">
+    <div className="mt-2 overflow-x-auto rounded-2xl border border-[var(--ois-line-60)]">
       {card.title || snapshotLabel ? (
-        <div className="border-b border-white/[0.06] bg-white/[0.035] px-3 py-2">
-          {card.title ? <div className="text-xs font-semibold text-white/70">{card.title}</div> : null}
-          {snapshotLabel ? <div className="mt-0.5 text-[10px] text-white/38">{snapshotLabel}</div> : null}
+        <div className="border-b border-[var(--ois-line-60)] bg-[var(--ois-wash-35)] px-3 py-2">
+          {card.title ? <div className="text-xs font-semibold text-[color:var(--ois-ink-700)]">{card.title}</div> : null}
+          {snapshotLabel ? <div className="mt-0.5 text-[10px] text-[color:var(--ois-ink-380)]">{snapshotLabel}</div> : null}
         </div>
       ) : null}
       <table className="min-w-full border-separate border-spacing-0 text-left text-[11px] leading-4">
-        <thead className="bg-white/[0.045] text-white/45">
+        <thead className="bg-[var(--ois-wash-45)] text-[color:var(--ois-ink-450)]">
           <tr>
             {columns.map((column: any) => (
               <th key={String(column.key)} className="whitespace-nowrap px-3 py-2 font-medium">{String(column.label)}</th>
@@ -407,9 +407,9 @@ function ConversationTable({ card }: { card: Record<string, any> }) {
         </thead>
         <tbody>
           {rows.slice(0, 20).map((row: any, rowIndex: number) => (
-            <tr key={row.event_id || row.device_id || rowIndex} className="border-t border-white/[0.05]">
+            <tr key={row.event_id || row.device_id || rowIndex} className="border-t border-[var(--ois-line-50)]">
               {columns.map((column: any) => (
-                <td key={`${rowIndex}-${String(column.key)}`} className="max-w-[220px] border-t border-white/[0.045] px-3 py-2 align-top text-white/68">
+                <td key={`${rowIndex}-${String(column.key)}`} className="max-w-[220px] border-t border-[var(--ois-line-45)] px-3 py-2 align-top text-[color:var(--ois-ink-680)]">
                   <span className="break-words">{row?.[column.key] === null || row?.[column.key] === undefined || row?.[column.key] === "" ? "—" : String(row[column.key])}</span>
                 </td>
               ))}
@@ -430,17 +430,17 @@ function StructuredCards({ cards, onTarget }: { cards?: Array<Record<string, any
         const items = Array.isArray(card.items) ? card.items : [];
         const isTable = String(card.type || "") === "table";
         return (
-          <div key={`${card.type || card.title || "card"}-${index}`} className={isTable ? "min-w-0 w-full" : "rounded-[18px] border border-white/[0.07] bg-black/18 p-3"}>
+          <div key={`${card.type || card.title || "card"}-${index}`} className={isTable ? "min-w-0 w-full" : "rounded-[18px] border border-[var(--ois-line-70)] bg-black/18 p-3"}>
             {!isTable ? <div className="text-[11px] uppercase tracking-[0.16em] text-sky-100/46">{card.type ? String(card.type).replace(/_/g, " ") : "Summary"}</div> : null}
-            {!isTable ? <div className="mt-1 text-[13px] font-semibold text-white/90">{card.title || "Home update"}</div> : null}
-            {!isTable && card.summary ? <div className="mt-1 text-xs leading-5 text-white/52">{String(card.summary)}</div> : null}
+            {!isTable ? <div className="mt-1 text-[13px] font-semibold text-[color:var(--ois-ink-900)]">{card.title || "Home update"}</div> : null}
+            {!isTable && card.summary ? <div className="mt-1 text-xs leading-5 text-[color:var(--ois-ink-520)]">{String(card.summary)}</div> : null}
             {isTable ? <ConversationTable card={card} /> : null}
             {!isTable && items.length ? (
               <div className="mt-2 grid gap-1.5">
                 {items.slice(0, 6).map((item: any, itemIndex: number) => (
-                  <button key={itemIndex} type="button" onClick={() => onTarget(item.target || card.target)} className="flex w-full items-start justify-between gap-3 rounded-xl bg-white/[0.035] px-2.5 py-2 text-left text-xs">
-                    <span className="min-w-0 break-words text-white/58">{item.title || item.label || item.subtitle || "Item"}</span>
-                    <span className="max-w-[48%] shrink-0 break-words text-right text-white/82">{item.value !== undefined ? String(item.value) : item.status || item.subtitle || ""}</span>
+                  <button key={itemIndex} type="button" onClick={() => onTarget(item.target || card.target)} className="flex w-full items-start justify-between gap-3 rounded-xl bg-[var(--ois-wash-35)] px-2.5 py-2 text-left text-xs">
+                    <span className="min-w-0 break-words text-[color:var(--ois-ink-580)]">{item.title || item.label || item.subtitle || "Item"}</span>
+                    <span className="max-w-[48%] shrink-0 break-words text-right text-[color:var(--ois-ink-820)]">{item.value !== undefined ? String(item.value) : item.status || item.subtitle || ""}</span>
                   </button>
                 ))}
               </div>
@@ -500,7 +500,7 @@ function ReviewCard({ workflow }: { workflow?: Record<string, any> | null }) {
       <div className="text-[11px] uppercase tracking-[0.18em] text-cyan-100/58">Review</div>
       <div className="mt-1.5 text-sm font-semibold text-white">{target.label && !containsInternalConversationText(target.label) && target.label !== workflow.capability_key ? target.label : "Review this request"}</div>
       {proposed.command || proposed.desired_state !== undefined ? (
-        <div className="mt-2 text-xs leading-5 text-white/60">
+        <div className="mt-2 text-xs leading-5 text-[color:var(--ois-ink-600)]">
           {proposed.command ? <div>Action: {String(proposed.command).replace(/_/g, " ")}</div> : null}
           {proposed.desired_state !== undefined ? <div>Requested result: {String(proposed.desired_state)}</div> : null}
         </div>
@@ -547,16 +547,16 @@ function ActionLifecycleCard({ execution, hasConfirmationPrompt = false }: { exe
       ? "border-rose-300/16 bg-rose-400/[0.06] text-rose-50/82"
       : verified
         ? "border-emerald-300/16 bg-emerald-400/[0.06] text-emerald-50/82"
-        : "border-white/[0.08] bg-white/[0.035] text-white/70"
+        : "border-[var(--ois-line-80)] bg-[var(--ois-wash-35)] text-[color:var(--ois-ink-700)]"
     : "border-amber-300/16 bg-amber-400/[0.06] text-amber-50/82";
   return (
     <div className={`mt-3 rounded-[20px] border p-3.5 ${tone}`} data-terminal-action={terminal ? "true" : "false"}>
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-[11px] uppercase tracking-[0.18em] opacity-70">{terminal ? (verified ? "Verified" : "Action ended · not verified") : "Action pending"}</div>
-          <div className="mt-1 text-sm font-semibold text-white/90">{target.label && !containsInternalConversationText(target.label) && target.label !== workflow?.capability_key ? target.label : "Requested action"}</div>
+          <div className="mt-1 text-sm font-semibold text-[color:var(--ois-ink-900)]">{target.label && !containsInternalConversationText(target.label) && target.label !== workflow?.capability_key ? target.label : "Requested action"}</div>
         </div>
-        <div className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.08]">
+        <div className="grid h-8 w-8 place-items-center rounded-full bg-[var(--ois-wash-80)]">
           {terminal && /failed|rejected|timed_out/.test(status) ? <X className="h-4 w-4" /> : terminal && verified ? <Check className="h-4 w-4" /> : terminal ? <CircleDashed className="h-4 w-4" /> : <Clock3 className="h-4 w-4" />}
         </div>
       </div>
@@ -591,7 +591,7 @@ function ExecutionAccountability({
   ].filter(Boolean);
   if (!rows.length) return null;
   return (
-    <div className="mt-3 rounded-[18px] border border-white/[0.07] bg-white/[0.035] p-3 text-xs leading-5 text-white/58">
+    <div className="mt-3 rounded-[18px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-35)] p-3 text-xs leading-5 text-[color:var(--ois-ink-580)]">
       {rows.slice(0, 4).map((row) => <div key={String(row)}>{String(row)}</div>)}
     </div>
   );
@@ -603,7 +603,7 @@ function SourceLabels({ sources }: { sources?: Array<Record<string, any>> }) {
   return (
     <div className="mt-2 flex flex-wrap gap-1.5">
       {visibleSources.slice(0, 3).map((source, index) => (
-        <span key={`${source.label || "source"}-${index}`} className="rounded-full border border-white/[0.06] bg-white/[0.035] px-2 py-1 text-[10px] text-white/38">
+        <span key={`${source.label || "source"}-${index}`} className="rounded-full border border-[var(--ois-line-60)] bg-[var(--ois-wash-35)] px-2 py-1 text-[10px] text-[color:var(--ois-ink-380)]">
           {source.label || "Source"}
         </span>
       ))}
@@ -627,8 +627,8 @@ function ConversationalChoices({ actions, disabled, onChoose }: { actions?: Arra
   const locked=disabled||expired;
   const values=rows.filter(a=>selected.includes(a.value)).map(a=>String(a.value));
   return <div className="mt-3 grid gap-2" aria-label="Clarification options">
-    {multi?<p className="text-xs text-white/60">Select only the channels that control the intended lights.</p>:null}
-    {rows.map((choice,index)=>multi?<label key={index} className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.045] px-3 py-3 text-sm text-white/90"><input type="checkbox" disabled={locked} checked={selected.includes(choice.value)} onChange={e=>setSelected(old=>e.target.checked?[...old,choice.value]:old.filter(v=>v!==choice.value))} className="h-4 w-4 accent-sky-400"/><span>{String(choice.label).replace(/^(Channel \d+)\s*·\s*\1$/i,"$1")}</span></label>:<button key={index} type="button" disabled={locked} onClick={()=>onChoose(choice.value)} className="flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/[0.045] px-3 py-3 text-left text-sm text-white/90 transition hover:bg-white/[0.09] disabled:opacity-40"><span>{choice.label}</span><span aria-hidden="true">›</span></button>)}
+    {multi?<p className="text-xs text-[color:var(--ois-ink-600)]">Select only the channels that control the intended lights.</p>:null}
+    {rows.map((choice,index)=>multi?<label key={index} className="flex items-center gap-3 rounded-xl border border-[var(--ois-line-150)] bg-[var(--ois-wash-45)] px-3 py-3 text-sm text-[color:var(--ois-ink-900)]"><input type="checkbox" disabled={locked} checked={selected.includes(choice.value)} onChange={e=>setSelected(old=>e.target.checked?[...old,choice.value]:old.filter(v=>v!==choice.value))} className="h-4 w-4 accent-sky-400"/><span>{String(choice.label).replace(/^(Channel \d+)\s*·\s*\1$/i,"$1")}</span></label>:<button key={index} type="button" disabled={locked} onClick={()=>onChoose(choice.value)} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-150)] bg-[var(--ois-wash-45)] px-3 py-3 text-left text-sm text-[color:var(--ois-ink-900)] transition hover:bg-[var(--ois-wash-90)] disabled:opacity-40"><span>{choice.label}</span><span aria-hidden="true">›</span></button>)}
     {multi?<button type="button" disabled={locked||!values.length} onClick={()=>onChoose(values.map(value=>/^switch_\d+$/.test(value)?"Channel "+value.slice(7):value).join(", "))} className="rounded-full bg-sky-100 px-4 py-2.5 text-sm font-semibold text-slate-900 disabled:opacity-40">Continue with {values.length} selected</button>:null}
     {expired?<p className="text-xs text-amber-200">This selection has expired. Start a new request.</p>:null}
   </div>;
@@ -665,7 +665,7 @@ function NavigationTransition({ route, onStay, onContinue }: { route?: string | 
       <div className="text-xs font-semibold text-emerald-50/86">Opening another workspace…</div>
       <div className="mt-1 text-[11px] leading-5 text-emerald-50/58">Your conversation will remain available here.</div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={onStay} className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-white/70 transition active:scale-95">Stay in chat</button>
+        <button type="button" onClick={onStay} className="rounded-full border border-[var(--ois-line-100)] px-3 py-1.5 text-[11px] text-[color:var(--ois-ink-700)] transition active:scale-95">Stay in chat</button>
         <button type="button" onClick={() => onContinue(route)} className="rounded-full bg-emerald-200 px-3 py-1.5 text-[11px] font-semibold text-emerald-950 transition active:scale-95">Continue</button>
       </div>
     </div>
@@ -684,11 +684,11 @@ function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation
   const review=confirmation.review;
   const structured=confirmation.command==="automation.create"&&review?.kind==="scheduled_automation"&&typeof review.schedule==="string"&&Array.isArray(review.actions)&&review.actions.length>0&&review.actions.every((a:any)=>typeof a.device==="string"&&typeof a.channel==="string"&&["Turn on","Turn off"].includes(a.action));
   if(structured)return <div className="mt-3 rounded-2xl border border-sky-200/15 bg-sky-400/[0.06] p-4">
-    <div className="flex items-center gap-3"><Clock3 className="h-5 w-5 text-sky-200"/><div><p className="text-xs text-white/50">Scheduled automation</p><p className="text-sm font-semibold text-white">{targetLabel||"New automation"}</p></div></div>
-    <div className="mt-3 border-t border-white/10 pt-3"><p className="text-xs text-white/50">When</p><p className="mt-1 text-sm text-white/90">{review.schedule}</p></div>
-    <div className="mt-3 border-t border-white/10 pt-3"><p className="mb-2 text-xs text-white/50">Actions</p>{review.actions.map((a:any,i:number)=><div key={i} className="flex items-center gap-2 py-1.5 text-sm"><Lightbulb className="h-4 w-4 shrink-0 text-sky-200"/><div className="min-w-0 flex-1"><div className="text-white/90">{a.device}</div><div className="text-xs text-white/55">{a.channel}</div></div><span className="shrink-0 text-white/90">{a.action}</span></div>)}</div>
-    <p className="mt-3 border-t border-white/10 pt-3 text-xs leading-5 text-white/60">This activates future scheduled runs only. No device will be operated now.</p>
-    <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" disabled={disabled||!referenceId} onClick={()=>onDecision(confirmation,"cancel")} className="rounded-full border border-white/15 py-2.5 text-sm text-white disabled:opacity-40">{cancelLabel}</button><button type="button" disabled={disabled||!referenceId} onClick={()=>onDecision(confirmation,"confirm")} className="rounded-full bg-sky-100 py-2.5 text-sm font-semibold text-slate-900 disabled:opacity-40">{confirmLabel}</button></div>
+    <div className="flex items-center gap-3"><Clock3 className="h-5 w-5 text-sky-200"/><div><p className="text-xs text-[color:var(--ois-ink-500)]">Scheduled automation</p><p className="text-sm font-semibold text-white">{targetLabel||"New automation"}</p></div></div>
+    <div className="mt-3 border-t border-[var(--ois-line-100)] pt-3"><p className="text-xs text-[color:var(--ois-ink-500)]">When</p><p className="mt-1 text-sm text-[color:var(--ois-ink-900)]">{review.schedule}</p></div>
+    <div className="mt-3 border-t border-[var(--ois-line-100)] pt-3"><p className="mb-2 text-xs text-[color:var(--ois-ink-500)]">Actions</p>{review.actions.map((a:any,i:number)=><div key={i} className="flex items-center gap-2 py-1.5 text-sm"><Lightbulb className="h-4 w-4 shrink-0 text-sky-200"/><div className="min-w-0 flex-1"><div className="text-[color:var(--ois-ink-900)]">{a.device}</div><div className="text-xs text-[color:var(--ois-ink-550)]">{a.channel}</div></div><span className="shrink-0 text-[color:var(--ois-ink-900)]">{a.action}</span></div>)}</div>
+    <p className="mt-3 border-t border-[var(--ois-line-100)] pt-3 text-xs leading-5 text-[color:var(--ois-ink-600)]">This activates future scheduled runs only. No device will be operated now.</p>
+    <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" disabled={disabled||!referenceId} onClick={()=>onDecision(confirmation,"cancel")} className="rounded-full border border-[var(--ois-line-150)] py-2.5 text-sm text-white disabled:opacity-40">{cancelLabel}</button><button type="button" disabled={disabled||!referenceId} onClick={()=>onDecision(confirmation,"confirm")} className="rounded-full bg-sky-100 py-2.5 text-sm font-semibold text-slate-900 disabled:opacity-40">{confirmLabel}</button></div>
   </div>;
   return (
     <div className="mt-3">
@@ -1579,13 +1579,13 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                         </>
                       ) : null}
                       {message.role==="assistant"&&!message.pending?<ConversationalChoices key={message.id} actions={message.suggested_actions} disabled={controlsBusy||message!==messages[messages.length-1]} onChoose={value=>void handleSend(value)}/>:null}
-                      {message.role==="assistant"&&!message.pending&&message.automation_suggestion?.home_id===activeContext.home_id&&message.automation_suggestion?.estate_id===activeContext.estate_id&&message.automation_suggestion?.proposal?.enabled===false?<button type="button" disabled={controlsBusy} onClick={()=>reviewAutomationSuggestion(message)} className="mt-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-sky-100 disabled:opacity-40">Review automation suggestion</button>:null}
+                      {message.role==="assistant"&&!message.pending&&message.automation_suggestion?.home_id===activeContext.home_id&&message.automation_suggestion?.estate_id===activeContext.estate_id&&message.automation_suggestion?.proposal?.enabled===false?<button type="button" disabled={controlsBusy} onClick={()=>reviewAutomationSuggestion(message)} className="mt-2 rounded-lg border border-[var(--ois-line-150)] px-3 py-2 text-sm text-sky-100 disabled:opacity-40">Review automation suggestion</button>:null}
                       {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.filter(confirmation => !messages.some(later => { const action = later.execution?.action; return Boolean(confirmation.action_id && action?.action_id === confirmation.action_id && terminalActionStatus(String(action.status || ""))); })).map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
                       {message.role === "assistant" && !message.pending ? (
-                        <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/[0.055] pt-2">
-                          <button type="button" onClick={() => void copyResponse(displayContent)} className="grid h-7 w-7 place-items-center rounded-full text-white/30 transition hover:bg-white/[0.055] hover:text-white/72 active:scale-95" aria-label="Copy Oyi response"><Copy className="h-3.5 w-3.5" /></button>
-                          <button type="button" onClick={() => speakResponse(displayContent)} className="grid h-7 w-7 place-items-center rounded-full text-white/30 transition hover:bg-white/[0.055] hover:text-white/72 active:scale-95" aria-label="Listen to Oyi response"><Volume2 className="h-3.5 w-3.5" /></button>
-                          <button type="button" onClick={() => markHelpful(message)} className={`grid h-7 w-7 place-items-center rounded-full transition hover:bg-white/[0.055] active:scale-95 ${helpfulResponses[message.id] ? "text-sky-200" : "text-white/30 hover:text-white/72"}`} aria-label="Mark Oyi response helpful"><ThumbsUp className={`h-3.5 w-3.5 ${helpfulResponses[message.id] ? "fill-current" : ""}`} /></button>
+                        <div className="mt-2.5 flex items-center gap-1.5 border-t border-[var(--ois-line-55)] pt-2">
+                          <button type="button" onClick={() => void copyResponse(displayContent)} className="grid h-7 w-7 place-items-center rounded-full text-[color:var(--ois-ink-300)] transition hover:bg-[var(--ois-wash-55)] hover:text-[color:var(--ois-ink-720)] active:scale-95" aria-label="Copy Oyi response"><Copy className="h-3.5 w-3.5" /></button>
+                          <button type="button" onClick={() => speakResponse(displayContent)} className="grid h-7 w-7 place-items-center rounded-full text-[color:var(--ois-ink-300)] transition hover:bg-[var(--ois-wash-55)] hover:text-[color:var(--ois-ink-720)] active:scale-95" aria-label="Listen to Oyi response"><Volume2 className="h-3.5 w-3.5" /></button>
+                          <button type="button" onClick={() => markHelpful(message)} className={`grid h-7 w-7 place-items-center rounded-full transition hover:bg-[var(--ois-wash-55)] active:scale-95 ${helpfulResponses[message.id] ? "text-sky-200" : "text-[color:var(--ois-ink-300)] hover:text-[color:var(--ois-ink-720)]"}`} aria-label="Mark Oyi response helpful"><ThumbsUp className={`h-3.5 w-3.5 ${helpfulResponses[message.id] ? "fill-current" : ""}`} /></button>
                         </div>
                       ) : null}
                     </div>
@@ -1654,7 +1654,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
           {surfaceAdapter.context().scopeLabel ? <p className="oyi-reference-context">{surfaceAdapter.context().scopeLabel}</p> : null}
           <nav className="oyi-reference-navigation" aria-label="Consumer modules">
             {mobilePrimary.filter(item=>item.href).map(({label,href,Icon})=><a key={label} href={href} aria-current={href===pathname?"page":undefined} onClick={closeDrawers}><Icon size={18}/><span>{label}</span></a>)}
-            <details className="rounded-lg border border-white/10"><summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm"><Ellipsis size={18}/>More</summary><div className="flex flex-col">{mobileMore.filter(item=>item.href).map(({label,href})=><a key={label} href={href} onClick={closeDrawers}>{label}</a>)}</div></details>
+            <details className="rounded-lg border border-[var(--ois-line-100)]"><summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm"><Ellipsis size={18}/>More</summary><div className="flex flex-col">{mobileMore.filter(item=>item.href).map(({label,href})=><a key={label} href={href} onClick={closeDrawers}>{label}</a>)}</div></details>
           </nav>
           {user ? <a className="oyi-reference-account" href="/settings"><UserRound size={17} /><span>Account &amp; Settings</span></a> : null}
         </> : null}

@@ -13,3 +13,11 @@ for(const p of ["src/app/devices/DevicesClient.tsx","src/app/rooms/RoomsClient.t
  for(const [,name] of file.matchAll(/bg-\[var\(--ois-([a-z-]+)\)\]/g))assert.ok(css.includes("--ois-"+name+":"),p+" "+name);
 }
 console.log("Shared appearance palette and preserved dark baseline contracts passed");
+
+for (const p of ["src/app/settings/page.tsx","src/app/settings/NotificationPreferences.tsx","src/app/settings/devices/page.tsx","src/app/settings/devices/DeviceOnboarding.tsx","src/app/settings/proximity/page.tsx","src/app/settings/connected-systems/page.tsx","src/app/settings/support/page.tsx","src/app/components/OyiConversationWorkspace.tsx","src/app/components/ConsumerShell.tsx","src/app/components/BottomNav.tsx"]) {
+ const source=fs.readFileSync(p,"utf8");
+ for(const [,name] of source.matchAll(/var\(--ois-((?:ink|wash|line)-\d+)\)/g)){
+  assert.ok(dark.includes("--ois-"+name+":"),p+" dark "+name);
+  assert.ok(light.includes("--ois-"+name+":"),p+" light "+name);
+ }
+}
