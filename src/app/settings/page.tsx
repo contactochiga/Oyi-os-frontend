@@ -29,6 +29,7 @@ import { deleteMyAccount, removeMyProfileImage, updateMyProfile, uploadMyProfile
 import { homeAccessService, type HomeAccessMember } from "@/services/homeAccessService";
 import { listMyNotifications, type AppNotification } from "@/services/notificationsService";
 import { notificationPreferencesService, type NotificationPreference } from "@/services/notificationPreferencesService";
+import { useSystemPreferences } from "@/store/useSystemPreferences";
 import { useSettingsStore } from "@/store/useSettingsStore";
 import API from "@/services/api";
 import pkg from "../../../package.json";
@@ -100,7 +101,10 @@ export default function ProfilePage() {
   const workspace = "Settings";
   const { user, token, logout, ready, setSession } = useAuth() as any;
   const active = useActiveContext();
-  const { notificationsEnabled, voiceEnabled, darkMode } = useSettingsStore();
+  const { darkMode } = useSettingsStore();
+  const system = useSystemPreferences();
+  const preferenceOwner = String(user?.id || "");
+  const preferenceReady = system.owner === preferenceOwner && system.status === "ready" && Boolean(system.preferences);
 
   const [members, setMembers] = useState<HomeAccessMember[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -487,9 +491,11 @@ export default function ProfilePage() {
             ) : null}
             {panel === "preferences" ? (
               <>
-                <p className="text-xs text-white/50">These values are informational until runtime preference integration is complete.</p>
+                <p className="text-xs text-white/50">Appearance, language and measurement values remain informational until their runtime integration is complete.</p>
                 <InfoRow label="Appearance" value={darkMode ? "Dark" : "Light"} />
-                <InfoRow label="Voice" value={voiceEnabled ? "Enabled" : "Disabled"} />
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 p-3"><div><p className="font-medium">Oyi voice input</p><p className="text-xs text-white/50">Recording and Live Voice</p></div><button type="button" role="switch" aria-checked={preferenceReady && system.preferences?.voice_enabled === true} disabled={!preferenceReady || system.saving} onClick={()=>void system.updateVoice(preferenceOwner,!system.preferences?.voice_enabled)} className="rounded-full border border-white/15 px-3 py-2 text-xs disabled:opacity-40">{system.saving?"Saving…":preferenceReady?(system.preferences?.voice_enabled?"On":"Off"):"Unavailable"}</button></div>
+                {system.error ? <p role="alert" className="text-xs text-red-200">{system.error}</p>:null}
+                {!preferenceReady && preferenceOwner ? <button type="button" disabled={system.status==="loading"} onClick={()=>void system.load(preferenceOwner)} className="text-xs text-sky-200">Reload preferences</button>:null}
                 <InfoRow label="Language" value={(user as any)?.language || "Device default"} />
                 <InfoRow label="Units" value={(user as any)?.units || "Metric"} />
                 <InfoRow label="Temperature" value={(user as any)?.temperature_unit || "Celsius"} />

@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Check, CircleDashed, Clock3, Copy, History, Menu, Plus, Search, ThumbsUp, UserRound, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench, LayoutGrid, ShieldCheck, Users, Ellipsis } from "lucide-react";
 
 import useAuth from "@/hooks/useAuth";
+import { useSystemPreferences } from "@/store/useSystemPreferences";
 import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/lib/automationSuggestionReview";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
@@ -703,6 +704,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const routeSearchParams = useSearchParams();
   const searchParams = useMemo(() => { if (!embedded) return routeSearchParams; const params = new URLSearchParams(); if (selectedDeviceId) params.set("deviceId", selectedDeviceId); else if (embeddedModule === "maintenance" && selectedMaintenanceId) params.set("ticketId", selectedMaintenanceId); else if (embeddedModule === "wallet" && selectedServiceId) params.set("serviceId", selectedServiceId); else if (embeddedModule === "wallet" && selectedTransactionId) params.set("transactionId", selectedTransactionId); else if (embeddedModule === "community" && selectedPostId) params.set("postId", selectedPostId); else if (embeddedModule === "cameras" && selectedCameraId) params.set("cameraId", selectedCameraId); else if (embeddedModule === "visitors" && selectedVisitorId) params.set("visitorId", selectedVisitorId); return params; }, [embedded, selectedDeviceId, selectedVisitorId, selectedCameraId, selectedPostId, selectedTransactionId, selectedServiceId, selectedMaintenanceId, embeddedModule, routeSearchParams]);
   const { user } = useAuth() as any;
+  const voiceAllowed = useSystemPreferences(s => s.owner === String(user?.id || "") && s.status === "ready" && s.preferences?.voice_enabled === true);
   const activeContext = useActiveContext();
   const notificationScope = contextScopeKey({ userId: user?.id || null, estateId: activeContext.estate_id, homeId: activeContext.home_id });
   const unreadNotifications = useNotificationStore((state) => state.scopeKey === notificationScope ? state.unreadCount : 0);
@@ -1237,6 +1239,10 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     stopAudioMeter();
   }
 
+  useEffect(() => {
+    if (!voiceAllowed) { liveSessionRef.current?.end(); stopVoiceCapture(); }
+  }, [voiceAllowed]);
+
   function stopRecordingForReview() {
     finishVoiceCapture("review");
   }
@@ -1250,6 +1256,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   }
 
   function startVoiceCapture() {
+    if (!voiceAllowed) return;
     if (liveSessionRef.current?.getSnapshot().phase !== "closed") return;
     if (busy || typeof window === "undefined" || recording) return;
     voiceDraftRef.current = input;
@@ -1595,19 +1602,19 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
           value={input} onChange={setInput} onSubmit={(value) => { void handleSend(value); }}
           turnInFlight={busy} disabled={!interaction.online || Boolean(restoringThreadId) || homeSwitchBusy || homeSwitchBlocked || activeContext.switching}
           confirmationPending={Boolean(interaction.action?.awaiting_user) || interaction.canonical?.kind === "confirmation"}
-          voiceAvailable={voiceAvailable} voiceActive={recording} voiceInterim={transcript} voiceLevels={audioLevels}
+          voiceAvailable={voiceAllowed && voiceAvailable} voiceActive={recording} voiceInterim={transcript} voiceLevels={audioLevels}
           voiceStatusLabel={voiceStarting ? "Allow microphone…" : voiceStopping ? "Finalizing…" : "Recording"}
           voiceElapsedSeconds={recordingSeconds} voiceStopping={voiceStarting || voiceStopping}
-          onStartVoice={liveOpen ? undefined : startVoiceCapture}
+          onStartVoice={!voiceAllowed || liveOpen ? undefined : startVoiceCapture}
           liveVoiceActive={liveOpen}
           onEndLiveVoice={endLiveVoice}
-          onStartLiveVoice={() => {
+          onStartLiveVoice={voiceAllowed ? () => {
             if (controlsBusy || recording || !interaction.online) return;
             const capture = voiceAdapterRef.current?.getSnapshot();
             if (capture?.status === "listening" || capture?.status === "transcribing" || capture?.permissionState === "prompt") return;
             window.speechSynthesis?.cancel();
             liveSessionRef.current?.start();
-          }}
+          } : undefined}
           onStopVoice={stopRecordingForReview}
           onSendVoice={() => finishVoiceCapture("send")}
           onCancelVoice={() => { stopVoiceCapture(); setTranscript(""); setAudioLevels([]); }}
