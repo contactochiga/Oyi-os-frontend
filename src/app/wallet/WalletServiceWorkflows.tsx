@@ -55,7 +55,7 @@ function toneFor(value?: string | null) {
   if (/ready|active|available|stable|online/.test(text)) return "text-emerald-200 border-emerald-300/20 bg-emerald-400/10";
   if (/issue|failed|warning|blocked|degraded|setup/.test(text)) return "text-amber-200 border-amber-300/20 bg-amber-400/10";
   if (/unsupported|offline|unavailable/.test(text)) return "text-rose-200 border-rose-300/20 bg-rose-400/10";
-  return "text-white/78 border-white/10 bg-white/[0.06]";
+  return "text-[color:var(--ois-ink-780)] border-[var(--ois-line-100)] bg-[var(--ois-wash-60)]";
 }
 
 function registryEntryFor(serviceKey: ServiceKey, registry: HomeServiceRegistry | null) {
@@ -121,7 +121,7 @@ function residentState(entry: any, account?: ServiceAccount | null) {
   const provisioned = String(entry?.provisioning_status || "").toLowerCase() === "provisioned" || Boolean(account?.linked || entry?.linked || account?.identifier || account?.meter_number || account?.account_number || entry?.meter_id || entry?.account_id);
   const available = String(entry?.transaction_availability || "").toLowerCase();
   const provider = String(entry?.provider_status || "").toLowerCase();
-  if (!provisioned) return { label: "Not connected", tone: "text-white/62 border-white/10 bg-white/[0.05]" };
+  if (!provisioned) return { label: "Not connected", tone: "text-[color:var(--ois-ink-620)] border-[var(--ois-line-100)] bg-[var(--ois-wash-50)]" };
   if (available === "available") return { label: "Active", tone: "text-emerald-200 border-emerald-300/20 bg-emerald-400/10" };
   if (provider === "unavailable" || available === "temporarily_unavailable") return { label: "Connected", tone: "text-sky-200 border-sky-300/20 bg-sky-400/10" };
   return { label: "Connected", tone: "text-sky-200 border-sky-300/20 bg-sky-400/10" };
@@ -129,9 +129,9 @@ function residentState(entry: any, account?: ServiceAccount | null) {
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-white/8 bg-white/[0.03] px-3 py-2.5">
-      <div className="text-[10px] uppercase tracking-[0.18em] text-white/36">{label}</div>
-      <div className="mt-1 text-[13px] text-white/86">{value || "Awaiting setup"}</div>
+    <div className="rounded-2xl border border-[var(--ois-line-80)] bg-[var(--ois-wash-30)] px-3 py-2.5">
+      <div className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--ois-ink-360)]">{label}</div>
+      <div className="mt-1 text-[13px] text-[color:var(--ois-ink-860)]">{value || "Awaiting setup"}</div>
     </div>
   );
 }
@@ -260,23 +260,23 @@ function GroupedServiceCard({
   const isFees=item.key==="estate_fees";
   const [detailTab,setDetailTab]=useState<"account"|"usage"|"history">("account");
   return (
-    <article className="min-w-0 rounded-[20px] border border-white/10 bg-white/[0.035] p-4">
+    <article className="min-w-0 rounded-[20px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-4">
       <div className="flex items-start gap-3">
         <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-400/10 text-sky-200"><Icon className="h-5 w-5"/></div>
-        <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">{item.title}</h2><p className="mt-1 break-words text-xs text-white/55">{entry?.provider || "Provider not reported"}</p></div>
+        <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">{item.title}</h2><p className="mt-1 break-words text-xs text-[color:var(--ois-ink-550)]">{entry?.provider || "Provider not reported"}</p></div>
         <span className={`rounded-full border px-2 py-1 text-[10px] ${toneFor(entry?.status)}`}>{String(entry?.status || "Not reported").replaceAll("_"," ")}</span>
       </div>
-      {!isFees?<p className="mt-3 break-all text-xs text-white/75">{front.primary}</p>:null}
-      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
-        <div><p className="text-[11px] text-white/45">{isFees?"Outstanding":"Account balance"}</p><p className="mt-1 text-sm">{(isFees?entry?.outstanding:entry?.balance)==null?"Not reported":toNaira(isFees?entry.outstanding:entry.balance)}</p></div>
-        <div><p className="text-[11px] text-white/45">Last payment</p><p className="mt-1 text-sm">{entry?.last_payment_at?dateText(entry.last_payment_at):"Not reported"}</p></div>
+      {!isFees?<p className="mt-3 break-all text-xs text-[color:var(--ois-ink-750)]">{front.primary}</p>:null}
+      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--ois-line-100)] pt-3">
+        <div><p className="text-[11px] text-[color:var(--ois-ink-450)]">{isFees?"Outstanding":"Account balance"}</p><p className="mt-1 text-sm">{(isFees?entry?.outstanding:entry?.balance)==null?"Not reported":toNaira(isFees?entry.outstanding:entry.balance)}</p></div>
+        <div><p className="text-[11px] text-[color:var(--ois-ink-450)]">Last payment</p><p className="mt-1 text-sm">{entry?.last_payment_at?dateText(entry.last_payment_at):"Not reported"}</p></div>
       </div>
-      <p className="mt-3 text-xs text-white/60">Payments: <span className={actionEnabled?"text-emerald-200":"text-amber-100/80"}>{actionEnabled?"Available":statusLabel}</span></p>
+      <p className="mt-3 text-xs text-[color:var(--ois-ink-600)]">Payments: <span className={actionEnabled?"text-emerald-200":"text-amber-100/80"}>{actionEnabled?"Available":statusLabel}</span></p>
       <button type="button" onClick={()=>{setExpanded(!expanded);if(!expanded)onSelect(account?.id||null);else if(selectedAccountId===account?.id)onSelect(null);}} aria-expanded={expanded} className="mt-3 flex w-full items-center justify-between rounded-xl border border-sky-300/15 bg-sky-400/5 px-3 py-2 text-xs text-sky-200">{expanded?"Hide details":`View ${item.title.toLowerCase()}`}<FiChevronRight className={expanded?"rotate-90":""}/></button>
-      {expanded?<div className="mt-3 space-y-3 border-t border-white/10 pt-3">
+      {expanded?<div className="mt-3 space-y-3 border-t border-[var(--ois-line-100)] pt-3">
         {account?.id?<button type="button" onClick={()=>onSelect(account.id)} aria-pressed={selectedAccountId===account.id} className="text-xs text-sky-200">{selectedAccountId===account.id?"Selected for Oyi":"Ask Oyi about this service"}</button>:null}
-        <div className="flex flex-wrap gap-2">{(["account","usage","history"] as const).filter(tab=>!isFees||tab!=="usage").map(tab=><button key={tab} type="button" onClick={()=>setDetailTab(tab)} className={`rounded-full px-3 py-1 text-xs capitalize ${detailTab===tab?"bg-sky-400/15 text-sky-200":"text-white/55"}`}>{tab}</button>)}</div>
-        {detailTab==="account"?<><Field label="Account" value={front.primary}/><Field label="Tariff / plan" value={pricingRateText(entry?.pricing)||entry?.plan||"Not reported"}/>{isFees?<Field label="Due date" value={entry?.due_date||"Not reported"}/>:null}<p className="text-xs text-white/55">{actionEnabled?"Payment workflow available.":explanation}</p><button ref={actionRef} disabled={busy||!actionEnabled} type="button" onClick={onAction} className="w-full rounded-xl bg-white px-3 py-2 text-sm font-medium text-black disabled:bg-white/5 disabled:text-white/40">{item.cta}</button></>:detailTab==="usage"?<p className="text-xs text-white/55">No verified consumption readings are available in this view.</p>:<p className="text-xs text-white/55">{latestPayment?`Latest recorded activity: ${toNaira(latestPayment.amount)} · ${dateText(latestPayment.created_at)} · ${latestPayment.status}`:"No service activity recorded."}</p>}
+        <div className="flex flex-wrap gap-2">{(["account","usage","history"] as const).filter(tab=>!isFees||tab!=="usage").map(tab=><button key={tab} type="button" onClick={()=>setDetailTab(tab)} className={`rounded-full px-3 py-1 text-xs capitalize ${detailTab===tab?"bg-sky-400/15 text-sky-200":"text-[color:var(--ois-ink-550)]"}`}>{tab}</button>)}</div>
+        {detailTab==="account"?<><Field label="Account" value={front.primary}/><Field label="Tariff / plan" value={pricingRateText(entry?.pricing)||entry?.plan||"Not reported"}/>{isFees?<Field label="Due date" value={entry?.due_date||"Not reported"}/>:null}<p className="text-xs text-[color:var(--ois-ink-550)]">{actionEnabled?"Payment workflow available.":explanation}</p><button ref={actionRef} disabled={busy||!actionEnabled} type="button" onClick={onAction} className="w-full rounded-xl bg-white px-3 py-2 text-sm font-medium text-black disabled:bg-[var(--ois-wash-50)] disabled:text-[color:var(--ois-ink-400)]">{item.cta}</button></>:detailTab==="usage"?<p className="text-xs text-[color:var(--ois-ink-550)]">No verified consumption readings are available in this view.</p>:<p className="text-xs text-[color:var(--ois-ink-550)]">{latestPayment?`Latest recorded activity: ${toNaira(latestPayment.amount)} · ${dateText(latestPayment.created_at)} · ${latestPayment.status}`:"No service activity recorded."}</p>}
       </div>:null}
     </article>
   );
@@ -598,8 +598,8 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
           </div>
         ) : null}
         {message ? <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">{message}</div> : null}
-        {inlineNotice && !error ? <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-xs text-white/62">{inlineNotice}</div> : null}
-        <div className="px-0.5 text-[12px] font-medium text-white/46">{serviceSummary}</div>
+        {inlineNotice && !error ? <div className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-40)] px-4 py-3 text-xs text-[color:var(--ois-ink-620)]">{inlineNotice}</div> : null}
+        <div className="px-0.5 text-[12px] font-medium text-[color:var(--ois-ink-460)]">{serviceSummary}</div>
 
         <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(section === "bills" ? [] : DOMAIN_FILTERS.filter(filter => filter !== "Estate Fees")).map((filter) => (
@@ -607,7 +607,7 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
               key={filter}
               type="button"
               onClick={() => setActiveFilter(filter)}
-              className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${activeFilter === filter ? "border-white/18 bg-white/[0.09] text-white" : "border-white/[0.08] bg-white/[0.03] text-white/60"}`}
+              className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${activeFilter === filter ? "border-[var(--ois-line-180)] bg-[var(--ois-wash-90)] text-white" : "border-[var(--ois-line-80)] bg-[var(--ois-wash-30)] text-[color:var(--ois-ink-600)]"}`}
             >
               {FILTER_LABELS[filter]}
             </button>
@@ -615,7 +615,7 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
         </div>
 
         {error && !registry && !accounts.length ? (
-          <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4 text-sm text-white/60">
+          <section className="rounded-[24px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-30)] p-4 text-sm text-[color:var(--ois-ink-600)]">
             I could not load this home’s provisioned services. Your meter and account details were not treated as missing; they are temporarily unavailable.
           </section>
         ) : <div className={`grid items-start gap-3 ${section==="bills"?"grid-cols-1":"sm:grid-cols-2"}`}>
@@ -635,28 +635,28 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
               ))}
             </div>}
 
-        <section className="rounded-[20px] border border-white/[0.075] bg-white/[0.026] p-3.5">
-          <div className="text-[11px] uppercase tracking-[0.18em] text-white/36">Recent service activity</div>
+        <section className="rounded-[20px] border border-[var(--ois-line-75)] bg-[var(--ois-wash-26)] p-3.5">
+          <div className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--ois-ink-360)]">Recent service activity</div>
           <div className="mt-2.5 space-y-2">
             {history.filter(payment => section === "bills" ? ["service_charge","other_facility_fees"].includes(payment.service_key) : !["service_charge","other_facility_fees"].includes(payment.service_key)).slice(0, 8).map((payment) => (
-              <div key={payment.id} className="rounded-2xl border border-white/8 bg-black/20 px-3 py-2">
-                <div className="text-[13px] text-white/86">{payment.service_title || payment.service_key.replace(/_/g, " ")}</div>
-                <div className="mt-1 text-[12px] text-white/48">{payment.reference} • {toNaira(payment.amount)} • {dateText(payment.created_at)}</div>
+              <div key={payment.id} className="rounded-2xl border border-[var(--ois-line-80)] bg-black/20 px-3 py-2">
+                <div className="text-[13px] text-[color:var(--ois-ink-860)]">{payment.service_title || payment.service_key.replace(/_/g, " ")}</div>
+                <div className="mt-1 text-[12px] text-[color:var(--ois-ink-480)]">{payment.reference} • {toNaira(payment.amount)} • {dateText(payment.created_at)}</div>
               </div>
             ))}
-            {!history.some(payment => section === "bills" ? ["service_charge","other_facility_fees"].includes(payment.service_key) : !["service_charge","other_facility_fees"].includes(payment.service_key)) ? <div className="rounded-2xl border border-dashed border-white/10 px-3 py-3 text-sm text-white/45">No service activity has been recorded for this home yet.</div> : null}
+            {!history.some(payment => section === "bills" ? ["service_charge","other_facility_fees"].includes(payment.service_key) : !["service_charge","other_facility_fees"].includes(payment.service_key)) ? <div className="rounded-2xl border border-dashed border-[var(--ois-line-100)] px-3 py-3 text-sm text-[color:var(--ois-ink-450)]">No service activity has been recorded for this home yet.</div> : null}
           </div>
         </section>
       </div>
       {purchaseOpen ? (
         <div className="fixed inset-0 z-[160] grid place-items-center overflow-y-auto bg-black/55 px-4 py-[calc(12px+var(--sat))] pb-[calc(84px+var(--sab)+var(--kb,0px))] backdrop-blur-sm">
           <button type="button" className="absolute inset-0 z-0" aria-label="Close electricity purchase" onClick={closePurchaseDialog} />
-          <section role="dialog" aria-modal="true" aria-labelledby="electricity-purchase-title" className="relative z-10 w-full max-w-[420px] max-h-[min(620px,calc(100dvh-108px-var(--sat)-var(--sab)-var(--kb,0px)))] overflow-y-auto rounded-[26px] border border-white/10 bg-[#07111d] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+          <section role="dialog" aria-modal="true" aria-labelledby="electricity-purchase-title" className="relative z-10 w-full max-w-[420px] max-h-[min(620px,calc(100dvh-108px-var(--sat)-var(--sab)-var(--kb,0px)))] overflow-y-auto rounded-[26px] border border-[var(--ois-line-100)] bg-[#07111d] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] uppercase tracking-[0.18em] text-white/38">Electricity</div>
+                <div className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--ois-ink-380)]">Electricity</div>
                 <h2 id="electricity-purchase-title" className="mt-1 text-lg font-semibold text-white">Buy Electricity</h2>
-                <p className="mt-1 text-sm text-white/54">
+                <p className="mt-1 text-sm text-[color:var(--ois-ink-540)]">
                   {(() => {
                     const meter = purchaseQuote?.meter?.meter_id
                       ? fullIdentifier(purchaseQuote.meter.meter_id)
@@ -665,7 +665,7 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
                   })()}
                 </p>
               </div>
-              <button type="button" onClick={closePurchaseDialog} className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-white/62">Close</button>
+              <button type="button" onClick={closePurchaseDialog} className="rounded-full border border-[var(--ois-line-100)] px-3 py-1.5 text-xs text-[color:var(--ois-ink-620)]">Close</button>
             </div>
 
             {purchaseError ? <div className="mt-4 rounded-2xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-100">{purchaseError}</div> : null}
@@ -673,26 +673,26 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
             {purchaseStep === "amount" ? (
               <div className="mt-4 space-y-3">
                 <label className="block">
-                  <span className="text-xs uppercase tracking-[0.16em] text-white/36">Amount</span>
+                  <span className="text-xs uppercase tracking-[0.16em] text-[color:var(--ois-ink-360)]">Amount</span>
                   <input
                     ref={amountInputRef}
                     inputMode="decimal"
                     value={purchaseAmount}
                     onChange={(event) => setPurchaseAmount(event.target.value)}
                     placeholder="₦0"
-                    className="mt-2 h-12 w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 text-base text-white outline-none"
+                    className="mt-2 h-12 w-full rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-40)] px-4 text-base text-white outline-none"
                   />
                 </label>
                 {quickAmounts.length ? (
                   <div>
-                    <div className="mb-2 text-xs uppercase tracking-[0.16em] text-white/36">Quick amounts</div>
+                    <div className="mb-2 text-xs uppercase tracking-[0.16em] text-[color:var(--ois-ink-360)]">Quick amounts</div>
                     <div className="grid grid-cols-4 gap-2">
                       {quickAmounts.map((amount) => (
                         <button
                           key={amount}
                           type="button"
                           onClick={() => setPurchaseAmount(String(amount))}
-                          className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-2 text-[11px] font-medium text-white/72"
+                          className="rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-40)] px-2 py-2 text-[11px] font-medium text-[color:var(--ois-ink-720)]"
                         >
                           {toNaira(amount).replace(".00", "")}
                         </button>
@@ -700,7 +700,7 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
                     </div>
                   </div>
                 ) : null}
-                <div className="rounded-2xl border border-white/8 bg-white/[0.03] px-3 py-2 text-xs text-white/58">
+                <div className="rounded-2xl border border-[var(--ois-line-80)] bg-[var(--ois-wash-30)] px-3 py-2 text-xs text-[color:var(--ois-ink-580)]">
                   <div>Tariff: {electricityConfig?.unit_cost ? `${toNaira(Number(electricityConfig.unit_cost))}/${electricityConfig.unit_name || "kWh"}` : "Awaiting tariff"}</div>
                   <div className="mt-1">Estimated units: {estimatedUnits != null ? `${estimatedUnits.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${electricityConfig?.unit_name || "kWh"}` : "Enter an amount"}</div>
                 </div>
@@ -711,7 +711,7 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
             ) : null}
 
             {purchaseStep === "processing" ? (
-              <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-5 text-sm text-white/68">
+              <div className="mt-4 rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-40)] px-4 py-5 text-sm text-[color:var(--ois-ink-680)]">
                 Checking this meter and wallet…
               </div>
             ) : null}
@@ -752,13 +752,13 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
                   {purchaseResult?.message || "Electricity purchase completed."}
                 </div>
                 {purchaseResult?.receipt?.token_code ? (
-                  <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
-                    <div className="text-[10px] uppercase tracking-[0.18em] text-white/36">{purchaseResult.receipt.test_mode ? "Test token" : "Token"}</div>
+                  <div className="rounded-2xl border border-[var(--ois-line-100)] bg-black/20 p-3">
+                    <div className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--ois-ink-360)]">{purchaseResult.receipt.test_mode ? "Test token" : "Token"}</div>
                     <div className="mt-1 font-mono text-lg font-semibold tracking-[0.18em] text-white">{purchaseResult.receipt.token_code}</div>
                     {purchaseResult.receipt.test_mode ? <div className="mt-2 text-xs text-amber-100/72">This is a test token and will not vend a live meter.</div> : null}
                   </div>
                 ) : null}
-                <button type="button" onClick={closePurchaseDialog} className="h-11 w-full rounded-full border border-white/10 bg-white/[0.05] text-sm font-semibold text-white/78">
+                <button type="button" onClick={closePurchaseDialog} className="h-11 w-full rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-sm font-semibold text-[color:var(--ois-ink-780)]">
                   Done
                 </button>
               </div>
@@ -769,37 +769,37 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
       {feeDialogOpen ? (
         <div className="fixed inset-0 z-[160] grid place-items-center overflow-y-auto bg-black/55 px-4 py-[calc(12px+var(--sat))] pb-[calc(84px+var(--sab)+var(--kb,0px))] backdrop-blur-sm">
           <button type="button" className="absolute inset-0 z-0" aria-label="Close service charge payment" onClick={closeFeeDialog} />
-          <section role="dialog" aria-modal="true" aria-labelledby="service-charge-payment-title" className="relative z-10 w-full max-w-[420px] overflow-y-auto rounded-[26px] border border-white/10 bg-[#07111d] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+          <section role="dialog" aria-modal="true" aria-labelledby="service-charge-payment-title" className="relative z-10 w-full max-w-[420px] overflow-y-auto rounded-[26px] border border-[var(--ois-line-100)] bg-[#07111d] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] uppercase tracking-[0.18em] text-white/38">Estate Fees</div>
+                <div className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--ois-ink-380)]">Estate Fees</div>
                 <h2 id="service-charge-payment-title" className="mt-1 text-lg font-semibold text-white">Pay Service Charge</h2>
                 {registry?.estate_fees?.outstanding ? (
-                  <p className="mt-1 text-sm text-white/54">Outstanding {toNaira(Number(registry.estate_fees.outstanding))}</p>
+                  <p className="mt-1 text-sm text-[color:var(--ois-ink-540)]">Outstanding {toNaira(Number(registry.estate_fees.outstanding))}</p>
                 ) : null}
               </div>
-              <button type="button" onClick={closeFeeDialog} className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-white/62">Close</button>
+              <button type="button" onClick={closeFeeDialog} className="rounded-full border border-[var(--ois-line-100)] px-3 py-1.5 text-xs text-[color:var(--ois-ink-620)]">Close</button>
             </div>
 
             {feeError ? <div className="mt-4 rounded-2xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-100">{feeError}</div> : null}
 
             <div className="mt-4 space-y-3">
               <label className="block">
-                <span className="text-xs uppercase tracking-[0.16em] text-white/36">Amount</span>
+                <span className="text-xs uppercase tracking-[0.16em] text-[color:var(--ois-ink-360)]">Amount</span>
                 <input
                   ref={feeAmountInputRef}
                   inputMode="decimal"
                   value={feeAmount}
                   onChange={(event) => setFeeAmount(event.target.value.replace(/[^0-9.]/g, ""))}
                   placeholder="0.00"
-                  className="mt-2 w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-white/25"
+                  className="mt-2 w-full rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-40)] px-4 py-3 text-lg font-semibold text-white outline-none focus:border-[var(--ois-line-250)]"
                 />
               </label>
               <button
                 type="button"
                 disabled={feeBusy || !feeAmount}
                 onClick={() => void payServiceCharge()}
-                className="h-11 w-full rounded-full bg-white text-sm font-semibold text-black transition disabled:bg-white/[0.08] disabled:text-white/42"
+                className="h-11 w-full rounded-full bg-white text-sm font-semibold text-black transition disabled:bg-[var(--ois-wash-80)] disabled:text-[color:var(--ois-ink-420)]"
               >
                 {feeBusy ? "Processing..." : "Confirm Payment"}
               </button>

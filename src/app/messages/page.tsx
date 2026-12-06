@@ -435,10 +435,10 @@ function MessagesWorkspace() {
   const composerDock = view === "chat" ? (
     <div className="shrink-0 pt-2">
         {pendingAttachment ? (
-          <div className="mb-2 rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div className="mb-2 rounded-2xl border border-[var(--ois-line-100)] bg-black/20 p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="text-xs text-white/70">Attachment ready</div>
-              <button type="button" onClick={() => setPendingAttachment(null)} className="text-xs text-white/45">
+              <div className="text-xs text-[color:var(--ois-ink-700)]">Attachment ready</div>
+              <button type="button" onClick={() => setPendingAttachment(null)} className="text-xs text-[color:var(--ois-ink-450)]">
                 Remove
               </button>
             </div>
@@ -451,7 +451,7 @@ function MessagesWorkspace() {
         ) : null}
 
         <div
-          className="flex items-end gap-2 rounded-[24px] border border-white/10 bg-white/[0.035] px-2.5 py-2 backdrop-blur-xl"
+          className="flex items-end gap-2 rounded-[24px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] px-2.5 py-2 backdrop-blur-xl"
           style={{ paddingBottom: "max(8px, env(safe-area-inset-bottom))" }}
         >
           <input
@@ -465,7 +465,7 @@ function MessagesWorkspace() {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploadingMedia || sending || !contextReady}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/72 transition hover:bg-white/10"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[color:var(--ois-ink-720)] transition hover:bg-[var(--ois-wash-100)]"
             title="Attach image or video"
           >
             {uploadingMedia ? <FiRefreshCw className="animate-spin" /> : <FiPaperclip />}
@@ -485,14 +485,14 @@ function MessagesWorkspace() {
             }}
             rows={1}
             placeholder="Type a message"
-            className="min-h-[40px] max-h-32 flex-1 resize-none bg-transparent px-1 py-2 text-sm text-white outline-none placeholder:text-white/35"
+            className="min-h-[40px] max-h-32 flex-1 resize-none bg-transparent px-1 py-2 text-sm text-white outline-none placeholder:text-[color:var(--ois-ink-350)]"
           />
           <button
             type="button"
             onClick={() => void send()}
             disabled={sending || uploadingMedia || !contextReady || (!compose.trim() && !pendingAttachment)}
             className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition ${
-              sending || (!compose.trim() && !pendingAttachment) ? "bg-white/[0.05] text-white/35" : "bg-white text-black"
+              sending || (!compose.trim() && !pendingAttachment) ? "bg-[var(--ois-wash-50)] text-[color:var(--ois-ink-350)]" : "bg-white text-black"
             }`}
           >
             <FiSend className="h-4 w-4" />
@@ -505,7 +505,7 @@ function MessagesWorkspace() {
     <PhysicalWorkspaceChrome view="Messages" switchDisabled={sending||uploadingMedia||Boolean(compose.trim()||pendingAttachment)} sidebar={<nav aria-label="Messages sections"><button type="button" aria-current={view==="list"&&!showPeople?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>{selectThread(null);setView("list");setShowPeople(false);}}><Inbox size={16}/>Inbox</button><button type="button" aria-current={showPeople&&view==="list"?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>{selectThread(null);setView("list");setShowPeople(true);}}><SquarePen size={16}/>New message</button>{activeThread?<button type="button" aria-current={view==="chat"?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>setView("chat")}><MessageCircle size={16}/>{displayName(activeThread.peer)}</button>:null}</nav>}>
     <div className="oyi-security-shell"><ConsumerShell title="Messages" subtitle={subtitle} strip={strip} hideStrip disableContentScroll={view === "chat"}>
     <div className="oyi-living-page mx-auto w-full max-w-[760px] lg:max-w-[860px]">
-    {view==="list"?<div className="mb-4 hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">Your messages</h1><p className="mt-1 text-xs text-white/55">Stay connected with your household.</p></div>:null}
+    {view==="list"?<div className="mb-4 hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">Your messages</h1><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">Stay connected with your household.</p></div>:null}
 
       {err ? (
         <div className="mb-3 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
@@ -515,18 +515,18 @@ function MessagesWorkspace() {
 
       {view === "list" ? (
         <div className="space-y-1">
-          <div className="flex items-center gap-2 border-b border-white/[0.07] pb-3">
-            <FiSearch className="text-white/40" />
+          <div className="flex items-center gap-2 border-b border-[var(--ois-line-70)] pb-3">
+            <FiSearch className="text-[color:var(--ois-ink-400)]" />
             <input
               value={listQuery}
               onChange={(e) => setListQuery(e.target.value)}
               placeholder="Search messages"
-              className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/35"
+              className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-[color:var(--ois-ink-350)]"
             />
             <button
               type="button"
               onClick={() => setShowPeople((v) => !v)}
-              className="grid h-9 w-9 place-items-center rounded-full text-white/72 transition hover:bg-white/[0.06]"
+              className="grid h-9 w-9 place-items-center rounded-full text-[color:var(--ois-ink-720)] transition hover:bg-[var(--ois-wash-60)]"
               title="New message"
             >
               <FiEdit2 />
@@ -534,7 +534,7 @@ function MessagesWorkspace() {
             <button
               type="button"
               onClick={() => void boot()}
-              className="grid h-9 w-9 place-items-center rounded-full text-white/72 transition hover:bg-white/[0.06]"
+              className="grid h-9 w-9 place-items-center rounded-full text-[color:var(--ois-ink-720)] transition hover:bg-[var(--ois-wash-60)]"
               title="Refresh"
             >
               <FiRefreshCw />
@@ -542,9 +542,9 @@ function MessagesWorkspace() {
           </div>
 
           {showPeople ? (
-            <div className="rounded-2xl border border-white/10 bg-black/20 p-2">
+            <div className="rounded-2xl border border-[var(--ois-line-100)] bg-black/20 p-2">
               <div className="flex items-center gap-2 px-2">
-                <FiSearch className="text-white/45" />
+                <FiSearch className="text-[color:var(--ois-ink-450)]" />
                 <input
                   value={peopleQuery}
                   onChange={(e) => {
@@ -552,7 +552,7 @@ function MessagesWorkspace() {
                     void loadResidents(e.target.value);
                   }}
                   placeholder="Find resident"
-                  className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/35"
+                  className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-[color:var(--ois-ink-350)]"
                 />
               </div>
               <div className="mt-2 max-h-44 overflow-auto space-y-1">
@@ -561,25 +561,25 @@ function MessagesWorkspace() {
                     key={r.id}
                     type="button"
                     onClick={() => void openThreadFromResident(r.id)}
-                    className="w-full rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2 text-left"
+                    className="w-full rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] hover:bg-[var(--ois-wash-100)] px-3 py-2 text-left"
                   >
                     <div className="text-sm text-white">{displayName(r)}</div>
-                    <div className="mt-0.5 text-[11px] text-white/45">{presenceLabel(r)}</div>
+                    <div className="mt-0.5 text-[11px] text-[color:var(--ois-ink-450)]">{presenceLabel(r)}</div>
                   </button>
                 ))}
                 {filteredResidents.length === 0 ? (
-                  <div className="px-3 py-2 text-xs text-white/50">No residents found.</div>
+                  <div className="px-3 py-2 text-xs text-[color:var(--ois-ink-500)]">No residents found.</div>
                 ) : null}
               </div>
             </div>
           ) : null}
 
-          {loading ? <div className="py-4 text-xs text-white/50">Loading...</div> : null}
+          {loading ? <div className="py-4 text-xs text-[color:var(--ois-ink-500)]">Loading...</div> : null}
           {!loading && filteredThreads.length === 0 ? (
-            <div className="rounded-[20px] border border-white/[0.075] bg-white/[0.03] px-4 py-8 text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><MessageCircle size={20}/></div><h2 className="mt-3 text-sm font-semibold">No messages yet</h2><p className="mt-1 text-xs text-white/50">Start a conversation with a household member.</p><button type="button" onClick={()=>setShowPeople(true)} className="mt-4 rounded-lg border border-sky-300/30 bg-sky-900/40 px-4 py-2 text-sm">New message</button></div>
+            <div className="rounded-[20px] border border-[var(--ois-line-75)] bg-[var(--ois-wash-30)] px-4 py-8 text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><MessageCircle size={20}/></div><h2 className="mt-3 text-sm font-semibold">No messages yet</h2><p className="mt-1 text-xs text-[color:var(--ois-ink-500)]">Start a conversation with a household member.</p><button type="button" onClick={()=>setShowPeople(true)} className="mt-4 rounded-lg border border-sky-300/30 bg-sky-900/40 px-4 py-2 text-sm">New message</button></div>
           ) : null}
 
-          <div className="divide-y divide-white/[0.06]">
+          <div className="divide-y divide-[var(--ois-line-60)]">
             {filteredThreads.map((t) => (
               <button
                 key={t.id}
@@ -588,20 +588,20 @@ function MessagesWorkspace() {
                   selectThread(t);
                   setView("chat");
                 }}
-                className="flex w-full items-center gap-3 py-3 text-left transition hover:bg-white/[0.03]"
+                className="flex w-full items-center gap-3 py-3 text-left transition hover:bg-[var(--ois-wash-30)]"
               >
-                <div className="h-9 w-9 shrink-0 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-white/90 text-sm">
+                <div className="h-9 w-9 shrink-0 rounded-full bg-[var(--ois-wash-100)] border border-[var(--ois-line-100)] flex items-center justify-center text-[color:var(--ois-ink-900)] text-sm">
                   {initials(t.peer)}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="text-sm text-white font-medium truncate">{displayName(t.peer)}</div>
-                      <div className="text-[11px] text-white/40">{presenceLabel(t.peer)}</div>
+                      <div className="text-[11px] text-[color:var(--ois-ink-400)]">{presenceLabel(t.peer)}</div>
                     </div>
-                    <div className="text-[10px] text-white/45 shrink-0">{shortTime(t.last_message_at)}</div>
+                    <div className="text-[10px] text-[color:var(--ois-ink-450)] shrink-0">{shortTime(t.last_message_at)}</div>
                   </div>
-                  <div className="mt-0.5 text-xs text-white/55 truncate">
+                  <div className="mt-0.5 text-xs text-[color:var(--ois-ink-550)] truncate">
                     {t.last_message?.body || "Start conversation"}
                   </div>
                 </div>
@@ -625,21 +625,21 @@ function MessagesWorkspace() {
                 : "calc(100dvh - 240px - var(--sat) - var(--sab) - 112px)",
           }}
         >
-          <div className="flex items-center gap-3 border-b border-white/[0.07] pb-3">
+          <div className="flex items-center gap-3 border-b border-[var(--ois-line-70)] pb-3">
             <button
               type="button"
               onClick={() => { selectThread(null); setView("list"); }}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/72 transition hover:bg-white/[0.06]"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[color:var(--ois-ink-720)] transition hover:bg-[var(--ois-wash-60)]"
               aria-label="Back"
             >
               <FiChevronLeft />
             </button>
-            <div className="h-8 w-8 shrink-0 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-white/90 text-sm">
+            <div className="h-8 w-8 shrink-0 rounded-full bg-[var(--ois-wash-100)] border border-[var(--ois-line-100)] flex items-center justify-center text-[color:var(--ois-ink-900)] text-sm">
               {initials(activeThread?.peer)}
             </div>
             <div className="min-w-0">
               <div className="text-sm text-white font-semibold truncate">{displayName(activeThread?.peer)}</div>
-              <div className="text-[11px] text-white/45">{presenceLabel(activeThread?.peer)}</div>
+              <div className="text-[11px] text-[color:var(--ois-ink-450)]">{presenceLabel(activeThread?.peer)}</div>
             </div>
           </div>
 
@@ -649,7 +649,7 @@ function MessagesWorkspace() {
             style={{ minHeight: 0, paddingBottom: "28px", WebkitOverflowScrolling: "touch" }}
           >
             {messages.length === 0 ? (
-              <div className="py-8 text-center text-xs text-white/45">No messages yet.</div>
+              <div className="py-8 text-center text-xs text-[color:var(--ois-ink-450)]">No messages yet.</div>
             ) : (
               messages.map((m) => {
                 const mine = String(m.sender_id || "") === myId;
@@ -658,7 +658,7 @@ function MessagesWorkspace() {
                 return (
                   <div key={m.id} className={`flex items-end gap-2 ${mine ? "justify-end" : "justify-start"}`}>
                     {!mine ? (
-                      <div className="mb-1 h-8 w-8 shrink-0 rounded-full border border-white/10 bg-white/10 text-[11px] font-semibold text-white/80 flex items-center justify-center">
+                      <div className="mb-1 h-8 w-8 shrink-0 rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-100)] text-[11px] font-semibold text-[color:var(--ois-ink-800)] flex items-center justify-center">
                         {initials(activeThread?.peer)}
                       </div>
                     ) : null}
@@ -666,11 +666,11 @@ function MessagesWorkspace() {
                       className={`max-w-[82%] rounded-[24px] px-3.5 py-2.5 shadow-[0_12px_28px_rgba(0,0,0,0.18)] ${
                         mine
                           ? "bg-sky-500/15 text-sky-50 border border-sky-400/20 rounded-br-[8px]"
-                          : "bg-black/30 text-white border border-white/10 rounded-bl-[8px]"
+                          : "bg-black/30 text-white border border-[var(--ois-line-100)] rounded-bl-[8px]"
                       }`}
                     >
                       {media ? (
-                        <div className="mb-2 overflow-hidden rounded-2xl border border-white/10 bg-black/30">
+                        <div className="mb-2 overflow-hidden rounded-2xl border border-[var(--ois-line-100)] bg-black/30">
                           {media.type === "video" ? (
                             <video src={media.url} controls className="max-h-72 w-full bg-black object-cover" />
                           ) : (
@@ -679,7 +679,7 @@ function MessagesWorkspace() {
                         </div>
                       ) : null}
                       {m.body ? <div className="text-sm whitespace-pre-wrap break-words">{m.body}</div> : null}
-                      <div className={`mt-1.5 flex items-center gap-1 text-[10px] ${mine ? "justify-end text-sky-100/65" : "justify-end text-white/45"}`}>
+                      <div className={`mt-1.5 flex items-center gap-1 text-[10px] ${mine ? "justify-end text-sky-100/65" : "justify-end text-[color:var(--ois-ink-450)]"}`}>
                         <span>{shortTime(m.created_at)}</span>
                         {mine ? (
                           readByPeer ? (
@@ -688,7 +688,7 @@ function MessagesWorkspace() {
                               <FiCheck className="h-3 w-3 -ml-1" />
                             </span>
                           ) : (
-                            <FiCheck className="h-3 w-3 text-white/55" />
+                            <FiCheck className="h-3 w-3 text-[color:var(--ois-ink-550)]" />
                           )
                         ) : null}
                       </div>

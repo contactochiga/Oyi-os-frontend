@@ -459,40 +459,40 @@ export default function CommunityPage() {
     <PhysicalWorkspaceChrome view="Community" switchDisabled={posting||uploading||liveComposerOpen||Boolean(draft.trim()||attachments.length)} sidebar={<nav aria-label="Community sections">{TABS.filter(item=>item.key!=="urgent").map(({key,label,icon:Icon})=><button type="button" className="oyi-security-section-link flex items-center gap-2" key={key} aria-current={tab===key?"page":undefined} onClick={()=>{setTab(key);setOpenPost(null);}}><Icon size={16}/>{label}</button>)}</nav>}>
     <div className="oyi-security-shell"><ConsumerShell title="Community" subtitle={subtitle} strip={strip} hideStrip>
       <div className="oyi-living-page mx-auto w-full max-w-[760px] space-y-4 pb-8 lg:max-w-[860px]">
-      <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{tab==="all"?"Your community":TABS.find(item=>item.key===tab)?.label}</h1><p className="mt-1 text-xs text-white/55">Stay connected with {estateName}.</p></div>
-      {tab==="all"&&contextReady?<div className="grid grid-cols-3 gap-2">{(["announcements","discussions","events"] as const).map(key=><button key={key} onClick={()=>{setTab(key);setOpenPost(null);}} className="rounded-xl border border-white/10 bg-[var(--ois-module-card)] p-3 text-left"><span className="block text-lg">{loading||err?"—":counts[key]+(key==="announcements"?counts.urgent:0)}</span><span className="text-xs text-white/60">{TABS.find(item=>item.key===key)?.label}</span></button>)}</div>:null}
+      <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{tab==="all"?"Your community":TABS.find(item=>item.key===tab)?.label}</h1><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">Stay connected with {estateName}.</p></div>
+      {tab==="all"&&contextReady?<div className="grid grid-cols-3 gap-2">{(["announcements","discussions","events"] as const).map(key=><button key={key} onClick={()=>{setTab(key);setOpenPost(null);}} className="rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-module-card)] p-3 text-left"><span className="block text-lg">{loading||err?"—":counts[key]+(key==="announcements"?counts.urgent:0)}</span><span className="text-xs text-[color:var(--ois-ink-600)]">{TABS.find(item=>item.key===key)?.label}</span></button>)}</div>:null}
             {canPost && ["all","discussions","questions","media"].includes(tab) && !composeOpen?<button type="button" onClick={()=>setComposeOpen(true)} className="rounded-lg border border-sky-300/30 bg-sky-900/40 px-4 py-2 text-sm">+ Create post</button>:null}
-            {tab==="live"&&canBroadcast?<button type="button" onClick={()=>setLiveComposerOpen(true)} className="rounded-lg border border-white/15 px-4 py-2 text-sm">Start live broadcast</button>:null}
+            {tab==="live"&&canBroadcast?<button type="button" onClick={()=>setLiveComposerOpen(true)} className="rounded-lg border border-[var(--ois-line-150)] px-4 py-2 text-sm">Start live broadcast</button>:null}
             {canPost && composeOpen && ["all","discussions","questions","media"].includes(tab) ? (
-              <section className="rounded-[21px] border border-white/[0.075] bg-white/[0.03] p-3 shadow-[0_14px_42px_rgba(0,0,0,0.22)] backdrop-blur-xl">
+              <section className="rounded-[21px] border border-[var(--ois-line-75)] bg-[var(--ois-wash-30)] p-3 shadow-[0_14px_42px_rgba(0,0,0,0.22)] backdrop-blur-xl">
                 <textarea
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
                   placeholder={`Share a quiet update with ${estateName}...`}
                   rows={2}
-                  className="w-full resize-none bg-transparent px-0.5 py-1 text-[14px] leading-6 text-white outline-none placeholder:text-white/38"
+                  className="w-full resize-none bg-transparent px-0.5 py-1 text-[14px] leading-6 text-white outline-none placeholder:text-[color:var(--ois-ink-380)]"
                 />
                 {attachments.length ? (
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {attachments.map((item) => (
-                      <div key={item.id} className="relative overflow-hidden rounded-[16px] border border-white/[0.08] bg-black/30">
+                      <div key={item.id} className="relative overflow-hidden rounded-[16px] border border-[var(--ois-line-80)] bg-black/30">
                         {item.type === "video" ? <video src={item.previewUrl||item.url} className="h-20 w-full object-cover" muted playsInline /> : <img src={item.previewUrl||item.url} alt={item.name || "community media"} className="h-20 w-full object-cover" />}
-                        <button type="button" onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== item.id))} className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[9px] text-white/80">Remove</button>
+                        <button type="button" onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== item.id))} className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[9px] text-[color:var(--ois-ink-800)]">Remove</button>
                       </div>
                     ))}
                   </div>
                 ) : null}
                 <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(event) => void pickMedia("image", event.target.files)} />
                 <input ref={videoInputRef} type="file" accept="video/*" multiple className="hidden" onChange={(event) => void pickMedia("video", event.target.files)} />
-                <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/[0.055] pt-2">
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--ois-line-55)] pt-2">
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => imageInputRef.current?.click()} disabled={uploading} className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.08] bg-white/[0.045] text-white/72"><ImagePlus className="h-4 w-4" /></button>
-                    <button type="button" onClick={() => videoInputRef.current?.click()} disabled={uploading} className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.08] bg-white/[0.045] text-white/72"><Video className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => imageInputRef.current?.click()} disabled={uploading} className="grid h-9 w-9 place-items-center rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] text-[color:var(--ois-ink-720)]"><ImagePlus className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => videoInputRef.current?.click()} disabled={uploading} className="grid h-9 w-9 place-items-center rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] text-[color:var(--ois-ink-720)]"><Video className="h-4 w-4" /></button>
                     {canBroadcast ? <button type="button" onClick={() => setLiveComposerOpen(true)} className="grid h-9 w-9 place-items-center rounded-full border border-red-300/12 bg-red-400/10 text-red-100" aria-label="Start live broadcast"><RadioTower className="h-4 w-4" /></button> : null}
                   </div>
                   <div className="flex items-center gap-2">
                     {draft.trim() || attachments.length ? (
-                      <button type="button" onClick={() => { setDraft(""); setAttachments([]); setComposeOpen(false); }} className="rounded-full px-3 py-2 text-[12px] text-white/50">Clear</button>
+                      <button type="button" onClick={() => { setDraft(""); setAttachments([]); setComposeOpen(false); }} className="rounded-full px-3 py-2 text-[12px] text-[color:var(--ois-ink-500)]">Clear</button>
                     ) : null}
                     <button type="button" onClick={createPost} disabled={posting || uploading || (!draft.trim() && !attachments.length)} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-black disabled:opacity-50">
                       {posting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -509,10 +509,10 @@ export default function CommunityPage() {
               {TABS.filter(item=>item.key!=="urgent").map(({ key, label, icon: Icon }) => {
                 const active = tab === key;
                 return (
-                  <button key={key} type="button" onClick={() => {setTab(key);setOpenPost(null);}} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition", active ? "border-blue-400/70 bg-blue-500/12 text-sky-200 shadow-[0_0_16px_rgba(0,122,255,0.16)]" : "border-white/[0.075] bg-white/[0.025] text-white/64") }>
+                  <button key={key} type="button" onClick={() => {setTab(key);setOpenPost(null);}} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition", active ? "border-blue-400/70 bg-blue-500/12 text-sky-200 shadow-[0_0_16px_rgba(0,122,255,0.16)]" : "border-[var(--ois-line-75)] bg-[var(--ois-wash-25)] text-[color:var(--ois-ink-640)]") }>
                     <Icon className="h-3.5 w-3.5" />
                     {label}
-                    {counts[key] ? <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]", key === "urgent" ? "bg-red-300/18 text-red-100" : "bg-white/[0.06] text-white/56")}>{counts[key] > 9 ? "9+" : counts[key]}</span> : null}
+                    {counts[key] ? <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]", key === "urgent" ? "bg-red-300/18 text-red-100" : "bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-560)]")}>{counts[key] > 9 ? "9+" : counts[key]}</span> : null}
                   </button>
                 );
               })}
@@ -524,14 +524,14 @@ export default function CommunityPage() {
 
             <section className="space-y-3">
               <div className="flex items-center justify-between px-1">
-                <div className="text-[10px] uppercase tracking-[0.24em] text-white/42">{tab === "all" ? "Latest posts" : TABS.find((item) => item.key === tab)?.label}</div>
+                <div className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--ois-ink-420)]">{tab === "all" ? "Latest posts" : TABS.find((item) => item.key === tab)?.label}</div>
                 <button type="button" onClick={() => void load()} className="text-[11px] font-medium text-sky-300/76">Refresh</button>
               </div>
 
               {contextReady&&(tab==="events"||tab==="neighbours")?<CommunityParticipation key={scopeKey+":"+tab} estateId={estateId} mode={tab}/>:!contextReady ? (
                 <EmptyState title="Community unavailable" body="Join an estate to receive updates, alerts and community notices." />
               ) : loading ? (
-                <div className="rounded-[20px] border border-white/[0.065] bg-white/[0.03] p-4 text-[12px] text-white/54">Loading community updates...</div>
+                <div className="rounded-[20px] border border-[var(--ois-line-65)] bg-[var(--ois-wash-30)] p-4 text-[12px] text-[color:var(--ois-ink-540)]">Loading community updates...</div>
               ) : filtered.length === 0 ? (
                 <EmptyState title={tab==="events"?"No published events":tab==="live"?"No broadcasts reported":"No community updates yet."} body="Authorized community updates will appear here." />
               ) : (
@@ -551,10 +551,10 @@ export default function CommunityPage() {
 
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
-    <div className="rounded-[20px] border border-white/[0.065] bg-white/[0.03] px-4 py-5 text-center shadow-[0_18px_60px_rgba(0,0,0,0.25)] backdrop-blur-xl">
+    <div className="rounded-[20px] border border-[var(--ois-line-65)] bg-[var(--ois-wash-30)] px-4 py-5 text-center shadow-[0_18px_60px_rgba(0,0,0,0.25)] backdrop-blur-xl">
       <div className="mx-auto grid h-9 w-9 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><Bell className="h-4 w-4" /></div>
       <div className="mt-2.5 text-[14px] font-semibold text-white">{title}</div>
-      <div className="mt-1 whitespace-pre-line text-[11px] leading-5 text-white/45">{body}</div>
+      <div className="mt-1 whitespace-pre-line text-[11px] leading-5 text-[color:var(--ois-ink-450)]">{body}</div>
     </div>
   );
 }
@@ -564,19 +564,19 @@ function OfficialNoticeLane({ notices, onOpen }: { notices: Array<{ post: any; t
     <section className="rounded-[24px] border border-sky-300/14 bg-sky-400/[0.045] p-3 shadow-[0_18px_52px_rgba(0,0,0,0.28)] backdrop-blur-xl">
       <div className="mb-2 flex items-center justify-between">
         <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-100/72"><ShieldCheck className="h-3.5 w-3.5" />Official notices</div>
-        <span className="rounded-full border border-white/[0.08] bg-white/[0.035] px-2 py-0.5 text-[10px] text-white/48">{notices.length}</span>
+        <span className="rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)] px-2 py-0.5 text-[10px] text-[color:var(--ois-ink-480)]">{notices.length}</span>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {notices.map((notice) => {
           const label = categoryLabelFor(notice.post, notice.tab);
           return (
-            <button key={notice.id || notice.post?.title} type="button" onClick={() => onOpen(notice.id)} className="min-w-[235px] rounded-[19px] border border-white/[0.08] bg-black/20 p-3 text-left transition active:scale-[0.99]">
+            <button key={notice.id || notice.post?.title} type="button" onClick={() => onOpen(notice.id)} className="min-w-[235px] rounded-[19px] border border-[var(--ois-line-80)] bg-black/20 p-3 text-left transition active:scale-[0.99]">
               <div className="flex items-center gap-2">
                 <span className={cn("h-2 w-2 rounded-full", notice.tab === "urgent" ? "bg-red-300 shadow-[0_0_12px_rgba(248,113,113,0.75)]" : "bg-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.65)]")} />
-                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/42">{label}</span>
+                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--ois-ink-420)]">{label}</span>
               </div>
               <div className="mt-2 line-clamp-1 text-[13px] font-semibold text-white">{normalizeText(notice.post?.title || notice.parsed?.text || "Estate notice")}</div>
-              <div className="mt-1 line-clamp-2 text-[11px] leading-5 text-white/50">{normalizeText(notice.parsed?.text || notice.post?.body || notice.post?.content || "Tap to view details.")}</div>
+              <div className="mt-1 line-clamp-2 text-[11px] leading-5 text-[color:var(--ois-ink-500)]">{normalizeText(notice.parsed?.text || notice.post?.body || notice.post?.content || "Tap to view details.")}</div>
             </button>
           );
         })}
@@ -601,7 +601,7 @@ function CommunityCard({ data, onAskOyi, featured, open, comments, commentDraft,
   const attachments = Array.isArray(parsed.attachments) ? parsed.attachments : [];
 
   return (
-    <article className={cn("rounded-[24px] border bg-white/[0.035] p-4 shadow-[0_16px_48px_rgba(0,0,0,0.24)] backdrop-blur-xl", featured || isOfficial ? "border-sky-300/18" : "border-white/[0.075]") }>
+    <article className={cn("rounded-[24px] border bg-[var(--ois-wash-35)] p-4 shadow-[0_16px_48px_rgba(0,0,0,0.24)] backdrop-blur-xl", featured || isOfficial ? "border-sky-300/18" : "border-[var(--ois-line-75)]") }>
       <div className="flex items-start gap-3">
         <div className={cn("grid h-11 w-11 shrink-0 place-items-center overflow-hidden border", isOfficial ? "rounded-[16px] border-sky-300/18 bg-sky-400/12 text-sky-100 shadow-[0_0_22px_rgba(56,189,248,0.16)]" : `rounded-full ${tone.ring}`)}>
           {!isOfficial && authorAvatar ? <img src={authorAvatar} alt={author} className="h-full w-full object-cover" /> : isOfficial ? <Icon className="h-4 w-4" /> : <span className="text-[12px] font-semibold">{initialsFor(author)}</span>}
@@ -612,7 +612,7 @@ function CommunityCard({ data, onAskOyi, featured, open, comments, commentDraft,
             {featured ? <span className="rounded-full border border-sky-300/16 bg-sky-400/10 px-1.5 py-0.5 text-[9px] text-sky-200">Pinned</span> : null}
             {tab === "urgent" ? <span className="rounded-full border border-red-300/18 bg-red-500/12 px-1.5 py-0.5 text-[9px] text-red-100">Urgent</span> : null}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-white/42">
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-[color:var(--ois-ink-420)]">
             <span className={cn(isOfficial && "font-semibold text-sky-100/84")}>{official?.label || author}</span>
             {!isOfficial && <span>Resident</span>}
             <span>•</span>
@@ -622,14 +622,14 @@ function CommunityCard({ data, onAskOyi, featured, open, comments, commentDraft,
         <button type="button" onClick={onAskOyi} aria-pressed={open} className="shrink-0 rounded-lg border border-sky-300/20 px-2 py-1 text-[11px] text-sky-200">{open?"Selected for Oyi":"Ask Oyi"}</button>
       </div>
 
-      {body && body !== title ? <p className="mt-3 whitespace-pre-line text-[13.5px] leading-6 text-white/68">{body}</p> : null}
+      {body && body !== title ? <p className="mt-3 whitespace-pre-line text-[13.5px] leading-6 text-[color:var(--ois-ink-680)]">{body}</p> : null}
 
       {attachments.length ? (
-        <div className={cn("mx-[-16px] mt-4 grid overflow-hidden border-y border-white/[0.08] bg-black/30", attachments.length === 1 ? "grid-cols-1" : "grid-cols-2 gap-px")}>
+        <div className={cn("mx-[-16px] mt-4 grid overflow-hidden border-y border-[var(--ois-line-80)] bg-black/30", attachments.length === 1 ? "grid-cols-1" : "grid-cols-2 gap-px")}>
           {attachments.slice(0, 4).map((item: PostAttachment, index: number) => item.type === "video" ? (
             <div key={item.id} className="relative">
               <CommunityAttachment postId={id} index={index} type="video" name={item.name} className={cn("w-full bg-black object-cover", attachments.length === 1 ? "max-h-[390px] min-h-[230px]" : "h-40", index === 0 && attachments.length === 3 && "row-span-2 h-full")} />
-              <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-2 py-1 text-[10px] font-medium text-white/80 backdrop-blur"><Video className="h-3 w-3" /> Video</span>
+              <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--ois-line-150)] bg-black/50 px-2 py-1 text-[10px] font-medium text-[color:var(--ois-ink-800)] backdrop-blur"><Video className="h-3 w-3" /> Video</span>
             </div>
           ) : (
             <CommunityAttachment key={item.id} postId={id} index={index} type="image" name={item.name} className={cn("w-full object-cover", attachments.length === 1 ? "max-h-[390px] min-h-[230px]" : "h-40", index === 0 && attachments.length === 3 && "row-span-2 h-full")} />
@@ -639,20 +639,20 @@ function CommunityCard({ data, onAskOyi, featured, open, comments, commentDraft,
 
       {isInternalLive ? <div className="mt-3"><LiveSessionPlayer postId={id} userId={userId || null} userName={author} isLive={isLive} initialViewerCount={Number(liveSession?.viewer_count || 0)} hasGuest={Boolean(liveSession?.has_guest)} /></div> : null}
 
-      <div className="mt-3 flex items-center justify-between border-t border-white/[0.055] pt-3">
+      <div className="mt-3 flex items-center justify-between border-t border-[var(--ois-line-55)] pt-3">
         <span className={cn("rounded-full border px-2 py-0.5 text-[9.5px] capitalize", tone.chip)}>{categoryLabelFor(post, tab)}</span>
-        <div className="flex items-center gap-1.5 text-[11px] text-white/52">
-          <button type="button" onClick={() => onLike(id)} disabled={!canWrite || busy || !id} className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition hover:bg-white/[0.055]"><ThumbsUp className="h-3.5 w-3.5" />{likeCount}</button>
-          <button type="button" onClick={() => onToggleComments(id)} disabled={!id} className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition hover:bg-white/[0.055]"><MessageCircle className="h-3.5 w-3.5" />{commentCount}</button>
+        <div className="flex items-center gap-1.5 text-[11px] text-[color:var(--ois-ink-520)]">
+          <button type="button" onClick={() => onLike(id)} disabled={!canWrite || busy || !id} className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition hover:bg-[var(--ois-wash-55)]"><ThumbsUp className="h-3.5 w-3.5" />{likeCount}</button>
+          <button type="button" onClick={() => onToggleComments(id)} disabled={!id} className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition hover:bg-[var(--ois-wash-55)]"><MessageCircle className="h-3.5 w-3.5" />{commentCount}</button>
           <ChevronRight className={cn("h-4 w-4 transition", open && "rotate-90")} />
         </div>
       </div>
 
       {open ? (
-        <div className="mt-3 rounded-[18px] border border-white/[0.07] bg-black/20 p-3">
-          {comments.length ? <div className="mb-3 max-h-48 space-y-2 overflow-auto pr-1">{comments.map((comment: any) => <div key={String(comment.id)} className="rounded-[15px] bg-white/[0.035] px-3 py-2.5"><div className="text-[11px] font-medium text-white/76">{comment.author_name || "Resident"}</div><div className="mt-1 text-[12px] leading-5 text-white/60">{comment.content}</div></div>)}</div> : <div className="mb-3 text-[12px] text-white/40">No comments yet.</div>}
+        <div className="mt-3 rounded-[18px] border border-[var(--ois-line-70)] bg-black/20 p-3">
+          {comments.length ? <div className="mb-3 max-h-48 space-y-2 overflow-auto pr-1">{comments.map((comment: any) => <div key={String(comment.id)} className="rounded-[15px] bg-[var(--ois-wash-35)] px-3 py-2.5"><div className="text-[11px] font-medium text-[color:var(--ois-ink-760)]">{comment.author_name || "Resident"}</div><div className="mt-1 text-[12px] leading-5 text-[color:var(--ois-ink-600)]">{comment.content}</div></div>)}</div> : <div className="mb-3 text-[12px] text-[color:var(--ois-ink-400)]">No comments yet.</div>}
           <div className="flex items-center gap-2">
-            <input disabled={!canWrite} value={commentDraft} onChange={(event) => onCommentDraft(event.target.value)} placeholder="Write a calm reply..." className="h-9 min-w-0 flex-1 rounded-full border border-white/[0.08] bg-white/[0.035] px-3.5 text-[12px] text-white outline-none placeholder:text-white/32" />
+            <input disabled={!canWrite} value={commentDraft} onChange={(event) => onCommentDraft(event.target.value)} placeholder="Write a calm reply..." className="h-9 min-w-0 flex-1 rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)] px-3.5 text-[12px] text-white outline-none placeholder:text-[color:var(--ois-ink-320)]" />
             <button type="button" onClick={onSendComment} disabled={!canWrite || busy || !commentDraft.trim()} className="grid h-9 w-9 place-items-center rounded-full bg-white text-black disabled:opacity-50"><Send className="h-4 w-4" /></button>
           </div>
         </div>

@@ -1549,7 +1549,7 @@ export default function DeviceClient() {
               <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-white">Devices</h1>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <div className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.028] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl"><MessagesInboxButton /></div>
+              <div className="grid h-10 w-10 place-items-center rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-28)] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl"><MessagesInboxButton /></div>
             </div>
           </div>
         </div>
@@ -1563,7 +1563,7 @@ export default function DeviceClient() {
               <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {CATEGORIES.map((item) => {
                   const active = category === item.key;
-                  return <button key={item.key} type="button" onClick={() => { setCategory(item.key); }} className={cn("shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition active:scale-[0.98]", active ? "border-sky-400/70 bg-sky-400/10 text-sky-200 shadow-[0_0_20px_rgba(0,132,255,0.18)]" : "border-white/[0.075] bg-white/[0.025] text-white/62 hover:bg-white/[0.05]")}>{item.label}</button>;
+                  return <button key={item.key} type="button" onClick={() => { setCategory(item.key); }} className={cn("shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition active:scale-[0.98]", active ? "border-sky-400/70 bg-sky-400/10 text-sky-200 shadow-[0_0_20px_rgba(0,132,255,0.18)]" : "border-[var(--ois-line-75)] bg-[var(--ois-wash-25)] text-[color:var(--ois-ink-620)] hover:bg-[var(--ois-wash-50)]")}>{item.label}</button>;
                 })}
               </div>
               <button type="button" onClick={()=>router.push("/settings/devices?add=device")} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs font-medium text-sky-100 shadow-[0_0_18px_rgba(0,132,255,0.14)] active:scale-[0.98]">
@@ -1587,14 +1587,14 @@ export default function DeviceClient() {
                   <button type="button" onClick={() => router.push("/settings/devices")} className="text-xs text-sky-200/76">Edit favorites</button>
                 ) : null}
               </div>
-              <label className="oyi-device-search flex h-11 items-center gap-2 rounded-full border border-white/[0.075] bg-white/[0.035] px-4 text-white/70 shadow-[0_12px_34px_rgba(0,0,0,0.24)] backdrop-blur-2xl focus-within:border-sky-300/25 focus-within:bg-sky-400/[0.045]">
-                <Search className="h-4 w-4 text-white/36" />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search devices" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/34" />
+              <label className="oyi-device-search flex h-11 items-center gap-2 rounded-full border border-[var(--ois-line-75)] bg-[var(--ois-wash-35)] px-4 text-[color:var(--ois-ink-700)] shadow-[0_12px_34px_rgba(0,0,0,0.24)] backdrop-blur-2xl focus-within:border-sky-300/25 focus-within:bg-sky-400/[0.045]">
+                <Search className="h-4 w-4 text-[color:var(--ois-ink-360)]" />
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search devices" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-[color:var(--ois-ink-340)]" />
               </label>
 
-              <div data-device-view={desktopView} className="oyi-device-list mt-3 overflow-hidden rounded-[24px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl">
-                {loading && !filtered.length ? <div className="px-4 py-5 text-sm text-white/50">Loading devices…</div> : null}
-                {!loading && !filtered.length ? <div className="px-4 py-5 text-sm text-white/50">{category === "favorites" ? "No favorite devices yet." : "No devices available."}</div> : null}
+              <div data-device-view={desktopView} className="oyi-device-list mt-3 overflow-hidden rounded-[24px] border border-[var(--ois-line-70)] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl">
+                {loading && !filtered.length ? <div className="px-4 py-5 text-sm text-[color:var(--ois-ink-500)]">Loading devices…</div> : null}
+                {!loading && !filtered.length ? <div className="px-4 py-5 text-sm text-[color:var(--ois-ink-500)]">{category === "favorites" ? "No favorite devices yet." : "No devices available."}</div> : null}
                 {filtered.map((device, index) => <DeviceRow key={String(pickDbId(device) || pickExternalId(device) || pickName(device))} device={device} state={stateMap[String(pickDbId(device))] || {}} runtime={runtimeMap[String(pickDbId(device))] || null} busy={busyId === String(pickDbId(device))} bordered={index > 0} onOpen={openDevice} onPower={toggleMasterPower} />)}
               </div>
             </section>
@@ -1619,16 +1619,16 @@ function DeviceRow({ device, state, runtime, busy, bordered, onOpen, onPower }: 
   const contract = normalizeRuntimeContract(device, { ...(runtime || {}), state });
   const secondary = runtimeActivitySummary(device, contract, contract.canonical_state?.secondaryState?.label || pickRoomName(device, contract) || "Unassigned");
   return (
-    <div className={cn("oyi-device-row flex w-full items-center gap-3 px-3.5 py-3 transition hover:bg-white/[0.035]", bordered && "border-t border-white/[0.055]")}>
+    <div className={cn("oyi-device-row flex w-full items-center gap-3 px-3.5 py-3 transition hover:bg-[var(--ois-wash-35)]", bordered && "border-t border-[var(--ois-line-55)]")}>
       <button type="button" onClick={() => onOpen(device)} className="oyi-device-open flex min-w-0 flex-1 items-center gap-3 text-left">
         <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full border", iconTone(device, runtime))}><Icon className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14px] font-semibold tracking-[-0.025em] text-white">{pickName(device)}</span>
-          <span className="oyi-device-secondary mt-0.5 block truncate text-xs text-white/44">{secondary}</span><span className="oyi-device-location mt-0.5 truncate text-xs text-white/44">{pickRoomName(device, contract) || "Unassigned"}</span>
+          <span className="oyi-device-secondary mt-0.5 block truncate text-xs text-[color:var(--ois-ink-440)]">{secondary}</span><span className="oyi-device-location mt-0.5 truncate text-xs text-[color:var(--ois-ink-440)]">{pickRoomName(device, contract) || "Unassigned"}</span>
         </span>
       </button>
-      <span className="oyi-device-state shrink-0 text-right text-[13px] font-medium text-white/72">{stateText}</span>
-      {simple ? <button type="button" disabled={busy} onClick={() => void onPower(device)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.05] text-white/60" aria-label={`Toggle ${pickName(device)}`}><Power className="h-4 w-4" /></button> : <ChevronRight className="h-4 w-4 shrink-0 text-white/32" />}
+      <span className="oyi-device-state shrink-0 text-right text-[13px] font-medium text-[color:var(--ois-ink-720)]">{stateText}</span>
+      {simple ? <button type="button" disabled={busy} onClick={() => void onPower(device)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-[color:var(--ois-ink-600)]" aria-label={`Toggle ${pickName(device)}`}><Power className="h-4 w-4" /></button> : <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--ois-ink-320)]" />}
     </div>
   );
 }
@@ -1643,7 +1643,7 @@ function AttentionRow({ device, runtime, reason }: { device: AnyDevice; runtime?
 }
 
 function AmbientEmpty({ title, body, className }: { title: string; body: string; className?: string }) {
-  return <div className={cn("rounded-[22px] border border-white/[0.07] bg-white/[0.025] p-4 text-sm text-white/54", className)}><div className="font-medium text-white/74">{title}</div><div className="mt-1 text-xs text-white/42">{body}</div></div>;
+  return <div className={cn("rounded-[22px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-25)] p-4 text-sm text-[color:var(--ois-ink-540)]", className)}><div className="font-medium text-[color:var(--ois-ink-740)]">{title}</div><div className="mt-1 text-xs text-[color:var(--ois-ink-420)]">{body}</div></div>;
 }
 
 function DeviceModalRouter({ device, state, runtime, switchCommands, busy, awareness, recommendation, onClose, onToggleGang, onPower, onCommand, onTool, onCreateScene, onCreateAutomation, onBindIrAppliance }: { device: AnyDevice; state: any; runtime?: Partial<DeviceRuntimeContract> | null; switchCommands?: Record<string, SwitchChannelCommandState>; busy: boolean; awareness?: Record<string, any> | null; recommendation?: Record<string, any> | null; onClose: () => void; onToggleGang: (device: AnyDevice, gangIndex: number, next: boolean) => void; onPower: (device: AnyDevice) => void; onCommand: (device: AnyDevice, command: Record<string, any>, optimisticPatch?: Record<string, any>) => Promise<void>; onTool: (kind: DeviceTool, device: AnyDevice) => void; onCreateScene: (device: AnyDevice) => void; onCreateAutomation: (device: AnyDevice) => void; onBindIrAppliance: (device: AnyDevice, profile: IrProfile) => void }) {
@@ -2314,20 +2314,20 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     <div className="oyi-device-detail-overlay fixed inset-0 z-[120]">
       <div className="absolute inset-0 bg-black/65 backdrop-blur-md" onClick={onClose} />
       <div className="oyi-device-detail-position absolute inset-x-0 bottom-0 px-4 pb-[calc(10px+var(--sab))]">
-        <section className="oyi-device-detail-panel mx-auto flex max-h-[min(88dvh,720px)] max-w-[430px] flex-col overflow-hidden rounded-[30px] border border-white/[0.08] bg-[var(--ois-module-dialog)]/96 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
-          <div className="oyi-device-detail-handle flex shrink-0 justify-center pt-3"><div className="h-1 w-10 rounded-full bg-white/18" /></div>
+        <section className="oyi-device-detail-panel mx-auto flex max-h-[min(88dvh,720px)] max-w-[430px] flex-col overflow-hidden rounded-[30px] border border-[var(--ois-line-80)] bg-[var(--ois-module-dialog)]/96 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
+          <div className="oyi-device-detail-handle flex shrink-0 justify-center pt-3"><div className="h-1 w-10 rounded-full bg-[var(--ois-wash-180)]" /></div>
           <div className="oyi-device-detail-header flex shrink-0 items-start justify-between gap-3 px-4 py-3">
             <div className="min-w-0">
               <h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-white">{pickName(device)}</h2>
-              <p className="mt-1 truncate text-xs text-white/46">{pickRoomName(device) || "Unassigned"} • {formatTemperatureLabel(displayState(device, state, runtime), unit)}</p>
+              <p className="mt-1 truncate text-xs text-[color:var(--ois-ink-460)]">{pickRoomName(device) || "Unassigned"} • {formatTemperatureLabel(displayState(device, state, runtime), unit)}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <button type="button" onClick={() => onCreateScene(device)} className="grid h-8 w-8 place-items-center rounded-full border border-sky-300/14 bg-sky-400/10 text-sky-100" aria-label="Create scene with this device"><Star className="h-3.5 w-3.5" /></button>
-              <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.06] text-white/60" aria-label="Close device controls"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-600)]" aria-label="Close device controls"><X className="h-4 w-4" /></button>
             </div>
           </div>
           <div className="oyi-device-detail-body min-h-0 flex-1 overflow-y-auto px-4 pb-4" style={{ WebkitOverflowScrolling: "touch" }}>
-            {awarenessLines.length ? <section className="oyi-device-detail-awareness pb-4" aria-label="Device information">{awarenessLines.map((line, index) => <p key={line} className={index === 0 ? "text-sm leading-6 text-white/80" : "mt-1 text-xs leading-5 text-white/60"}>{line}</p>)}</section> : null}
+            {awarenessLines.length ? <section className="oyi-device-detail-awareness pb-4" aria-label="Device information">{awarenessLines.map((line, index) => <p key={line} className={index === 0 ? "text-sm leading-6 text-[color:var(--ois-ink-800)]" : "mt-1 text-xs leading-5 text-[color:var(--ois-ink-600)]"}>{line}</p>)}</section> : null}
             {needsIrProfile ? <IRProfilePicker options={irOptions} onSelect={(profile) => { setSelectedIrProfile(profile); onBindIrAppliance(device, profile); }} /> : null}
             {renderer === "tv" ? <TVRenderer device={device} runtime={runtime} busy={busy} onPower={onPower} onCommand={onCommand} /> : null}
             {renderer === "ac" ? <ACRenderer device={device} state={state} runtime={runtime} busy={busy} onCommand={onCommand} /> : null}
@@ -2336,7 +2336,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
             {renderer === "lock" ? <DoorPanel deviceId={String(pickDbId(device) || "")} lastUpdated={runtimeLastUpdatedAt(runtime) || undefined} onInteraction={() => {}} /> : null}
             {renderer === "switch" ? <SwitchRenderer device={device} state={state} runtime={runtime} caps={caps} gangCount={gangCount} values={values} switchCommands={switchCommands} busy={busy} onToggleGang={handleToggleGang} /> : null}
             {renderer === "unsupported" ? <UnsupportedDeviceRenderer device={device} runtime={runtime} /> : null}
-            {conversationRestoring ? <p className="mt-3 text-xs text-white/60" role="status">Loading conversation…</p> : null}
+            {conversationRestoring ? <p className="mt-3 text-xs text-[color:var(--ois-ink-600)]" role="status">Loading conversation…</p> : null}
             {conversationLines.length ? <section className="oyi-device-conversation" aria-label="Device conversation" aria-live="polite">{conversationLines.map((line, index) => <div key={index} data-role={line.role} className="oyi-device-conversation-turn"><span className="sr-only">{line.role === "user" ? "You" : "Oyi"}</span><p>{line.content}</p></div>)}</section> : null}
             <div className="oyi-device-detail-actions mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {(contextualActions.length ? contextualActions : isLockRenderer ? [
@@ -2384,7 +2384,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
               onStopVoice={stopVoiceCapture}
               onCancelVoice={cancelDeviceVoice}
             />
-            {voiceHint ? <p className="mt-2 text-[11px] text-white/60" role="status">{voiceHint}</p> : null}
+            {voiceHint ? <p className="mt-2 text-[11px] text-[color:var(--ois-ink-600)]" role="status">{voiceHint}</p> : null}
           </footer>
         </section>
       </div>
@@ -2397,9 +2397,9 @@ function UnsupportedDeviceRenderer({ device, runtime }: { device: AnyDevice; run
   const profile = controlProfileLabel(runtime?.control_profile, "Standard");
   const isRemoteLike = family === "remote" || /ir|infrared|remote/i.test(`${device?.category || ""} ${device?.type || ""} ${device?.name || ""} ${JSON.stringify(device?.metadata || {})}`);
   return (
-    <div className="rounded-[24px] border border-white/[0.07] bg-white/[0.035] p-4">
+    <div className="rounded-[24px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-35)] p-4">
       <div className="text-sm font-semibold text-white">{isRemoteLike ? "Device profile required" : "Control profile unavailable"}</div>
-      <p className="mt-2 text-xs leading-5 text-white/46">
+      <p className="mt-2 text-xs leading-5 text-[color:var(--ois-ink-460)]">
         {isRemoteLike ? "Choose or sync the IR profile before Oyi shows remote controls for this device." : `Oyi has not unlocked a safe ${profile.toLowerCase()} control surface for this device yet.`}
       </p>
     </div>
@@ -2415,9 +2415,9 @@ function IRProfilePicker({ options, onSelect }: { options?: IrProfileOption[]; o
       : []
   );
   return (
-    <div className="rounded-[24px] border border-white/[0.07] bg-white/[0.035] p-4">
+    <div className="rounded-[24px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-35)] p-4">
       <div className="text-sm font-semibold text-white">Choose remote profile</div>
-      <p className="mt-1 text-xs leading-5 text-white/44">
+      <p className="mt-1 text-xs leading-5 text-[color:var(--ois-ink-440)]">
         {profiles.length
           ? "Select the exact appliance profile the connected provider exposed for this hub."
           : "The connected provider has not exposed any configured appliance profiles for this hub yet."}
@@ -2431,7 +2431,7 @@ function IRProfilePicker({ options, onSelect }: { options?: IrProfileOption[]; o
           ))}
         </div>
       ) : (
-        <div className="mt-3 rounded-[16px] border border-white/[0.08] bg-black/20 px-3 py-3 text-xs leading-5 text-white/52">
+        <div className="mt-3 rounded-[16px] border border-[var(--ois-line-80)] bg-black/20 px-3 py-3 text-xs leading-5 text-[color:var(--ois-ink-520)]">
           Sync the configured Smart Life remotes first, then return to import only the supported appliance profiles for this hub.
         </div>
       )}
@@ -2464,10 +2464,10 @@ function SwitchRenderer({ device, state, runtime, caps, gangCount, values, switc
   const changingCount = Object.keys(pendingKeys).length;
   return (
     <div className="space-y-3">
-      <div className="rounded-[24px] border border-white/[0.07] bg-white/[0.035] p-4">
+      <div className="rounded-[24px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-35)] p-4">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="text-sm font-semibold text-white">Controls</div>
-          <div className="text-[11px] text-white/45">
+          <div className="text-[11px] text-[color:var(--ois-ink-450)]">
             {changingCount ? `${confirmedOnCount} confirmed on · ${changingCount} changing` : `${values.slice(0, safeGangCount).filter((value) => value === true).length} of ${safeGangCount} confirmed on`}
           </div>
         </div>
@@ -2515,7 +2515,7 @@ function ACRenderer({ device, state, runtime, busy, onCommand }: { device: AnyDe
           <div>
             <div className="text-xs uppercase tracking-[0.24em] text-sky-100/44">Climate</div>
             <div className="mt-1 text-4xl font-semibold tracking-[-0.08em] text-white">{temp ? formatTemperatureLabel(temp, unit) : "—"}</div>
-            <div className="mt-1 text-xs text-white/42">Supported range {formatTemperature(16,unit)} – {formatTemperature(30,unit)}</div>
+            <div className="mt-1 text-xs text-[color:var(--ois-ink-420)]">Supported range {formatTemperature(16,unit)} – {formatTemperature(30,unit)}</div>
           </div>
           {canPower ? <button type="button" disabled={busy || isOnline(device, runtime) === false} onClick={() => sendAc({ type: "ac_remote", power: nextPower }, { power: nextPower, ...(powerCode ? { [powerCode]: nextPower } : {}) })} className="grid h-14 w-14 place-items-center rounded-full border border-sky-300/22 bg-sky-400/12 text-sky-100 shadow-[0_0_28px_rgba(56,189,248,0.18)]" aria-label="Power">
             <Power className="h-5 w-5" />
@@ -2523,7 +2523,7 @@ function ACRenderer({ device, state, runtime, busy, onCommand }: { device: AnyDe
         </div>
         {tempCode && currentTemp !== null ? <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <RemoteKey icon={Minus} label="Temp -" enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", temperature: Math.max(16, currentTemp - 1) }, { [tempCode]: Math.max(16, currentTemp - 1), temperature: Math.max(16, currentTemp - 1) })} />
-          <div className="rounded-full border border-white/[0.06] bg-black/20 px-3 py-2 text-center text-[11px] text-white/46">{formatTemperature(16,unit)} – {formatTemperature(30,unit)}</div>
+          <div className="rounded-full border border-[var(--ois-line-60)] bg-black/20 px-3 py-2 text-center text-[11px] text-[color:var(--ois-ink-460)]">{formatTemperature(16,unit)} – {formatTemperature(30,unit)}</div>
           <RemoteKey icon={Plus} label="Temp +" enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", temperature: Math.min(30, currentTemp + 1) }, { [tempCode]: Math.min(30, currentTemp + 1), temperature: Math.min(30, currentTemp + 1) })} />
         </div> : null}
       </div>
@@ -2582,21 +2582,21 @@ function TVRenderer({ device, runtime, busy, onPower, onCommand }: { device: Any
   };
   return (
     <div className="oyi-tv-remote space-y-2">
-      <div className="flex items-center justify-between rounded-full border border-white/[0.06] bg-white/[0.025] px-3 py-2">
-        <span className="text-[11px] text-white/42">IR dispatch</span>
+      <div className="flex items-center justify-between rounded-full border border-[var(--ois-line-60)] bg-[var(--ois-wash-25)] px-3 py-2">
+        <span className="text-[11px] text-[color:var(--ois-ink-420)]">IR dispatch</span>
         <span className={cn(
           "inline-flex items-center gap-1.5 text-[11px] font-medium",
           remoteStatus === "sending" && "text-amber-200",
           remoteStatus === "acknowledged" && "text-emerald-200",
           remoteStatus === "rejected" && "text-red-200",
-          remoteStatus === "idle" && "text-white/42",
+          remoteStatus === "idle" && "text-[color:var(--ois-ink-420)]",
         )}>
           <span className={cn(
             "h-2 w-2 rounded-full",
             remoteStatus === "sending" && "bg-amber-300",
             remoteStatus === "acknowledged" && "bg-emerald-300",
             remoteStatus === "rejected" && "bg-red-300",
-            remoteStatus === "idle" && "bg-white/28",
+            remoteStatus === "idle" && "bg-[var(--ois-wash-280)]",
           )} />
           {remoteStatus === "sending" ? "Sending" : remoteStatus === "acknowledged" ? "Command acknowledged" : remoteStatus === "rejected" ? "Unavailable" : "Idle"}
         </span>
@@ -2606,8 +2606,8 @@ function TVRenderer({ device, runtime, busy, onPower, onCommand }: { device: Any
         {canPower ? <TvRemoteKey icon={Power} label="Power" enabled={isOnline(device, runtime) !== false && canSendPower} onClick={powerClick} /> : null}
         {canShow("mute") ? <TvRemoteKey icon={VolumeX} label="Mute" enabled={canSend("mute")} onClick={() => void sendKey("mute")} /> : null}
       </div>
-      {hasNavigation ? <div className="rounded-[24px] border border-white/[0.07] bg-white/[0.035] p-3">
-        <div className="mb-2 text-center text-[11px] uppercase tracking-[0.2em] text-white/34">Navigation</div>
+      {hasNavigation ? <div className="rounded-[24px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-35)] p-3">
+        <div className="mb-2 text-center text-[11px] uppercase tracking-[0.2em] text-[color:var(--ois-ink-340)]">Navigation</div>
         <div className="oyi-tv-navigation mx-auto grid max-w-[228px] grid-cols-3 gap-2">
           <span />
           {canShow("up") ? <TvRemoteKey large icon={ChevronUp} label="Up" enabled={canSend("up")} onClick={() => void sendKey("up")} /> : <span />}
@@ -2619,7 +2619,7 @@ function TVRenderer({ device, runtime, busy, onPower, onCommand }: { device: Any
           {canShow("down") ? <TvRemoteKey large icon={ChevronDown} label="Down" enabled={canSend("down")} onClick={() => void sendKey("down")} /> : <span />}
           <span />
         </div>
-        <p className="mt-2 text-center text-[10px] leading-4 text-white/34">Provider acknowledgement confirms dispatch, not physical TV state.</p>
+        <p className="mt-2 text-center text-[10px] leading-4 text-[color:var(--ois-ink-340)]">Provider acknowledgement confirms dispatch, not physical TV state.</p>
       </div> : null}
       {hasSystem ? <TvControlGroup title="System">
         {canShow("home") ? <TvRemoteKey icon={Home} label="Home" enabled={canSend("home")} onClick={() => void sendKey("home")} /> : null}
@@ -2646,8 +2646,8 @@ function TVRenderer({ device, runtime, busy, onPower, onCommand }: { device: Any
 
 function TvControlGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="rounded-[20px] border border-white/[0.06] bg-white/[0.025] p-2.5">
-      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.17em] text-white/34">{title}</div>
+    <div className="rounded-[20px] border border-[var(--ois-line-60)] bg-[var(--ois-wash-25)] p-2.5">
+      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.17em] text-[color:var(--ois-ink-340)]">{title}</div>
       <div className="grid grid-cols-2 gap-1.5">{children}</div>
     </div>
   );
@@ -2669,7 +2669,7 @@ function TvRemoteKey({ icon: Icon, label, enabled, busy, large, primary, onClick
     }
   }
   return (
-    <button type="button" disabled={!enabled || busy || !onClick} onClick={press} className={cn("rounded-[14px] border px-2 text-center transition duration-200", large ? "min-h-[58px] py-2.5" : "min-h-10 py-1.5", enabled && onClick ? "border-sky-300/18 bg-sky-400/10 text-sky-100 shadow-[0_0_0_rgba(56,189,248,0)] active:scale-95 active:shadow-[0_0_22px_rgba(56,189,248,0.34)]" : "border-white/[0.08] bg-white/[0.04] text-white/56", primary && "border-white/18 bg-white text-black shadow-[0_0_24px_rgba(255,255,255,0.16)]", busy && "animate-pulse", feedback === "success" && "border-emerald-300/30 bg-emerald-400/12 text-emerald-100 shadow-[0_0_20px_rgba(52,211,153,0.26)]", feedback === "failure" && "border-red-300/30 bg-red-400/12 text-red-100 shadow-[0_0_20px_rgba(248,113,113,0.24)]")} title={label} aria-label={label}>
+    <button type="button" disabled={!enabled || busy || !onClick} onClick={press} className={cn("rounded-[14px] border px-2 text-center transition duration-200", large ? "min-h-[58px] py-2.5" : "min-h-10 py-1.5", enabled && onClick ? "border-sky-300/18 bg-sky-400/10 text-sky-100 shadow-[0_0_0_rgba(56,189,248,0)] active:scale-95 active:shadow-[0_0_22px_rgba(56,189,248,0.34)]" : "border-[var(--ois-line-80)] bg-[var(--ois-wash-40)] text-[color:var(--ois-ink-560)]", primary && "border-[var(--ois-line-180)] bg-white text-black shadow-[0_0_24px_rgba(255,255,255,0.16)]", busy && "animate-pulse", feedback === "success" && "border-emerald-300/30 bg-emerald-400/12 text-emerald-100 shadow-[0_0_20px_rgba(52,211,153,0.26)]", feedback === "failure" && "border-red-300/30 bg-red-400/12 text-red-100 shadow-[0_0_20px_rgba(248,113,113,0.24)]")} title={label} aria-label={label}>
       <Icon className={cn("mx-auto transition-transform duration-200", large ? "h-5 w-5" : "h-3.5 w-3.5", feedback === "success" && "scale-110", busy && "animate-pulse")} />
       <span className="mt-1 block text-[10px]">{label}</span>
     </button>
@@ -2684,8 +2684,8 @@ function IRRenderer({ device, state, runtime, busy, onPower, onCommand }: { devi
 
 function ControlGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="rounded-[22px] border border-white/[0.06] bg-white/[0.025] p-3">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/34">{title}</div>
+    <div className="rounded-[22px] border border-[var(--ois-line-60)] bg-[var(--ois-wash-25)] p-3">
+      <div className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--ois-ink-340)]">{title}</div>
       <div className="grid grid-cols-2 gap-2">{children}</div>
     </div>
   );
@@ -2707,7 +2707,7 @@ function RemoteKey({ icon: Icon, label, enabled, busy, onClick }: { icon: any; l
     }
   }
   return (
-    <button type="button" disabled={!enabled || busy || !onClick} onClick={press} className={cn("min-h-12 rounded-[16px] border px-2 py-2 text-center transition duration-200", enabled && onClick ? "border-sky-300/18 bg-sky-400/10 text-sky-100 active:scale-95 active:shadow-[0_0_22px_rgba(56,189,248,0.34)]" : "border-white/[0.08] bg-white/[0.04] text-white/56", busy && "animate-pulse", feedback === "success" && "border-emerald-300/30 bg-emerald-400/12 text-emerald-100 shadow-[0_0_20px_rgba(52,211,153,0.26)]", feedback === "failure" && "border-red-300/30 bg-red-400/12 text-red-100 shadow-[0_0_20px_rgba(248,113,113,0.24)]")} title={label}>
+    <button type="button" disabled={!enabled || busy || !onClick} onClick={press} className={cn("min-h-12 rounded-[16px] border px-2 py-2 text-center transition duration-200", enabled && onClick ? "border-sky-300/18 bg-sky-400/10 text-sky-100 active:scale-95 active:shadow-[0_0_22px_rgba(56,189,248,0.34)]" : "border-[var(--ois-line-80)] bg-[var(--ois-wash-40)] text-[color:var(--ois-ink-560)]", busy && "animate-pulse", feedback === "success" && "border-emerald-300/30 bg-emerald-400/12 text-emerald-100 shadow-[0_0_20px_rgba(52,211,153,0.26)]", feedback === "failure" && "border-red-300/30 bg-red-400/12 text-red-100 shadow-[0_0_20px_rgba(248,113,113,0.24)]")} title={label}>
       <Icon className={cn("mx-auto h-3.5 w-3.5 transition-transform duration-200", feedback === "success" && "scale-110", busy && "animate-pulse")} />
       <span className="mt-1 block text-[10px]">{label}</span>
     </button>
@@ -2732,22 +2732,22 @@ function DeviceToolSheet({ kind, device, runtime, executionHistory, busy, onClos
   return (
     <div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/60 px-4 pb-[calc(16px+var(--sab))] backdrop-blur-md">
       <button className="absolute inset-0" onClick={onClose} aria-label={`Close ${title}`} />
-      <section className="relative w-full max-w-[410px] rounded-[28px] border border-white/[0.08] bg-[var(--ois-module-dialog)]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
+      <section className="relative w-full max-w-[410px] rounded-[28px] border border-[var(--ois-line-80)] bg-[var(--ois-module-dialog)]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-[10px] uppercase tracking-[0.2em] text-sky-100/48">{title}</div>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.04em] text-white">{pickName(device)}</h2>
           </div>
-          <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] text-white/60"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-600)]"><X className="h-4 w-4" /></button>
         </div>
 
         {kind === "timer" && timerCode ? (
           <div className="mt-4 space-y-3">
             <div className="grid grid-cols-3 gap-2">
-              {[5, 30, 60].map((mins) => <button key={mins} type="button" onClick={() => setTimerMinutes(mins)} className={cn("rounded-[16px] border px-3 py-3 text-sm font-semibold", timerMinutes === mins ? "border-sky-300/35 bg-sky-400/12 text-sky-100" : "border-white/[0.07] bg-white/[0.03] text-white/58")}>{mins < 60 ? `${mins}m` : "1h"}</button>)}
+              {[5, 30, 60].map((mins) => <button key={mins} type="button" onClick={() => setTimerMinutes(mins)} className={cn("rounded-[16px] border px-3 py-3 text-sm font-semibold", timerMinutes === mins ? "border-sky-300/35 bg-sky-400/12 text-sky-100" : "border-[var(--ois-line-70)] bg-[var(--ois-wash-30)] text-[color:var(--ois-ink-580)]")}>{mins < 60 ? `${mins}m` : "1h"}</button>)}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {(["off", "on"] as const).map((value) => <button key={value} type="button" onClick={() => setTimerAction(value)} className={cn("rounded-full border px-3 py-2 text-xs font-semibold uppercase", timerAction === value ? "border-sky-300/45 bg-sky-400/12 text-sky-100" : "border-white/[0.07] bg-white/[0.03] text-white/54")}>Auto {value}</button>)}
+              {(["off", "on"] as const).map((value) => <button key={value} type="button" onClick={() => setTimerAction(value)} className={cn("rounded-full border px-3 py-2 text-xs font-semibold uppercase", timerAction === value ? "border-sky-300/45 bg-sky-400/12 text-sky-100" : "border-[var(--ois-line-70)] bg-[var(--ois-wash-30)] text-[color:var(--ois-ink-540)]")}>Auto {value}</button>)}
             </div>
             <button type="button" disabled={busy} onClick={() => onTimer({ [timerCode]: timerMinutes * 60, timer_action: timerAction }, { [timerCode]: timerMinutes * 60 })} className="h-11 w-full rounded-full bg-white text-sm font-semibold text-black disabled:opacity-45">{busy ? "Saving..." : `Turn ${timerAction} after ${timerMinutes < 60 ? `${timerMinutes} mins` : "1 hour"}`}</button>
           </div>
@@ -2755,12 +2755,12 @@ function DeviceToolSheet({ kind, device, runtime, executionHistory, busy, onClos
 
         {kind === "schedule" ? (
           <div className="mt-4 space-y-3">
-            <input type="time" value={time} onChange={(event) => setTime(event.target.value)} className="h-11 w-full rounded-[16px] border border-white/[0.08] bg-white/[0.035] px-3 text-sm text-white outline-none" />
+            <input type="time" value={time} onChange={(event) => setTime(event.target.value)} className="h-11 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)] px-3 text-sm text-white outline-none" />
             <div className="grid grid-cols-7 gap-1.5">
-              {dayOptions.map(([key, label]) => <button key={key} type="button" onClick={() => toggleDay(key)} className={cn("rounded-full border px-2 py-2 text-[11px] font-semibold", days.includes(key) ? "border-sky-300/35 bg-sky-400/12 text-sky-100" : "border-white/[0.07] bg-white/[0.03] text-white/48")}>{label}</button>)}
+              {dayOptions.map(([key, label]) => <button key={key} type="button" onClick={() => toggleDay(key)} className={cn("rounded-full border px-2 py-2 text-[11px] font-semibold", days.includes(key) ? "border-sky-300/35 bg-sky-400/12 text-sky-100" : "border-[var(--ois-line-70)] bg-[var(--ois-wash-30)] text-[color:var(--ois-ink-480)]")}>{label}</button>)}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {(["on", "off"] as const).map((value) => <button key={value} type="button" onClick={() => setSchedulePower(value)} className={cn("rounded-full border px-3 py-2 text-xs font-semibold uppercase", schedulePower === value ? "border-sky-300/45 bg-sky-400/12 text-sky-100" : "border-white/[0.07] bg-white/[0.03] text-white/54")}>{value}</button>)}
+              {(["on", "off"] as const).map((value) => <button key={value} type="button" onClick={() => setSchedulePower(value)} className={cn("rounded-full border px-3 py-2 text-xs font-semibold uppercase", schedulePower === value ? "border-sky-300/45 bg-sky-400/12 text-sky-100" : "border-[var(--ois-line-70)] bg-[var(--ois-wash-30)] text-[color:var(--ois-ink-540)]")}>{value}</button>)}
             </div>
             <button type="button" disabled={busy || !days.length} onClick={() => onSchedule({ time, days, repeat: true, power: schedulePower })} className="h-11 w-full rounded-full bg-white text-sm font-semibold text-black disabled:opacity-45">{busy ? "Saving..." : "Save schedule"}</button>
           </div>
@@ -2769,12 +2769,12 @@ function DeviceToolSheet({ kind, device, runtime, executionHistory, busy, onClos
         {kind === "activity" ? (
           <div className="mt-4 space-y-3">
             {timelineEntries.map((entry) => (
-              <div key={entry.id} className="flex items-start gap-3 rounded-[18px] border border-white/[0.06] bg-white/[0.03] px-3 py-3">
+              <div key={entry.id} className="flex items-start gap-3 rounded-[18px] border border-[var(--ois-line-60)] bg-[var(--ois-wash-30)] px-3 py-3">
                 <span className={cn("mt-1 h-2.5 w-2.5 shrink-0 rounded-full", entry.tone === "failed" ? "bg-rose-300" : entry.tone === "attention" ? "bg-amber-300" : "bg-emerald-300")} />
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-white/88">{entry.title}</p>
-                  {entry.subtitle ? <p className="mt-0.5 text-xs text-white/46">{entry.subtitle}</p> : null}
-                  <p className="mt-0.5 text-[11px] text-white/34">{entry.time}</p>
+                  <p className="text-sm font-medium text-[color:var(--ois-ink-880)]">{entry.title}</p>
+                  {entry.subtitle ? <p className="mt-0.5 text-xs text-[color:var(--ois-ink-460)]">{entry.subtitle}</p> : null}
+                  <p className="mt-0.5 text-[11px] text-[color:var(--ois-ink-340)]">{entry.time}</p>
                 </div>
               </div>
             ))}
@@ -2791,12 +2791,12 @@ function DetailsModal({ title, meta, loading, onClose }: { title: string; meta: 
   const unit = useTemperatureUnit();
   return (
     <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/65 px-5 backdrop-blur-md">
-      <section className="w-full max-w-[360px] rounded-[28px] border border-white/[0.08] bg-[var(--ois-module-dialog)]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
-        <div className="flex items-center justify-between gap-3"><h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-white">{title}</h2><button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.06] text-white/60"><X className="h-4 w-4" /></button></div>
+      <section className="w-full max-w-[360px] rounded-[28px] border border-[var(--ois-line-80)] bg-[var(--ois-module-dialog)]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
+        <div className="flex items-center justify-between gap-3"><h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-white">{title}</h2><button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-600)]"><X className="h-4 w-4" /></button></div>
         <div className="mt-4 space-y-2">
-          {loading ? <div className="text-sm text-white/54">Fetching state…</div> : (meta?.rows || []).map((row) => <div key={row.label} className="flex items-center justify-between gap-3 rounded-[16px] border border-white/[0.06] bg-white/[0.03] px-3 py-2.5"><span className="text-xs text-white/42">{row.label}</span><span className="truncate text-right text-sm font-medium capitalize text-white/84">{formatTemperatureLabel(row.value,unit)}</span></div>)}
+          {loading ? <div className="text-sm text-[color:var(--ois-ink-540)]">Fetching state…</div> : (meta?.rows || []).map((row) => <div key={row.label} className="flex items-center justify-between gap-3 rounded-[16px] border border-[var(--ois-line-60)] bg-[var(--ois-wash-30)] px-3 py-2.5"><span className="text-xs text-[color:var(--ois-ink-420)]">{row.label}</span><span className="truncate text-right text-sm font-medium capitalize text-[color:var(--ois-ink-840)]">{formatTemperatureLabel(row.value,unit)}</span></div>)}
         </div>
-        <p className="mt-3 text-center text-[11px] text-white/34">Developer payloads are hidden in Oyi Home.</p>
+        <p className="mt-3 text-center text-[11px] text-[color:var(--ois-ink-340)]">Developer payloads are hidden in Oyi Home.</p>
       </section>
     </div>
   );

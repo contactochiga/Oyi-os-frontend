@@ -21,3 +21,11 @@ for (const p of ["src/app/settings/page.tsx","src/app/settings/NotificationPrefe
   assert.ok(light.includes("--ois-"+name+":"),p+" light "+name);
  }
 }
+
+for (const p of ["src/app/devices/DevicesClient.tsx","src/app/rooms/RoomsClient.tsx","src/app/security/page.tsx","src/app/community/page.tsx","src/app/wallet/page.tsx","src/app/wallet/WalletServiceWorkflows.tsx","src/app/maintenance/page.tsx","src/app/scenes/page.tsx","src/app/messages/page.tsx","src/app/notifications/page.tsx","src/app/components/HomeMembersWorkspace.tsx","src/app/components/VisitorsWorkspace.tsx"]) {
+ const source=fs.readFileSync(p,"utf8");
+ for(const [,name] of source.matchAll(/var\(--ois-((?:ink|wash|line)-\d+)\)/g)){
+  assert.ok(dark.includes("--ois-"+name+":"),p+" dark "+name);
+  assert.ok(light.includes("--ois-"+name+":"),p+" light "+name);
+ }
+}

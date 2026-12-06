@@ -101,9 +101,9 @@ function vStatusTone(status: VisitorStatus) {
 
   if (s === "exited")
     return {
-      pill: "border-white/10 bg-white/5 text-white/70",
-      iconBg: "bg-white/5 border-white/10",
-      icon: <Clock className="h-4 w-4 text-white/70" />,
+      pill: "border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-[color:var(--ois-ink-700)]",
+      iconBg: "bg-[var(--ois-wash-50)] border-[var(--ois-line-100)]",
+      icon: <Clock className="h-4 w-4 text-[color:var(--ois-ink-700)]" />,
     };
 
   if (s === "denied" || s === "rejected")
@@ -121,9 +121,9 @@ function vStatusTone(status: VisitorStatus) {
     };
 
   return {
-    pill: "border-white/10 bg-white/5 text-white/70",
-    iconBg: "bg-white/5 border-white/10",
-    icon: <User className="h-4 w-4 text-white/70" />,
+    pill: "border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-[color:var(--ois-ink-700)]",
+    iconBg: "bg-[var(--ois-wash-50)] border-[var(--ois-line-100)]",
+    icon: <User className="h-4 w-4 text-[color:var(--ois-ink-700)]" />,
   };
 }
 
@@ -357,7 +357,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
     </section>
   );
 
-  const content = (<> {embedded ? <div className="mb-4 space-y-3">{addVisitorAction}<div className="grid grid-cols-3 gap-2">{[{label:"Active",count:activeVisitors.length},{label:"Pending",count:pendingVisitors.length},{label:"Total passes",count:items.length}].map(metric=><div key={metric.label} className="rounded-xl border border-white/10 bg-[#142231] p-3"><div className="text-xl font-semibold">{loading || err ? "—" : metric.count}</div><div className="mt-1 text-xs text-white/55">{metric.label}</div></div>)}</div></div> : null}
+  const content = (<> {embedded ? <div className="mb-4 space-y-3">{addVisitorAction}<div className="grid grid-cols-3 gap-2">{[{label:"Active",count:activeVisitors.length},{label:"Pending",count:pendingVisitors.length},{label:"Total passes",count:items.length}].map(metric=><div key={metric.label} className="rounded-xl border border-[var(--ois-line-100)] bg-[#142231] p-3"><div className="text-xl font-semibold">{loading || err ? "—" : metric.count}</div><div className="mt-1 text-xs text-[color:var(--ois-ink-550)]">{metric.label}</div></div>)}</div></div> : null}
       <div className="oyi-living-page space-y-3 pb-8">
       {err && (
         <div className="mb-4 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
@@ -406,7 +406,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
                     Copy
                   </button>
                 </div>
-                <div className="mt-2 text-xs text-white/90 break-all">{created.link}</div>
+                <div className="mt-2 text-xs text-[color:var(--ois-ink-900)] break-all">{created.link}</div>
               </div>
             ) : null}
 
@@ -429,12 +429,12 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
       )}
 
       {/* Tabs */}
-      <div className="grid grid-cols-3 rounded-[18px] border border-white/10 bg-white/[0.035] p-1">
+      <div className="grid grid-cols-3 rounded-[18px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-1">
         <button
           type="button"
           onClick={() => setTab("all")}
           className={`rounded-xl px-3 py-1.5 text-[12px] transition ${
-            tab === "all" ? "bg-[#254565] text-sky-100" : "text-white/70 hover:bg-white/10"
+            tab === "all" ? "bg-[#254565] text-sky-100" : "text-[color:var(--ois-ink-700)] hover:bg-[var(--ois-wash-100)]"
           }`}
         >
           All
@@ -444,12 +444,12 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
           type="button"
           onClick={() => setTab("pending")}
           className={`rounded-xl px-3 py-1.5 text-[12px] transition inline-flex items-center justify-center gap-2 ${
-            tab === "pending" ? "bg-[#254565] text-sky-100" : "text-white/70 hover:bg-white/10"
+            tab === "pending" ? "bg-[#254565] text-sky-100" : "text-[color:var(--ois-ink-700)] hover:bg-[var(--ois-wash-100)]"
           }`}
         >
           Pending
           {pendingCount > 0 ? (
-            <span className="inline-flex min-w-6 justify-center rounded-full bg-white/10 border border-white/10 text-[11px] px-2 py-0.5">
+            <span className="inline-flex min-w-6 justify-center rounded-full bg-[var(--ois-wash-100)] border border-[var(--ois-line-100)] text-[11px] px-2 py-0.5">
               {pendingCount}
             </span>
           ) : null}
@@ -459,7 +459,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
           type="button"
           onClick={() => setTab("active")}
           className={`rounded-xl px-3 py-1.5 text-[12px] transition ${
-            tab === "active" ? "bg-[#254565] text-sky-100" : "text-white/70 hover:bg-white/10"
+            tab === "active" ? "bg-[#254565] text-sky-100" : "text-[color:var(--ois-ink-700)] hover:bg-[var(--ois-wash-100)]"
           }`}
         >
           Active
@@ -469,12 +469,12 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
       {/* List */}
       <div>
         {loading && items.length === 0 ? (
-          <div className="flex items-center gap-3 text-sm text-white/60">
-            <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+          <div className="flex items-center gap-3 text-sm text-[color:var(--ois-ink-600)]">
+            <div className="w-4 h-4 border-2 border-[var(--ois-line-200)] border-t-white rounded-full animate-spin" />
             Loading…
           </div>
         ) : sortedTabItems.length === 0 ? (
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-white/60">
+          <div className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] p-5 text-sm text-[color:var(--ois-ink-600)]">
             {tab === "pending"
               ? "No pending visitor requests."
               : tab === "active"
@@ -503,15 +503,15 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
           />
           <div className="absolute left-0 right-0 top-16 px-4">
             <div className="max-w-xl mx-auto">
-              <div className="rounded-3xl border border-white/10 bg-[#101e2d] shadow-2xl overflow-hidden">
-                <div className="px-4 py-3 border-b border-white/10 flex items-start justify-between gap-3">
+              <div className="rounded-3xl border border-[var(--ois-line-100)] bg-[#101e2d] shadow-2xl overflow-hidden">
+                <div className="px-4 py-3 border-b border-[var(--ois-line-100)] flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-white">Register New Visitor</div>
-                    <div className="text-xs text-white/40 mt-1">Submit a visitor access request</div>
+                    <div className="text-xs text-[color:var(--ois-ink-400)] mt-1">Submit a visitor access request</div>
                   </div>
 
                   <button
-                    className="rounded-xl px-2 py-1 text-white/70 hover:bg-white/5"
+                    className="rounded-xl px-2 py-1 text-[color:var(--ois-ink-700)] hover:bg-[var(--ois-wash-50)]"
                     onClick={() => (creating ? null : setShowAddDialog(false))}
                     aria-label="Close"
                     type="button"
@@ -522,45 +522,45 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
 
                 <div className="p-4 space-y-3">
                   <div>
-                    <div className="text-[12px] text-white/60 mb-2">Visitor Name *</div>
+                    <div className="text-[12px] text-[color:var(--ois-ink-600)] mb-2">Visitor Name *</div>
                     <input
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Enter visitor name"
-                      className="w-full rounded-2xl bg-[#0b1420] border border-white/15 px-4 py-3 text-sm text-white placeholder-white/30 outline-none"
+                      className="w-full rounded-2xl bg-[#0b1420] border border-[var(--ois-line-150)] px-4 py-3 text-sm text-white placeholder-[var(--ois-ink-300)] outline-none"
                       disabled={creating}
                     />
                   </div>
 
                   <div>
-                    <div className="text-[12px] text-white/60 mb-2">Phone Number *</div>
+                    <div className="text-[12px] text-[color:var(--ois-ink-600)] mb-2">Phone Number *</div>
                     <input
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="e.g. 08012345678"
-                      className="w-full rounded-2xl bg-[#0b1420] border border-white/15 px-4 py-3 text-sm text-white placeholder-white/30 outline-none"
+                      className="w-full rounded-2xl bg-[#0b1420] border border-[var(--ois-line-150)] px-4 py-3 text-sm text-white placeholder-[var(--ois-ink-300)] outline-none"
                       disabled={creating}
                     />
                   </div>
 
                   <div>
-                    <div className="text-[12px] text-white/60 mb-2">Purpose (optional)</div>
+                    <div className="text-[12px] text-[color:var(--ois-ink-600)] mb-2">Purpose (optional)</div>
                     <input
                       value={purpose}
                       onChange={(e) => setPurpose(e.target.value)}
                       placeholder="e.g., Delivery, Personal visit"
-                      className="w-full rounded-2xl bg-[#0b1420] border border-white/15 px-4 py-3 text-sm text-white placeholder-white/30 outline-none"
+                      className="w-full rounded-2xl bg-[#0b1420] border border-[var(--ois-line-150)] px-4 py-3 text-sm text-white placeholder-[var(--ois-ink-300)] outline-none"
                       disabled={creating}
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <div className="text-[12px] text-white/60 mb-2">Mode</div>
+                      <div className="text-[12px] text-[color:var(--ois-ink-600)] mb-2">Mode</div>
                       <select
                         value={mode}
                         onChange={(e) => setMode(e.target.value as any)}
-                        className="w-full rounded-2xl bg-[#0b1420] border border-white/15 px-4 py-3 text-sm text-white outline-none"
+                        className="w-full rounded-2xl bg-[#0b1420] border border-[var(--ois-line-150)] px-4 py-3 text-sm text-white outline-none"
                         disabled={creating}
                       >
                         <option value="code">Access Code</option>
@@ -569,11 +569,11 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
                     </div>
 
                     <div>
-                      <div className="text-[12px] text-white/60 mb-2">Expires</div>
+                      <div className="text-[12px] text-[color:var(--ois-ink-600)] mb-2">Expires</div>
                       <select
                         value={expiresHours}
                         onChange={(e) => setExpiresHours(Number(e.target.value))}
-                        className="w-full rounded-2xl bg-[#0b1420] border border-white/15 px-4 py-3 text-sm text-white outline-none"
+                        className="w-full rounded-2xl bg-[#0b1420] border border-[var(--ois-line-150)] px-4 py-3 text-sm text-white outline-none"
                         disabled={creating}
                       >
                         <option value={1}>1 hour</option>
@@ -589,7 +589,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
                     <button
                       onClick={() => setShowAddDialog(false)}
                       disabled={creating}
-                      className="flex-1 py-3 rounded-2xl bg-white/10 text-white text-sm border border-white/10 hover:bg-white/15 transition disabled:opacity-50"
+                      className="flex-1 py-3 rounded-2xl bg-[var(--ois-wash-100)] text-white text-sm border border-[var(--ois-line-100)] hover:bg-[var(--ois-wash-150)] transition disabled:opacity-50"
                       type="button"
                     >
                       Cancel
@@ -620,15 +620,15 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
           />
           <div className={embedded?"relative":"absolute left-0 right-0 top-20 px-4"}>
             <div className="max-w-3xl mx-auto">
-              <div className="rounded-3xl border border-white/10 bg-[#101e2d] shadow-2xl overflow-hidden">
-                <div className="px-4 py-3 border-b border-white/10 flex items-start justify-between gap-3">
+              <div className="rounded-3xl border border-[var(--ois-line-100)] bg-[#101e2d] shadow-2xl overflow-hidden">
+                <div className="px-4 py-3 border-b border-[var(--ois-line-100)] flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-sm font-medium text-white truncate">Visitor</div>
-                    <div className="text-xs text-white/40 mt-1">Details & access info</div>
+                    <div className="text-xs text-[color:var(--ois-ink-400)] mt-1">Details & access info</div>
                   </div>
 
                   <button
-                    className="rounded-xl px-2 py-1 text-white/70 hover:bg-white/5"
+                    className="rounded-xl px-2 py-1 text-[color:var(--ois-ink-700)] hover:bg-[var(--ois-wash-50)]"
                     onClick={closeVisitorInfo}
                     aria-label="Close"
                     type="button"
@@ -639,8 +639,8 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
 
                 <div className="p-4">
                   {infoLoading ? (
-                    <div className="flex items-center gap-3 text-sm text-white/60">
-                      <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                    <div className="flex items-center gap-3 text-sm text-[color:var(--ois-ink-600)]">
+                      <div className="w-4 h-4 border-2 border-[var(--ois-line-200)] border-t-white rounded-full animate-spin" />
                       Loading…
                     </div>
                   ) : infoErr ? (
@@ -657,41 +657,41 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
                         executionHistory={visitorExecutions}
                       /> : null}
 
-                      <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                        <div className="text-[11px] text-white/40">Name</div>
+                      <div className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3">
+                        <div className="text-[11px] text-[color:var(--ois-ink-400)]">Name</div>
                         <div className="text-sm text-white mt-1">{infoItem.visitor_name}</div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-3">
-                        <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                          <div className="text-[11px] text-white/40">Phone</div>
+                        <div className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3">
+                          <div className="text-[11px] text-[color:var(--ois-ink-400)]">Phone</div>
                           <div className="text-sm text-white mt-1">{infoItem.visitor_phone}</div>
                         </div>
 
-                        <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                          <div className="text-[11px] text-white/40">Status</div>
+                        <div className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3">
+                          <div className="text-[11px] text-[color:var(--ois-ink-400)]">Status</div>
                           <div className="text-sm text-white mt-1">{vStatusLabel(vEffectiveStatus(infoItem,now))}</div>
                         </div>
                       </div>
 
-                      <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                        <div className="text-[11px] text-white/40">Purpose</div>
+                      <div className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3">
+                        <div className="text-[11px] text-[color:var(--ois-ink-400)]">Purpose</div>
                         <div className="text-sm text-white mt-1">{infoItem.purpose || "—"}</div>
                       </div>
 
-                      <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                        <div className="text-[11px] text-white/40">Access code</div>
+                      <div className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3">
+                        <div className="text-[11px] text-[color:var(--ois-ink-400)]">Access code</div>
                         <div className="text-sm text-white mt-1 font-mono">{infoItem.access_code}</div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-3">
-                        <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                          <div className="text-[11px] text-white/40">Created</div>
+                        <div className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3">
+                          <div className="text-[11px] text-[color:var(--ois-ink-400)]">Created</div>
                           <div className="text-sm text-white mt-1">{vWhen(infoItem.created_at)}</div>
                         </div>
 
-                        <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                          <div className="text-[11px] text-white/40">Expires</div>
+                        <div className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3">
+                          <div className="text-[11px] text-[color:var(--ois-ink-400)]">Expires</div>
                           <div className="text-sm text-white mt-1">{vWhen(infoItem.expires_at)}</div>
                         </div>
                       </div>
@@ -699,7 +699,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
                       <div className="flex gap-2">
                         <button
                           onClick={() => copy(infoItem.access_code)}
-                          className="flex-1 py-3 rounded-2xl bg-white/10 text-white text-sm border border-white/10 hover:bg-white/15 transition"
+                          className="flex-1 py-3 rounded-2xl bg-[var(--ois-wash-100)] text-white text-sm border border-[var(--ois-line-100)] hover:bg-[var(--ois-wash-150)] transition"
                           type="button"
                         >
                           Copy code
@@ -715,7 +715,7 @@ export default function VisitorsWorkspace({ embedded = false, homeId, estateId, 
                       </div>
                     </div>
                   ) : (
-                    <div className="text-sm text-white/60">—</div>
+                    <div className="text-sm text-[color:var(--ois-ink-600)]">—</div>
                   )}
                 </div>
               </div>
@@ -739,7 +739,7 @@ function VisitorCard({ v, onOpen }: { v: VisitorAccess; onOpen: () => void }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18 }}
       onClick={onOpen}
-      className="oyi-presence-row w-full text-left rounded-[20px] transition hover:bg-white/[0.055]"
+      className="oyi-presence-row w-full text-left rounded-[20px] transition hover:bg-[var(--ois-wash-55)]"
       type="button"
     >
       <div className="p-3.5">
@@ -754,7 +754,7 @@ function VisitorCard({ v, onOpen }: { v: VisitorAccess; onOpen: () => void }) {
                 {v.visitor_name || "Visitor"}
               </div>
 
-              <div className="text-xs text-white/45 mt-1 flex items-center gap-3 flex-wrap">
+              <div className="text-xs text-[color:var(--ois-ink-450)] mt-1 flex items-center gap-3 flex-wrap">
                 <span className="inline-flex items-center gap-1">
                   <Phone className="h-3 w-3" />
                   {vMaskPhone(v.visitor_phone)}
@@ -774,7 +774,7 @@ function VisitorCard({ v, onOpen }: { v: VisitorAccess; onOpen: () => void }) {
           </Pill>
         </div>
 
-        <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-white/42">
+        <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-[color:var(--ois-ink-420)]">
           <span className="truncate">{v.purpose || "Visitor access"} · {v.expires_at ? "Expires "+vWhen(v.expires_at) : "Expiry unverified"}</span>
           <span className="shrink-0 text-sky-100/54">View details →</span>
         </div>

@@ -276,32 +276,32 @@ export default function WalletPage() {
   }
 
 
-  const nav=(mobile=false)=><nav aria-label="Wallet sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{SECTIONS.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setAskTarget(null);setSelectedServiceId(null);setSelectedPayment(null);setSelectedLedger(null);setQuery("");}} className={mobile?"shrink-0 rounded-full border border-white/10 px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-white/60"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
-  const sectionClass="rounded-[24px] border border-white/10 bg-white/[0.035] p-4";
+  const nav=(mobile=false)=><nav aria-label="Wallet sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{SECTIONS.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setAskTarget(null);setSelectedServiceId(null);setSelectedPayment(null);setSelectedLedger(null);setQuery("");}} className={mobile?"shrink-0 rounded-full border border-[var(--ois-line-100)] px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-[color:var(--ois-ink-600)]"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
+  const sectionClass="rounded-[24px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-4";
   return (
     <PhysicalWorkspaceChrome view="Wallet" switchDisabled={funding||Boolean(amount)||Boolean(checkingReference)} sidebar={nav()}>
     <div className="oyi-security-shell"><ConsumerShell title="Wallet" hideStrip>
       <div className="oyi-living-page mx-auto w-full max-w-[860px] xl:max-w-[1100px] space-y-4 pb-24">
       {nav(true)}
-      <header className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{SECTIONS.find(x=>x.key===view)?.label}</h1><p className="mt-1 text-xs text-white/55">{({overview:"Your balance and recent financial activity.",transactions:"Track funding and payment activity.",bills:"Manage estate charges and obligations.",utilities:"Manage your home’s essential services.",receipts:"Find verified payment evidence.",insights:"Understand your recorded financial activity."})[view]}</p></header>
+      <header className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{SECTIONS.find(x=>x.key===view)?.label}</h1><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">{({overview:"Your balance and recent financial activity.",transactions:"Track funding and payment activity.",bills:"Manage estate charges and obligations.",utilities:"Manage your home’s essential services.",receipts:"Find verified payment evidence.",insights:"Understand your recorded financial activity."})[view]}</p></header>
       {view==="overview"?<>
-      <section className="rounded-[26px] border border-white/10 bg-white/[0.035] p-5">
-        <div className="text-[11px] uppercase tracking-[0.18em] text-white/40">Available balance</div>
+      <section className="rounded-[26px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-5">
+        <div className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--ois-ink-400)]">Available balance</div>
         <div className="mt-1.5 text-[34px] font-semibold tracking-[-0.04em] text-white">
           {loading ? (
-            <span className="text-white/35">Loading…</span>
+            <span className="text-[color:var(--ois-ink-350)]">Loading…</span>
           ) : err ? (
             <span className="text-[19px] font-medium text-red-200">Balance unavailable</span>
           ) : balanceKnown ? (
             formatMoney(balance, currency)
           ) : (
-            <span className="text-white/35">—</span>
+            <span className="text-[color:var(--ois-ink-350)]">—</span>
           )}
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <button type="button" onClick={()=>setView("bills")} className="rounded-xl border border-white/10 p-3 text-left"><span className="block text-xs text-white/50">Estate obligations</span><span className="mt-1 block text-lg">{registry?.estate_fees?.enabled&&registry.estate_fees.outstanding!=null?formatMoney(registry.estate_fees.outstanding,currency):"Not reported"}</span></button>
-          <button type="button" onClick={()=>setView("transactions")} className="rounded-xl border border-white/10 p-3 text-left"><span className="block text-xs text-white/50">Wallet activity</span><span className="mt-1 block text-lg">{ledgerError?"Unavailable":ledgerLoading?"Loading…":activityLedger.length+(ledgerMore?"+":"")+" loaded"}</span></button>
+          <button type="button" onClick={()=>setView("bills")} className="rounded-xl border border-[var(--ois-line-100)] p-3 text-left"><span className="block text-xs text-[color:var(--ois-ink-500)]">Estate obligations</span><span className="mt-1 block text-lg">{registry?.estate_fees?.enabled&&registry.estate_fees.outstanding!=null?formatMoney(registry.estate_fees.outstanding,currency):"Not reported"}</span></button>
+          <button type="button" onClick={()=>setView("transactions")} className="rounded-xl border border-[var(--ois-line-100)] p-3 text-left"><span className="block text-xs text-[color:var(--ois-ink-500)]">Wallet activity</span><span className="mt-1 block text-lg">{ledgerError?"Unavailable":ledgerLoading?"Loading…":activityLedger.length+(ledgerMore?"+":"")+" loaded"}</span></button>
         </div>
       </section>
 
@@ -317,10 +317,10 @@ export default function WalletPage() {
         </div>
       )}
 
-      <section className="rounded-[24px] border border-white/10 bg-white/[0.035] p-4">
+      <section className="rounded-[24px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-4">
         <div>
           <div className="text-sm font-medium text-white">Fund wallet</div>
-          <div className="mt-1 text-xs text-white/40">
+          <div className="mt-1 text-xs text-[color:var(--ois-ink-400)]">
             Payments run securely through Paystack.
           </div>
 
@@ -331,7 +331,7 @@ export default function WalletPage() {
                 key={q}
                 type="button"
                 onClick={() => setAmount(String(q))}
-                className="rounded-full px-3 py-2 text-xs bg-white/5 border border-white/10 text-white/80 hover:bg-white/10 transition"
+                className="rounded-full px-3 py-2 text-xs bg-[var(--ois-wash-50)] border border-[var(--ois-line-100)] text-[color:var(--ois-ink-800)] hover:bg-[var(--ois-wash-100)] transition"
               >
                 ₦{q.toLocaleString("en-NG")}
               </button>
@@ -339,15 +339,15 @@ export default function WalletPage() {
           </div>
 
           {/* Input + action */}
-          <div className="mt-3 flex items-center gap-2 rounded-[18px] border border-white/10 bg-black/[0.16] px-3 py-2.5">
-            <div className="text-xs text-white/40 pl-1">₦</div>
+          <div className="mt-3 flex items-center gap-2 rounded-[18px] border border-[var(--ois-line-100)] bg-black/[0.16] px-3 py-2.5">
+            <div className="text-xs text-[color:var(--ois-ink-400)] pl-1">₦</div>
 
             <input
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               inputMode="numeric"
               placeholder="Amount"
-              className="flex-1 bg-transparent outline-none text-sm text-white placeholder-white/30"
+              className="flex-1 bg-transparent outline-none text-sm text-white placeholder-[var(--ois-ink-300)]"
             />
 
             <button
@@ -362,7 +362,7 @@ export default function WalletPage() {
             </button>
           </div>
 
-          <div className="mt-3 text-[11px] text-white/35">
+          <div className="mt-3 text-[11px] text-[color:var(--ois-ink-350)]">
             Balance updates after secure provider confirmation and return to the wallet flow.
           </div>
         </div>
@@ -370,46 +370,46 @@ export default function WalletPage() {
 
       </>:null}
       {view==="overview"||view==="transactions"?<section className={sectionClass}>
-        <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-medium">Wallet activity</h2><p className="text-xs text-white/45">Recorded financial activity. Unfinished funding is managed separately.</p></div><button onClick={()=>void loadLedger()} disabled={ledgerLoading} className="text-xs text-sky-200">Refresh</button></div>
-        {view==="transactions"?<input aria-label="Search wallet transactions" placeholder="Search loaded transactions" value={query} onChange={e=>setQuery(e.target.value)} className="mt-3 w-full rounded-xl border border-white/10 bg-black/20 p-2 text-sm"/>:null}
-        {view==="transactions"?<div className="mt-3 flex flex-wrap gap-2">{["all","credit","debit"].map(d=><button key={d} type="button" aria-pressed={direction===d} onClick={()=>setDirection(d)} className={"rounded-full border border-white/10 px-3 py-2 text-xs "+(direction===d?"bg-sky-900/50 text-sky-200":"text-white/60")}>{d==="all"?"All":d==="credit"?"Credits":"Debits"}</button>)}</div>:null}
-        {ledgerError?<p role="alert" className="mt-3 text-xs text-red-200">{ledgerError}</p>:ledgerLoading&&!ledger.length?<p className="mt-3 text-xs text-white/50">Loading wallet activity…</p>:activityLedger.length?<div className="mt-3 space-y-2">{(view==="overview"?activityLedger.slice(0,5):visibleLedger).map(p=><button type="button" key={p.id} onClick={()=>{setSelectedLedger(p);setPaymentNotice(null);setAskTarget(p.id);}} className="oyi-presence-row flex w-full items-center justify-between gap-3 rounded-[16px] px-3 py-3 text-left"><span className="min-w-0"><b className="block truncate text-xs font-medium">{p.description}</b><small className="text-white/45">{p.created_at?new Date(p.created_at).toLocaleDateString():"Date unavailable"} · {p.status}</small></span><span className={!settled(p.status)?"text-white/55":p.direction==="credit"?"text-emerald-300":"text-white"}>{settled(p.status)?(p.direction==="credit"?"+":p.direction==="debit"?"−":""):""}{formatMoney(p.amount,p.currency)}</span></button>)}</div>:<p className="mt-3 text-xs text-white/50">No wallet transactions reported.</p>}
-        {view==="transactions"&&!ledgerError&&!ledgerLoading&&activityLedger.length>0&&!visibleLedger.length?<p className="mt-3 text-xs text-white/50">No matching loaded transactions.</p>:null}
-        {view==="transactions"&&ledgerMore&&!ledgerError?<button disabled={ledgerLoading} onClick={()=>void loadLedger(true)} className="mt-3 rounded-xl border border-white/10 px-3 py-2 text-xs">{ledgerLoading?"Loading…":"Load more"}</button>:null}
-        {attempts.length?<div className="mt-4 border-t border-white/10 pt-3"><button type="button" aria-expanded={showAttempts} onClick={()=>{setShowAttempts(v=>!v);if(showAttempts&&selectedLedger&&isFundingAttempt(selectedLedger)){setSelectedLedger(null);setAskTarget(null);}}} className="flex w-full items-center justify-between rounded-xl border border-white/10 px-3 py-2 text-left text-xs"><span>Funding attempts{openAttempts.length?` · ${openAttempts.length} awaiting confirmation`:""}</span><span className="text-sky-200">{showAttempts?"Hide":"View history"}</span></button>{showAttempts?<div className="mt-2 space-y-2"><p className="text-xs text-white/50">These attempts are not wallet credits. Closed attempts are retained for payment reconciliation only.</p>{attempts.map(p=><button key={p.id} type="button" onClick={()=>{setSelectedLedger(p);setPaymentNotice(null);setAskTarget(null);}} className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 p-3 text-left text-xs"><span><span className="block">Wallet funding</span><span className="text-white/50">{p.status} · {p.created_at?new Date(p.created_at).toLocaleDateString():"Date unavailable"}</span></span><span className="text-white/60">{formatMoney(p.amount,p.currency)}</span></button>)}</div>:null}</div>:null}
-        {selectedLedger?<div className="mt-3 rounded-xl border border-sky-300/20 p-3 text-xs space-y-2"><div className="flex justify-between"><b>{selectedLedger.description}</b><button onClick={()=>{setSelectedLedger(null);setAskTarget(null);}}>Close</button></div><p>{formatMoney(selectedLedger.amount,selectedLedger.currency)} · {selectedLedger.status}</p><p className="break-all text-white/55">Reference: {selectedLedger.reference||"Not reported"}</p>{selectedLedger.direction==="credit"&&/fund|top.?up/i.test(selectedLedger.type)?<div className="space-y-2">{settled(selectedLedger.status)?<button type="button" onClick={()=>void openReceipt(selectedLedger.reference)} disabled={receiptLoading} className="rounded-lg border border-white/10 px-3 py-2 text-sky-200">View verified receipt</button>:<><p className="text-white/55">{isClosedAttempt(selectedLedger)?"This attempt is closed and is not included in your wallet balance. You can start a new payment if you still wish to fund your wallet.":"Payment is not confirmed. Check its status before attempting another payment."}</p><button type="button" disabled={Boolean(checkingReference)} onClick={()=>void checkPayment(selectedLedger)} className="rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">{checkingReference?"Checking…":"Check payment status"}</button>{isClosedAttempt(selectedLedger)?<div className="flex flex-wrap gap-2"><button type="button" disabled={Boolean(checkingReference)} onClick={()=>{setSelectedLedger(null);setAskTarget(null);setShowAttempts(false);setPaymentNotice(null);}} className="rounded-lg border border-white/10 px-3 py-2">Dismiss attempt</button><button type="button" disabled={Boolean(checkingReference)} onClick={()=>{setAmount(String(selectedLedger.amount));setSelectedLedger(null);setAskTarget(null);setShowAttempts(false);setView("overview");setInfo("Amount selected. Confirm Fund to start a new secure checkout.");}} className="rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">Start new payment</button></div>:null}</>}</div>:null}{paymentNotice?<p role="status" className="text-white/70">{paymentNotice}</p>:null}{askTarget?<p className="text-sky-200">Selected for Oyi</p>:null}</div>:null}
+        <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-medium">Wallet activity</h2><p className="text-xs text-[color:var(--ois-ink-450)]">Recorded financial activity. Unfinished funding is managed separately.</p></div><button onClick={()=>void loadLedger()} disabled={ledgerLoading} className="text-xs text-sky-200">Refresh</button></div>
+        {view==="transactions"?<input aria-label="Search wallet transactions" placeholder="Search loaded transactions" value={query} onChange={e=>setQuery(e.target.value)} className="mt-3 w-full rounded-xl border border-[var(--ois-line-100)] bg-black/20 p-2 text-sm"/>:null}
+        {view==="transactions"?<div className="mt-3 flex flex-wrap gap-2">{["all","credit","debit"].map(d=><button key={d} type="button" aria-pressed={direction===d} onClick={()=>setDirection(d)} className={"rounded-full border border-[var(--ois-line-100)] px-3 py-2 text-xs "+(direction===d?"bg-sky-900/50 text-sky-200":"text-[color:var(--ois-ink-600)]")}>{d==="all"?"All":d==="credit"?"Credits":"Debits"}</button>)}</div>:null}
+        {ledgerError?<p role="alert" className="mt-3 text-xs text-red-200">{ledgerError}</p>:ledgerLoading&&!ledger.length?<p className="mt-3 text-xs text-[color:var(--ois-ink-500)]">Loading wallet activity…</p>:activityLedger.length?<div className="mt-3 space-y-2">{(view==="overview"?activityLedger.slice(0,5):visibleLedger).map(p=><button type="button" key={p.id} onClick={()=>{setSelectedLedger(p);setPaymentNotice(null);setAskTarget(p.id);}} className="oyi-presence-row flex w-full items-center justify-between gap-3 rounded-[16px] px-3 py-3 text-left"><span className="min-w-0"><b className="block truncate text-xs font-medium">{p.description}</b><small className="text-[color:var(--ois-ink-450)]">{p.created_at?new Date(p.created_at).toLocaleDateString():"Date unavailable"} · {p.status}</small></span><span className={!settled(p.status)?"text-[color:var(--ois-ink-550)]":p.direction==="credit"?"text-emerald-300":"text-white"}>{settled(p.status)?(p.direction==="credit"?"+":p.direction==="debit"?"−":""):""}{formatMoney(p.amount,p.currency)}</span></button>)}</div>:<p className="mt-3 text-xs text-[color:var(--ois-ink-500)]">No wallet transactions reported.</p>}
+        {view==="transactions"&&!ledgerError&&!ledgerLoading&&activityLedger.length>0&&!visibleLedger.length?<p className="mt-3 text-xs text-[color:var(--ois-ink-500)]">No matching loaded transactions.</p>:null}
+        {view==="transactions"&&ledgerMore&&!ledgerError?<button disabled={ledgerLoading} onClick={()=>void loadLedger(true)} className="mt-3 rounded-xl border border-[var(--ois-line-100)] px-3 py-2 text-xs">{ledgerLoading?"Loading…":"Load more"}</button>:null}
+        {attempts.length?<div className="mt-4 border-t border-[var(--ois-line-100)] pt-3"><button type="button" aria-expanded={showAttempts} onClick={()=>{setShowAttempts(v=>!v);if(showAttempts&&selectedLedger&&isFundingAttempt(selectedLedger)){setSelectedLedger(null);setAskTarget(null);}}} className="flex w-full items-center justify-between rounded-xl border border-[var(--ois-line-100)] px-3 py-2 text-left text-xs"><span>Funding attempts{openAttempts.length?` · ${openAttempts.length} awaiting confirmation`:""}</span><span className="text-sky-200">{showAttempts?"Hide":"View history"}</span></button>{showAttempts?<div className="mt-2 space-y-2"><p className="text-xs text-[color:var(--ois-ink-500)]">These attempts are not wallet credits. Closed attempts are retained for payment reconciliation only.</p>{attempts.map(p=><button key={p.id} type="button" onClick={()=>{setSelectedLedger(p);setPaymentNotice(null);setAskTarget(null);}} className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--ois-line-100)] p-3 text-left text-xs"><span><span className="block">Wallet funding</span><span className="text-[color:var(--ois-ink-500)]">{p.status} · {p.created_at?new Date(p.created_at).toLocaleDateString():"Date unavailable"}</span></span><span className="text-[color:var(--ois-ink-600)]">{formatMoney(p.amount,p.currency)}</span></button>)}</div>:null}</div>:null}
+        {selectedLedger?<div className="mt-3 rounded-xl border border-sky-300/20 p-3 text-xs space-y-2"><div className="flex justify-between"><b>{selectedLedger.description}</b><button onClick={()=>{setSelectedLedger(null);setAskTarget(null);}}>Close</button></div><p>{formatMoney(selectedLedger.amount,selectedLedger.currency)} · {selectedLedger.status}</p><p className="break-all text-[color:var(--ois-ink-550)]">Reference: {selectedLedger.reference||"Not reported"}</p>{selectedLedger.direction==="credit"&&/fund|top.?up/i.test(selectedLedger.type)?<div className="space-y-2">{settled(selectedLedger.status)?<button type="button" onClick={()=>void openReceipt(selectedLedger.reference)} disabled={receiptLoading} className="rounded-lg border border-[var(--ois-line-100)] px-3 py-2 text-sky-200">View verified receipt</button>:<><p className="text-[color:var(--ois-ink-550)]">{isClosedAttempt(selectedLedger)?"This attempt is closed and is not included in your wallet balance. You can start a new payment if you still wish to fund your wallet.":"Payment is not confirmed. Check its status before attempting another payment."}</p><button type="button" disabled={Boolean(checkingReference)} onClick={()=>void checkPayment(selectedLedger)} className="rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">{checkingReference?"Checking…":"Check payment status"}</button>{isClosedAttempt(selectedLedger)?<div className="flex flex-wrap gap-2"><button type="button" disabled={Boolean(checkingReference)} onClick={()=>{setSelectedLedger(null);setAskTarget(null);setShowAttempts(false);setPaymentNotice(null);}} className="rounded-lg border border-[var(--ois-line-100)] px-3 py-2">Dismiss attempt</button><button type="button" disabled={Boolean(checkingReference)} onClick={()=>{setAmount(String(selectedLedger.amount));setSelectedLedger(null);setAskTarget(null);setShowAttempts(false);setView("overview");setInfo("Amount selected. Confirm Fund to start a new secure checkout.");}} className="rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">Start new payment</button></div>:null}</>}</div>:null}{paymentNotice?<p role="status" className="text-[color:var(--ois-ink-700)]">{paymentNotice}</p>:null}{askTarget?<p className="text-sky-200">Selected for Oyi</p>:null}</div>:null}
       </section>:null}
       {view==="utilities"||view==="bills"?<WalletServiceWorkflows key={view} section={view} selectedAccountId={selectedServiceId} onSelect={id=>{setSelectedServiceId(id);setAskTarget(null);}}/>:null}
       {view==="receipts"?<section className={sectionClass}>
         <h2 className="text-sm font-medium">Payment evidence</h2>
-        <p className="mt-1 text-xs text-white/50">Select a recorded payment to inspect its details or retrieve a verified funding receipt.</p>
-        <h3 className="mt-4 text-xs font-medium text-white/70">Wallet funding</h3>
-        {ledgerError?<p className="mt-2 text-xs text-red-200">{ledgerError}</p>:ledgerLoading?<p className="mt-2 text-xs text-white/50">Loading funding records…</p>:fundingRows.length?fundingRows.map(p=><button key={p.id} type="button" disabled={receiptLoading} onClick={()=>void openReceipt(p.reference)} className="oyi-presence-row mt-2 flex w-full justify-between rounded-xl p-3 text-left text-sm"><span>{p.description}</span><span>{formatMoney(p.amount,p.currency)}</span></button>):<p className="mt-2 text-xs text-white/50">No eligible funding records in the loaded ledger.</p>}
+        <p className="mt-1 text-xs text-[color:var(--ois-ink-500)]">Select a recorded payment to inspect its details or retrieve a verified funding receipt.</p>
+        <h3 className="mt-4 text-xs font-medium text-[color:var(--ois-ink-700)]">Wallet funding</h3>
+        {ledgerError?<p className="mt-2 text-xs text-red-200">{ledgerError}</p>:ledgerLoading?<p className="mt-2 text-xs text-[color:var(--ois-ink-500)]">Loading funding records…</p>:fundingRows.length?fundingRows.map(p=><button key={p.id} type="button" disabled={receiptLoading} onClick={()=>void openReceipt(p.reference)} className="oyi-presence-row mt-2 flex w-full justify-between rounded-xl p-3 text-left text-sm"><span>{p.description}</span><span>{formatMoney(p.amount,p.currency)}</span></button>):<p className="mt-2 text-xs text-[color:var(--ois-ink-500)]">No eligible funding records in the loaded ledger.</p>}
         {ledgerMore?<button type="button" disabled={ledgerLoading} onClick={()=>void loadLedger(true)} className="mt-2 text-xs text-sky-200">Load more ledger records</button>:null}
-        <h3 className="mt-4 text-xs font-medium text-white/70">Service payments</h3>
-        {historyError?<p className="mt-2 text-xs text-red-200">{historyError}</p>:historyLoading?<p className="mt-2 text-xs text-white/50">Loading service payments…</p>:settledPayments.length?settledPayments.map(p=><button key={p.id} onClick={()=>setSelectedPayment(p)} className="oyi-presence-row mt-2 w-full rounded-xl px-3 py-2 text-left text-xs">{p.service_title||p.service_key} · {formatMoney(p.amount,currency)}</button>):<p className="mt-2 text-xs text-white/50">No completed service payments reported.</p>}
-        <form className="mt-4 flex gap-2" onSubmit={e=>{e.preventDefault();void openReceipt(query.trim());}}><input aria-label="Funding reference" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Funding reference" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/20 p-2 text-xs"/><button disabled={receiptLoading||!query.trim()} className="rounded-xl border border-white/10 px-3 text-xs">{receiptLoading?"Retrieving…":"Find receipt"}</button></form>
+        <h3 className="mt-4 text-xs font-medium text-[color:var(--ois-ink-700)]">Service payments</h3>
+        {historyError?<p className="mt-2 text-xs text-red-200">{historyError}</p>:historyLoading?<p className="mt-2 text-xs text-[color:var(--ois-ink-500)]">Loading service payments…</p>:settledPayments.length?settledPayments.map(p=><button key={p.id} onClick={()=>setSelectedPayment(p)} className="oyi-presence-row mt-2 w-full rounded-xl px-3 py-2 text-left text-xs">{p.service_title||p.service_key} · {formatMoney(p.amount,currency)}</button>):<p className="mt-2 text-xs text-[color:var(--ois-ink-500)]">No completed service payments reported.</p>}
+        <form className="mt-4 flex gap-2" onSubmit={e=>{e.preventDefault();void openReceipt(query.trim());}}><input aria-label="Funding reference" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Funding reference" className="min-w-0 flex-1 rounded-xl border border-[var(--ois-line-100)] bg-black/20 p-2 text-xs"/><button disabled={receiptLoading||!query.trim()} className="rounded-xl border border-[var(--ois-line-100)] px-3 text-xs">{receiptLoading?"Retrieving…":"Find receipt"}</button></form>
         {receiptError?<p role="alert" className="mt-2 text-xs text-red-200">{receiptError}</p>:null}
       </section>:null}
       {view==="insights"?<section className={sectionClass}>
-        <h2 className="text-sm font-medium">Recorded wallet activity</h2><p className="mt-1 text-xs text-white/50">Settled entries in the loaded ledger, grouped by currency. Not a complete monthly statement.</p>
-        {ledgerError?<p className="mt-3 text-xs text-red-200">{ledgerError}</p>:ledgerLoading?<p className="mt-3 text-xs text-white/50">Loading records…</p>:Object.keys(ledgerTotals).length?Object.entries(ledgerTotals).map(([unit,total])=><div key={unit} className="mt-3 grid grid-cols-2 gap-3"><div className="rounded-xl border border-white/10 p-3"><p className="text-xs text-white/50">Recorded credits</p><p className="mt-1 text-lg text-emerald-300">{formatMoney(total.credit,unit)}</p></div><div className="rounded-xl border border-white/10 p-3"><p className="text-xs text-white/50">Recorded debits</p><p className="mt-1 text-lg">{formatMoney(total.debit,unit)}</p></div></div>):<p className="mt-3 text-xs text-white/50">No settled ledger records loaded.</p>}
+        <h2 className="text-sm font-medium">Recorded wallet activity</h2><p className="mt-1 text-xs text-[color:var(--ois-ink-500)]">Settled entries in the loaded ledger, grouped by currency. Not a complete monthly statement.</p>
+        {ledgerError?<p className="mt-3 text-xs text-red-200">{ledgerError}</p>:ledgerLoading?<p className="mt-3 text-xs text-[color:var(--ois-ink-500)]">Loading records…</p>:Object.keys(ledgerTotals).length?Object.entries(ledgerTotals).map(([unit,total])=><div key={unit} className="mt-3 grid grid-cols-2 gap-3"><div className="rounded-xl border border-[var(--ois-line-100)] p-3"><p className="text-xs text-[color:var(--ois-ink-500)]">Recorded credits</p><p className="mt-1 text-lg text-emerald-300">{formatMoney(total.credit,unit)}</p></div><div className="rounded-xl border border-[var(--ois-line-100)] p-3"><p className="text-xs text-[color:var(--ois-ink-500)]">Recorded debits</p><p className="mt-1 text-lg">{formatMoney(total.debit,unit)}</p></div></div>):<p className="mt-3 text-xs text-[color:var(--ois-ink-500)]">No settled ledger records loaded.</p>}
         {ledgerMore?<button type="button" disabled={ledgerLoading} onClick={()=>void loadLedger(true)} className="mt-3 text-xs text-sky-200">Load more records</button>:null}
-        <h3 className="mt-5 text-sm font-medium">Service expenditure</h3><p className="mt-1 text-xs text-white/50">Up to 100 returned service payments, shown separately to avoid double-counting ledger debits.</p>
-        {historyError?<p className="mt-2 text-xs text-red-200">{historyError}</p>:historyLoading?<p className="mt-2 text-xs text-white/50">Loading records…</p>:settledPayments.length?Object.entries(settledPayments.reduce<Record<string,number>>((totals,p)=>{const key=p.service_title||p.service_key;totals[key]=(totals[key]||0)+safeNum(p.amount);return totals;},{})).map(([label,total])=><div key={label} className="mt-2 flex justify-between rounded-xl border border-white/10 p-3 text-sm"><span>{label}</span><span>{formatMoney(total,currency)}</span></div>):<p className="mt-2 text-xs text-white/50">No completed service payments reported.</p>}
-        <p className="mt-3 text-xs text-white/45">Ask Oyi for authorized financial explanations.</p>
+        <h3 className="mt-5 text-sm font-medium">Service expenditure</h3><p className="mt-1 text-xs text-[color:var(--ois-ink-500)]">Up to 100 returned service payments, shown separately to avoid double-counting ledger debits.</p>
+        {historyError?<p className="mt-2 text-xs text-red-200">{historyError}</p>:historyLoading?<p className="mt-2 text-xs text-[color:var(--ois-ink-500)]">Loading records…</p>:settledPayments.length?Object.entries(settledPayments.reduce<Record<string,number>>((totals,p)=>{const key=p.service_title||p.service_key;totals[key]=(totals[key]||0)+safeNum(p.amount);return totals;},{})).map(([label,total])=><div key={label} className="mt-2 flex justify-between rounded-xl border border-[var(--ois-line-100)] p-3 text-sm"><span>{label}</span><span>{formatMoney(total,currency)}</span></div>):<p className="mt-2 text-xs text-[color:var(--ois-ink-500)]">No completed service payments reported.</p>}
+        <p className="mt-3 text-xs text-[color:var(--ois-ink-450)]">Ask Oyi for authorized financial explanations.</p>
       </section>:null}
       {selectedPayment ? (
         <div className="fixed inset-0 z-[125]">
           <button type="button" aria-label="Close transaction details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedPayment(null)} />
-          <section className="absolute inset-x-4 bottom-[calc(16px+var(--sab))] mx-auto max-w-xl rounded-[26px] border border-white/10 bg-zinc-950 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+          <section className="absolute inset-x-4 bottom-[calc(16px+var(--sab))] mx-auto max-w-xl rounded-[26px] border border-[var(--ois-line-100)] bg-zinc-950 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
             <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/54">Wallet transaction</div>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.04em] text-white">{selectedPayment.service_title || selectedPayment.service_key.replaceAll("_", " ")}</h2>
             <div className="mt-2 text-2xl font-semibold text-cyan-100">{formatMoney(selectedPayment.amount, currency)}</div>
-            <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3 text-xs text-white/58">
-              <div>Reference: <span className="text-white/82">{selectedPayment.reference || "—"}</span></div>
-              <div className="mt-1">Status: <span className="capitalize text-white/82">{selectedPayment.status || "recorded"}</span></div>
-              <div className="mt-1">Date: <span className="text-white/82">{selectedPayment.created_at ? new Date(selectedPayment.created_at).toLocaleString() : "—"}</span></div>
+            <div className="mt-3 rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-3 text-xs text-[color:var(--ois-ink-580)]">
+              <div>Reference: <span className="text-[color:var(--ois-ink-820)]">{selectedPayment.reference || "—"}</span></div>
+              <div className="mt-1">Status: <span className="capitalize text-[color:var(--ois-ink-820)]">{selectedPayment.status || "recorded"}</span></div>
+              <div className="mt-1">Date: <span className="text-[color:var(--ois-ink-820)]">{selectedPayment.created_at ? new Date(selectedPayment.created_at).toLocaleString() : "—"}</span></div>
             </div>
             <button type="button" onClick={()=>{setAskTarget(selectedPayment.id);setSelectedPayment(null);}} className="mt-3 w-full rounded-xl border border-sky-300/20 py-2 text-sm text-sky-200">Ask Oyi about this payment</button>
             <button type="button" onClick={() => setSelectedPayment(null)} className="mt-4 h-11 w-full rounded-full bg-white text-sm font-semibold text-black">Close</button>
@@ -419,17 +419,17 @@ export default function WalletPage() {
       {selectedReceipt ? (
         <div className="fixed inset-0 z-[126]">
           <button type="button" aria-label="Close receipt" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedReceipt(null)} />
-          <section className="absolute inset-x-4 bottom-[calc(16px+var(--sab))] mx-auto max-w-xl rounded-[26px] border border-white/10 bg-zinc-950 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+          <section className="absolute inset-x-4 bottom-[calc(16px+var(--sab))] mx-auto max-w-xl rounded-[26px] border border-[var(--ois-line-100)] bg-zinc-950 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
             <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/54">Wallet receipt</div>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.04em] text-white">Funding confirmed</h2>
             <div className="mt-2 text-2xl font-semibold text-cyan-100">
               {formatMoney(Number(selectedReceipt.credited_amount || selectedReceipt.amount || 0), selectedReceipt.currency || currency)}
             </div>
-            <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3 text-xs text-white/58">
-              <div>Reference: <span className="text-white/82">{selectedReceipt.transaction_reference || "—"}</span></div>
-              <div className="mt-1">Provider ref: <span className="text-white/82">{selectedReceipt.provider_reference || "—"}</span></div>
-              <div className="mt-1">Method: <span className="capitalize text-white/82">{selectedReceipt.payment_method || "card"}</span></div>
-              <div className="mt-1">Paid at: <span className="text-white/82">{selectedReceipt.paid_at ? new Date(selectedReceipt.paid_at).toLocaleString() : "—"}</span></div>
+            <div className="mt-3 rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-3 text-xs text-[color:var(--ois-ink-580)]">
+              <div>Reference: <span className="text-[color:var(--ois-ink-820)]">{selectedReceipt.transaction_reference || "—"}</span></div>
+              <div className="mt-1">Provider ref: <span className="text-[color:var(--ois-ink-820)]">{selectedReceipt.provider_reference || "—"}</span></div>
+              <div className="mt-1">Method: <span className="capitalize text-[color:var(--ois-ink-820)]">{selectedReceipt.payment_method || "card"}</span></div>
+              <div className="mt-1">Paid at: <span className="text-[color:var(--ois-ink-820)]">{selectedReceipt.paid_at ? new Date(selectedReceipt.paid_at).toLocaleString() : "—"}</span></div>
             </div>
             <button type="button" onClick={() => setSelectedReceipt(null)} className="mt-4 h-11 w-full rounded-full bg-white text-sm font-semibold text-black">Close</button>
           </section>

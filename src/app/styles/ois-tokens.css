@@ -1,5 +1,33 @@
 /* OIS v1 token foundation. Existing page styles remain the active visual system. */
 :root {
+  --ois-line-75: rgba(255,255,255,0.075);
+  --ois-ink-620: rgba(255,255,255,0.62);
+  --ois-ink-440: rgba(255,255,255,0.44);
+  --ois-ink-740: rgba(255,255,255,0.74);
+  --ois-wash-180: rgba(255,255,255,0.18);
+  --ois-ink-800: rgba(255,255,255,0.8);
+  --ois-wash-280: rgba(255,255,255,0.28);
+  --ois-ink-560: rgba(255,255,255,0.56);
+  --ois-line-180: rgba(255,255,255,0.18);
+  --ois-ink-840: rgba(255,255,255,0.84);
+  --ois-line-35: rgba(255,255,255,0.035);
+  --ois-line-65: rgba(255,255,255,0.065);
+  --ois-wash-52: rgba(255,255,255,0.052);
+  --ois-ink-860: rgba(255,255,255,0.86);
+  --ois-wash-350: rgba(255,255,255,0.35);
+  --ois-wash-26: rgba(255,255,255,0.026);
+  --ois-ink-640: rgba(255,255,255,0.64);
+  --ois-ink-400: rgba(255,255,255,0.4);
+  --ois-ink-750: rgba(255,255,255,0.75);
+  --ois-line-250: rgba(255,255,255,0.25);
+  --ois-wash-300: rgba(255,255,255,0.3);
+  --ois-line-300: rgba(255,255,255,0.3);
+  --ois-ink-850: rgba(255,255,255,0.85);
+  --ois-wash-70: rgba(255,255,255,0.07);
+  --ois-wash-22: rgba(255,255,255,0.022);
+  --ois-wash-200: rgba(255,255,255,0.2);
+  --ois-line-200: rgba(255,255,255,0.2);
+
   /* Alpha-preserving foreground and surface roles for the shared workspaces. */
   --ois-ink-550: rgba(255,255,255,0.55);
   --ois-line-80: rgba(255,255,255,0.08);
@@ -216,6 +244,34 @@
 
 /* Light palette foundation; not exposed as a user control until all modules are audited. */
 :root[data-oyi-appearance="light"] {
+  --ois-line-75: rgba(23,43,66,0.124);
+  --ois-ink-620: rgba(23,43,66,0.65);
+  --ois-ink-440: rgba(23,43,66,0.65);
+  --ois-ink-740: rgba(23,43,66,0.74);
+  --ois-wash-180: rgba(23,43,66,0.22);
+  --ois-ink-800: rgba(23,43,66,0.8);
+  --ois-wash-280: rgba(23,43,66,0.22);
+  --ois-ink-560: rgba(23,43,66,0.65);
+  --ois-line-180: rgba(23,43,66,0.297);
+  --ois-ink-840: rgba(23,43,66,0.84);
+  --ois-line-35: rgba(23,43,66,0.058);
+  --ois-line-65: rgba(23,43,66,0.107);
+  --ois-wash-52: rgba(23,43,66,0.075);
+  --ois-ink-860: rgba(23,43,66,0.86);
+  --ois-wash-350: rgba(23,43,66,0.22);
+  --ois-wash-26: rgba(23,43,66,0.038);
+  --ois-ink-640: rgba(23,43,66,0.65);
+  --ois-ink-400: rgba(23,43,66,0.65);
+  --ois-ink-750: rgba(23,43,66,0.75);
+  --ois-line-250: rgba(23,43,66,0.4);
+  --ois-wash-300: rgba(23,43,66,0.22);
+  --ois-line-300: rgba(23,43,66,0.4);
+  --ois-ink-850: rgba(23,43,66,0.85);
+  --ois-wash-70: rgba(23,43,66,0.102);
+  --ois-wash-22: rgba(23,43,66,0.032);
+  --ois-wash-200: rgba(23,43,66,0.22);
+  --ois-line-200: rgba(23,43,66,0.33);
+
   --ois-ink-550: rgba(23,43,66,0.65);
   --ois-line-80: rgba(23,43,66,0.132);
   --ois-wash-35: rgba(23,43,66,0.051);
