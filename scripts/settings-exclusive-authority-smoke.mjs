@@ -13,3 +13,5 @@ assert.ok(security.includes('router.replace("/settings?section=household")'));
 console.log("Exclusive Settings authority source contracts passed");
 
 for (const route of ["devices","proximity","connected-systems","support"]) { const page=read("src/app/settings/"+route+"/page.tsx"); assert.ok(page.includes('view="Settings"'),route); assert.ok(page.includes("<SettingsSidebar"),route); }
+
+const device=read("src/app/devices/DevicesClient.tsx");assert.ok(!device.includes("onSettings={async"));assert.ok(device.includes('router.push("/settings/devices"'));assert.ok(!device.includes('label: "Rename device"'));

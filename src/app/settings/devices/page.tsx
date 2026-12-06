@@ -39,10 +39,11 @@ function HomeDeviceSettings({ estateId, homeId }: { estateId: string; homeId: st
   const [room, setRoom] = useState("");
   const mounted = useRef(false);
   const saving = useRef(false);
+  const requested = useRef(false);
 
   async function load() {
     const rows = await deviceService.getRuntimeDevicesWithPreferences(estateId, homeId, { force: true });
-    if (mounted.current) setDevices(rows.filter(d => String(d.home_id || "") === String(homeId)));
+    if (mounted.current) { const scoped=rows.filter(d => String(d.home_id || "") === String(homeId)); setDevices(scoped); if(!requested.current){requested.current=true;const id=new URLSearchParams(window.location.search).get("deviceId");const match=id?scoped.find(d=>String(d.id||d.device_id)===id):undefined;if(match){setSelected(match);setFavorite(favoriteOf(match));setRoom(roomOf(match));}else if(id)setMessage("Selected device is not available in this home.");} }
   }
 
   useEffect(() => {

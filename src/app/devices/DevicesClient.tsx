@@ -1109,7 +1109,7 @@ export default function DeviceClient() {
 
   useEffect(() => {
     if (["1", "device"].includes(String(searchParams.get("add") || ""))) void openAddDevice();
-    if (String(searchParams.get("edit") || "") === "favorites") setEditingFavorites(true);
+    if (String(searchParams.get("edit") || "") === "favorites") router.replace("/settings/devices");
     const categoryParam = String(searchParams.get("category") || "").toLowerCase();
     const normalizedCategory = categoryParam === "light" ? "lights" : categoryParam;
     if (CATEGORIES.some((item) => item.key === normalizedCategory)) setCategory(normalizedCategory as CategoryKey);
@@ -1705,7 +1705,7 @@ export default function DeviceClient() {
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-white">{listTitle}</h2>
                 {category === "favorites" ? (
-                  <button type="button" onClick={() => setEditingFavorites((current) => !current)} className="text-xs text-sky-200/76">{editingFavorites ? "Done" : "Edit favorites"}</button>
+                  <button type="button" onClick={() => router.push("/settings/devices")} className="text-xs text-sky-200/76">{editingFavorites ? "Done" : "Edit favorites"}</button>
                 ) : null}
               </div>
               <label className="oyi-device-search flex h-11 items-center gap-2 rounded-full border border-white/[0.075] bg-white/[0.035] px-4 text-white/70 shadow-[0_12px_34px_rgba(0,0,0,0.24)] backdrop-blur-2xl focus-within:border-sky-300/25 focus-within:bg-sky-400/[0.045]">
@@ -1724,23 +1724,8 @@ export default function DeviceClient() {
 
         {addDeviceOpen ? <AddDeviceSheet tab={addDeviceTab} setTab={setAddDeviceTab} discovering={discovering} binding={binding} discovered={discovered} providerDevices={providerDevices} selectedDiscover={selectedDiscover} selectedCount={selectedDiscoveryIds.length} bindRoom={bindRoom} setBindRoom={setBindRoom} setSelectedDiscover={setSelectedDiscover} onClose={() => setAddDeviceOpen(false)} onScan={refreshDiscovery} onBind={bindSelectedDevices} /> : null}
         {assignDevice ? <UnassignedDeviceSheet device={assignDevice} room={assignRoom} setRoom={setAssignRoom} binding={binding} onClose={() => setAssignDevice(null)} onAssign={assignListedDevice} /> : null}
-        {sheetOpen && sheetDevice ? <DeviceModalRouter key={`${estateId}:${homeId}:${pickDbId(sheetDevice)}`} device={sheetDevice} state={stateMap[String(pickDbId(sheetDevice))] || {}} runtime={runtimeMap[String(pickDbId(sheetDevice))] || null} switchCommands={switchCommands} busy={busyId === String(pickDbId(sheetDevice))} awareness={latestAwareness} recommendation={latestRecommendations[0] || null} onClose={() => setSheetOpen(false)} onToggleGang={toggleGang} onPower={toggleMasterPower} onCommand={sendDeviceCommand} onTool={(kind, device) => setTool({ kind, device })} onCreateScene={(device) => router.push(`/scenes?create=scene&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onCreateAutomation={(device) => router.push(`/scenes?tab=automations&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onBindIrAppliance={bindIrAppliance} /> : null}
-        {tool ? <DeviceToolSheet kind={tool.kind} device={tool.device} runtime={runtimeMap[String(pickDbId(tool.device))] || null} executionHistory={deviceExecutions} busy={busyId === String(pickDbId(tool.device))} onClose={() => setTool(null)} onTimer={(command, patch) => sendDeviceCommand(tool.device, command, patch)} onSchedule={(input) => saveDeviceSchedule(tool.device, input)} onSettings={async ({ favorite, room }) => {
-          const id = String(pickDbId(tool.device) || "");
-          if (!id) return;
-          setBusyId(id);
-          setErr(null);
-          try {
-            if (typeof favorite === "boolean") await deviceService.setFavorite(id, favorite);
-            if (room.trim()) await deviceService.assignDevices({ deviceIds: [id], room: room.trim() });
-            await load();
-            setTool(null);
-          } catch (e: any) {
-            setErr(e?.response?.data?.error || e?.message || "Settings could not be saved.");
-          } finally {
-            setBusyId(null);
-          }
-        }} /> : null}
+        {sheetOpen && sheetDevice ? <DeviceModalRouter key={`${estateId}:${homeId}:${pickDbId(sheetDevice)}`} device={sheetDevice} state={stateMap[String(pickDbId(sheetDevice))] || {}} runtime={runtimeMap[String(pickDbId(sheetDevice))] || null} switchCommands={switchCommands} busy={busyId === String(pickDbId(sheetDevice))} awareness={latestAwareness} recommendation={latestRecommendations[0] || null} onClose={() => setSheetOpen(false)} onToggleGang={toggleGang} onPower={toggleMasterPower} onCommand={sendDeviceCommand} onTool={(kind, device) => { if(kind==="settings"){const id=pickDbId(device);router.push("/settings/devices"+(id?"?deviceId="+encodeURIComponent(String(id)):""));return;}setTool({ kind, device }); }} onCreateScene={(device) => router.push(`/scenes?create=scene&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onCreateAutomation={(device) => router.push(`/scenes?tab=automations&deviceId=${encodeURIComponent(String(pickDbId(device) || ""))}`)} onBindIrAppliance={bindIrAppliance} /> : null}
+        {tool ? <DeviceToolSheet kind={tool.kind} device={tool.device} runtime={runtimeMap[String(pickDbId(tool.device))] || null} executionHistory={deviceExecutions} busy={busyId === String(pickDbId(tool.device))} onClose={() => setTool(null)} onTimer={(command, patch) => sendDeviceCommand(tool.device, command, patch)} onSchedule={(input) => saveDeviceSchedule(tool.device, input)} /> : null}
         {stateOpen ? <DetailsModal title={stateTitle} meta={stateMeta} loading={stateLoading} onClose={() => setStateOpen(false)} /> : null}
         <div className="oyi-physical-legacy-nav"><BottomNav /></div>
       </main>
@@ -2555,7 +2540,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
                 { label: "Show activity", action: () => void submitDeviceConversation("Show activity for this selected device.") },
                 { label: "Turn off in 20 mins", action: () => void handleQuickTimer() },
                 { label: "Set schedule", action: () => onTool("schedule", device) },
-                { label: "Rename device", action: () => onTool("settings", device) },
+                { label: "Device settings", action: () => onTool("settings", device) },
                 { label: "Create automation", action: () => onCreateAutomation(device) },
                 { label: "Check connection", action: () => void submitDeviceConversation("Diagnose this selected device.") },
                 { label: "View relationships", action: () => void submitDeviceConversation("View relationships for this selected device.") },
@@ -2919,16 +2904,13 @@ function RemoteKey({ icon: Icon, label, enabled, busy, onClick }: { icon: any; l
   );
 }
 
-function DeviceToolSheet({ kind, device, runtime, executionHistory, busy, onClose, onTimer, onSchedule, onSettings }: { kind: DeviceTool; device: AnyDevice; runtime?: Partial<DeviceRuntimeContract> | null; executionHistory?: any[]; busy: boolean; onClose: () => void; onTimer: (command: Record<string, any>, patch?: Record<string, any>) => void; onSchedule: (input: { time: string; days: string[]; repeat: boolean; power: "on" | "off" }) => void; onSettings: (input: { favorite?: boolean; room: string }) => void }) {
+function DeviceToolSheet({ kind, device, runtime, executionHistory, busy, onClose, onTimer, onSchedule }: { kind: DeviceTool; device: AnyDevice; runtime?: Partial<DeviceRuntimeContract> | null; executionHistory?: any[]; busy: boolean; onClose: () => void; onTimer: (command: Record<string, any>, patch?: Record<string, any>) => void; onSchedule: (input: { time: string; days: string[]; repeat: boolean; power: "on" | "off" }) => void }) {
   const timerCode = commandCodeFor(device, [/countdown/, /timer/]);
   const [timerMinutes, setTimerMinutes] = useState(30);
   const [timerAction, setTimerAction] = useState<"on" | "off">("off");
   const [time, setTime] = useState("19:00");
   const [days, setDays] = useState<string[]>(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
   const [schedulePower, setSchedulePower] = useState<"on" | "off">("on");
-  const [favorite, setFavorite] = useState(isFavoriteDevice(device));
-  const [room, setRoom] = useState(pickRoomName(device) || "");
-  const detailsRows = useMemo(() => friendlyStateRows(device, device?.state || {}, runtime), [device, runtime]);
   const timelineEntries = useMemo(() => buildDeviceTimelineEntries(device, executionHistory || [], runtime), [device, executionHistory, runtime]);
   const title = kind === "timer" ? "Timer" : kind === "schedule" ? "Schedule" : kind === "activity" ? "Device Activity" : "Settings";
   const dayOptions = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]] as const;
@@ -2989,24 +2971,7 @@ function DeviceToolSheet({ kind, device, runtime, executionHistory, busy, onClos
           </div>
         ) : null}
 
-        {kind === "settings" ? (
-          <div className="mt-4 space-y-3">
-            <label className="flex items-center justify-between gap-3 rounded-[18px] border border-white/[0.07] bg-white/[0.03] px-3 py-3">
-              <span><span className="block text-sm font-semibold text-white">Favorite</span><span className="mt-0.5 block text-xs text-white/42">Show in Home quick controls.</span></span>
-              <button type="button" onClick={() => setFavorite((value) => !value)} className={cn("h-7 w-12 rounded-full border p-0.5 transition", favorite ? "border-sky-300/35 bg-sky-400/30" : "border-white/[0.1] bg-white/[0.04]")}><span className={cn("block h-5 w-5 rounded-full bg-white transition", favorite && "translate-x-5")} /></button>
-            </label>
-            <input value={room} onChange={(event) => setRoom(event.target.value)} placeholder="Room name" className="h-11 w-full rounded-[16px] border border-white/[0.08] bg-white/[0.035] px-3 text-sm text-white outline-none placeholder:text-white/34" />
-            <div className="space-y-2">
-              {detailsRows.map((row) => (
-                <div key={row.label} className="flex items-center justify-between gap-3 rounded-[16px] border border-white/[0.05] bg-black/10 px-3 py-2.5">
-                  <span className="text-xs text-white/42">{row.label}</span>
-                  <span className="max-w-[58%] truncate text-right text-sm text-white/82">{row.value}</span>
-                </div>
-              ))}
-            </div>
-            <button type="button" disabled={busy} onClick={() => onSettings({ favorite, room })} className="h-11 w-full rounded-full bg-white text-sm font-semibold text-black disabled:opacity-45">{busy ? "Saving..." : "Save settings"}</button>
-          </div>
-        ) : null}
+
       </section>
     </div>
   );
