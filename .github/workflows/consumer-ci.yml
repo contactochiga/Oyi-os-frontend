@@ -55,3 +55,6 @@ jobs:
 
       - name: Temperature preference regression
         run: node scripts/temperature-preference-smoke.mjs
+
+      - name: Measurement preference regression
+        run: node scripts/measurement-preference-smoke.mjs

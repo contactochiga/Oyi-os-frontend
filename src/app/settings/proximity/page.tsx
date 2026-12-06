@@ -1,4 +1,6 @@
 "use client";
+import {formatDistanceMeters} from "@/lib/measurementPresentation";
+import {useMeasurementUnit} from "@/hooks/useMeasurementUnit";
 
 import { useEffect, useState } from "react";
 import { Building2, Check, Home, Info, LocateFixed, MapPin, ShieldCheck } from "lucide-react";
@@ -21,6 +23,7 @@ function statusLabel(state?: string | null) {
 }
 
 export default function ProximityAwarenessPage() {
+ const unit=useMeasurementUnit();
   const context = useActiveContext();
   return <ProximityContent key={context.contextKey+":"+String(context.ready)}/>;
 }
@@ -109,7 +112,7 @@ function ProximityContent(){
         <section>
           <h2 className="text-sm font-semibold">Awareness distance</h2><p className="mt-1 text-xs text-white/48">Set how close you need to be for Oyi to know you’re home.</p>
           <div className="mt-2 grid grid-cols-4 gap-1.5 rounded-[20px] border border-white/[0.08] bg-white/[0.025] p-2">
-            {RADII.map((radius) => <button key={radius} type="button" disabled={!loaded||Boolean(busy)} onClick={() => update({ radius_meters: radius }, "Awareness distance updated.")} className={`rounded-[14px] border px-1 py-2.5 text-sm ${settings.radius_meters === radius ? "border-sky-400 bg-sky-400/10 text-sky-300" : "border-white/[0.07] text-white/52"}`}>{radius === 1000 ? "1km" : `${radius}m`}</button>)}
+            {RADII.map((radius) => <button key={radius} type="button" disabled={!loaded||Boolean(busy)} onClick={() => update({ radius_meters: radius }, "Awareness distance updated.")} className={`rounded-[14px] border px-1 py-2.5 text-sm ${settings.radius_meters === radius ? "border-sky-400 bg-sky-400/10 text-sky-300" : "border-white/[0.07] text-white/52"}`}>{formatDistanceMeters(radius,unit)}</button>)}
           </div>
           <div className="mt-2 flex items-center gap-2 text-xs text-white/45"><ShieldCheck className="h-4 w-4 text-sky-400" /> Larger distance means fewer false alerts.</div>
         </section>
