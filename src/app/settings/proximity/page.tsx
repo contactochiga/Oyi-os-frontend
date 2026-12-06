@@ -5,6 +5,7 @@ import { Building2, Check, Home, Info, LocateFixed, MapPin, ShieldCheck } from "
 import Link from "next/link";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import AccountConversation from "@/app/components/AccountConversation";
+import SettingsSidebar from "../SettingsSidebar";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import useActiveContext from "@/hooks/useActiveContext";
 import { DEFAULT_PROXIMITY_SETTINGS, proximityService, type ProximitySettings } from "@/services/proximityService";
@@ -81,7 +82,7 @@ function ProximityContent(){
   const active = settings.enabled;
 
   return (
-    <PhysicalWorkspaceChrome view="Proximity" switchDisabled={Boolean(busy)} sidebar={<nav aria-label="Account sections"><Link href="/settings">Settings</Link><Link href="/settings/proximity" aria-current="page">Proximity awareness</Link><Link href="/settings/support">Help &amp; Support</Link></nav>}><div className="oyi-security-shell"><ConsumerShell title="Proximity Awareness" backHref="/settings" hideStrip>
+    <PhysicalWorkspaceChrome view="Settings" switchDisabled={Boolean(busy)} sidebar={<SettingsSidebar active="proximity"/>}><div className="oyi-security-shell"><ConsumerShell title="Settings" backHref="/settings" hideStrip>
       <div className="oyi-living-page mx-auto w-full max-w-[760px] space-y-5 pb-6 lg:max-w-[860px]"><h1 className="hidden text-[25px] font-semibold tracking-tight lg:block">Proximity awareness</h1>{!loaded?<p role="status" className="text-sm text-white/55">Waiting for verified proximity settings.</p>:null}
         <section className="rounded-[24px] border border-sky-400/25 bg-[radial-gradient(circle_at_15%_15%,rgba(14,165,233,0.14),rgba(255,255,255,0.025)_52%,rgba(255,255,255,0.012))] p-4 shadow-[0_16px_48px_rgba(0,0,0,0.3)] backdrop-blur-2xl">
           <div className="flex gap-3">
@@ -125,6 +126,6 @@ function ProximityContent(){
         </section>
         {message ? <div className="rounded-[16px] border border-white/[0.08] bg-white/[0.035] px-3 py-2 text-xs text-white/60">{message}</div> : null}
       </div>
-    </ConsumerShell><AccountConversation workspace="Proximity" blocked={Boolean(busy)}/></div></PhysicalWorkspaceChrome>
+    </ConsumerShell><AccountConversation workspace="Settings · Proximity" blocked={Boolean(busy)}/></div></PhysicalWorkspaceChrome>
   );
 }

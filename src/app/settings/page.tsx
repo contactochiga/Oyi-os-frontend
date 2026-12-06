@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   Bell,
   ChevronLeft,
@@ -22,6 +22,7 @@ import {
 
 import NotificationPreferences from "./NotificationPreferences";
 import HomeMembersWorkspace from "@/app/components/HomeMembersWorkspace";
+import SettingsSidebar from "./SettingsSidebar";
 import AccountConversation from "@/app/components/AccountConversation";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
@@ -100,7 +101,6 @@ function appCommitHash() {
 
 export default function ProfilePage() {
   const router = useRouter();
-  const search = useSearchParams();
   const workspace = "Settings";
   const { user, token, logout, ready, setSession } = useAuth() as any;
   const active = useActiveContext();
@@ -119,7 +119,7 @@ export default function ProfilePage() {
   const [notificationPreferenceBusy, setNotificationPreferenceBusy] = useState("");
   const [residentContext, setResidentContext] = useState<ResidentVerificationContext | null>(null);
   const [panel, setPanel] = useState<PanelKey>(null);
-  useEffect(()=>{const section=search.get("section");setPanel(section==="notifications"?"notifications":section==="household"?"access":null);},[search]);
+  useEffect(()=>{const section=new URLSearchParams(window.location.search).get("section");setPanel(section==="household"?"access":section==="personal"||section==="security"||section==="notifications"||section==="preferences"?section:null);},[]);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -392,23 +392,6 @@ export default function ProfilePage() {
               </>
             ) : null}
             {panel === "access" ? (active.ready && !active.switching && active.home_id && active.estate_id ? <HomeMembersWorkspace key={active.contextKey+":"+String(user?.id)} homeId={active.home_id} estateId={active.estate_id}/> : <p className="text-sm text-white/55">Select an authorized home.</p>) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-                {canManageMembers ? (
-                  <div className="rounded-[18px] border border-sky-300/12 bg-sky-400/[0.045] p-3">
-                    <div className="text-xs font-semibold text-sky-100">Invite member</div>
-                    <input value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="Resident email" className="mt-2 w-full rounded-[14px] border border-white/[0.08] bg-black/20 px-3 py-2 text-sm text-white outline-none" />
-                    <div className="mt-2 flex gap-2">
-                      <select value={inviteRole} onChange={(event) => setInviteRole(event.target.value)} className="min-w-0 flex-1 rounded-full border border-white/[0.08] bg-[#07101c] px-3 py-2 text-xs text-white/72"><option value="owner">Home Owner</option><option value="admin">Admin</option><option value="resident">Resident</option><option value="guest">Guest</option></select>
-                      <button type="button" onClick={() => void inviteMember()} disabled={accessBusy === "invite" || !inviteEmail.trim()} className="rounded-full bg-white px-3 py-2 text-xs font-semibold text-black disabled:opacity-45">{accessBusy === "invite" ? "Sending..." : "Invite"}</button>
-                    </div>
-                  </div>
-                ) : <div className="rounded-[18px] border border-white/[0.06] bg-white/[0.025] px-3.5 py-3 text-xs leading-5 text-white/46">Only a Home Owner or Admin can change access.</div>}
-                {accessMessage ? <p className="px-1 text-xs leading-5 text-white/56">{accessMessage}</p> : null}
-              </>
-            ) : null}
             {panel === "security" ? (
               <>
                 <InfoRow label="Security state" value={securityState} />
@@ -447,11 +430,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <PhysicalWorkspaceChrome view={workspace} switchDisabled={Boolean(editOpen||editBusy||avatarBusy||deleteOpen||deleteBusy||logoutOpen||accessBusy||notificationPreferenceBusy)} sidebar={<nav aria-label="Account sections">
-      <button type="button" className="oyi-security-section-link flex items-center gap-2" aria-current={!panel?"page":undefined} onClick={()=>setPanel(null)}><User size={16}/>Overview</button>
-      {menu.map(({key,label,icon:Icon})=><button key={key} type="button" className="oyi-security-section-link flex items-center gap-2" aria-current={panel===key?"page":undefined} onClick={()=>openSection(key)}><Icon size={16}/>{label}</button>)}
-      <button type="button" className="oyi-security-section-link flex items-center gap-2" onClick={()=>setLogoutOpen(true)}><LogOut size={16}/>Log out</button>
-    </nav>}>
+    <PhysicalWorkspaceChrome view={workspace} switchDisabled={Boolean(editOpen||editBusy||avatarBusy||deleteOpen||deleteBusy||logoutOpen||accessBusy||notificationPreferenceBusy)} sidebar={<SettingsSidebar active={panel || "overview"} onSelect={key=>key==="overview"?setPanel(null):openSection(key as PanelKey)} onLogout={()=>setLogoutOpen(true)}/>}>
       <div className="oyi-security-shell"><ConsumerShell title={workspace} hideStrip>
         <div className="oyi-living-page mx-auto w-full max-w-[760px] space-y-4 pb-8 lg:max-w-[860px]">
           <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">Your settings</h1><p className="mt-1 text-xs text-white/55">Manage your identity and preferences.</p></div>

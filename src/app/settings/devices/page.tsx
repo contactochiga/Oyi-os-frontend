@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import AccountConversation from "@/app/components/AccountConversation";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
+import SettingsSidebar from "../SettingsSidebar";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import useActiveContext from "@/hooks/useActiveContext";
 import { deviceService } from "@/services/deviceService";
@@ -21,11 +22,11 @@ function roomOf(d: Device) {
 
 export default function DeviceSettingsPage() {
   const context = useActiveContext();
-  return <PhysicalWorkspaceChrome view="Settings" sidebar={<nav><a href="/settings">Settings overview</a></nav>}><div className="oyi-security-shell"><ConsumerShell title="Devices & Spaces" subtitle="Device configuration" backHref="/settings" hideStrip>
+  return <PhysicalWorkspaceChrome view="Settings" sidebar={<SettingsSidebar active="devices"/>}><div className="oyi-security-shell"><ConsumerShell title="Settings" subtitle="Device configuration" backHref="/settings" hideStrip>
     {context.ready && !context.switching && context.estate_id && context.home_id
       ? <HomeDeviceSettings key={context.contextKey} estateId={context.estate_id} homeId={context.home_id} />
       : <p className="p-4 text-sm text-white/55">Select a home to manage its devices.</p>}
-  </ConsumerShell><AccountConversation workspace="Device settings"/></div></PhysicalWorkspaceChrome>;
+  </ConsumerShell><AccountConversation workspace="Settings · Devices & Spaces"/></div></PhysicalWorkspaceChrome>;
 }
 
 function HomeDeviceSettings({ estateId, homeId }: { estateId: string; homeId: string }) {

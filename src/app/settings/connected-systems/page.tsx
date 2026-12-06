@@ -6,6 +6,7 @@ import { Plug, Watch, Home, Speaker, Cloud, Cpu } from "lucide-react";
 
 import useActiveContext from "@/hooks/useActiveContext";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
+import SettingsSidebar from "../SettingsSidebar";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import useAuth from "@/hooks/useAuth";
@@ -145,8 +146,8 @@ export default function DeviceIntegrationsPage() {
   const displayedItems=items.map(item=>item.key==="watch"?{...item,status:watchStatus?watchIntegrationStatus(watchStatus):"Unavailable" as const,detail:describeOyiWatchStatus(watchStatus)}:item.key==="tuya"?{...item,status:(!tuyaStatus||tuyaStatus.error?"Unavailable":tuyaStatus.provider_ready===false?"Needs reconnect":tuyaStatus.connected?"Connected":"Not connected") as IntegrationItem["status"],detail:tuyaStatus?.masked_uid||null}:item);
 
   return (
-    <PhysicalWorkspaceChrome view="Integrations" sidebar={null} switchDisabled={busy}>
-    <div className="oyi-security-shell"><ConsumerShell title="Connected Systems" backHref="/settings" hideStrip onRefresh={async()=>{setReload(n=>n+1);}} refreshDisabled={busy}>
+    <PhysicalWorkspaceChrome view="Settings" sidebar={<SettingsSidebar active="integrations"/>} switchDisabled={busy}>
+    <div className="oyi-security-shell"><ConsumerShell title="Settings" backHref="/settings" hideStrip onRefresh={async()=>{setReload(n=>n+1);}} refreshDisabled={busy}>
       <header className="mb-4"><h1 className="text-[25px] font-semibold tracking-tight">Integrations</h1><p className="mt-1 text-xs text-white/55">Manage connected systems and device providers.</p></header>
       <section className="overflow-hidden rounded-[22px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl">
         {loading||!currentScope ? <div className="px-4 py-5 text-sm text-white/50">Loading integrations…</div> : null}

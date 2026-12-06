@@ -11,3 +11,5 @@ assert.ok(!security.includes("<HomeMembersWorkspace"));
 assert.ok(notifications.includes('router.replace("/settings?section=notifications")'));
 assert.ok(security.includes('router.replace("/settings?section=household")'));
 console.log("Exclusive Settings authority source contracts passed");
+
+for (const route of ["devices","proximity","connected-systems","support"]) { const page=read("src/app/settings/"+route+"/page.tsx"); assert.ok(page.includes('view="Settings"'),route); assert.ok(page.includes("<SettingsSidebar"),route); }
