@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import ts from "typescript";
+const source=fs.readFileSync("src/lib/appearancePreference.ts","utf8");
+const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2020}}).outputText;
+const {resolveAppearance}=await import("data:text/javascript;base64,"+Buffer.from(compiled).toString("base64"));
+for(const p of ["dark","light","system",undefined])assert.equal(resolveAppearance(p,true,false),"dark");
+assert.equal(resolveAppearance("dark",true,true),"dark");
+assert.equal(resolveAppearance("light",false,true),"light");
+assert.equal(resolveAppearance("system",true,true),"light");
+assert.equal(resolveAppearance("system",false,true),"dark");
+assert.equal(resolveAppearance(undefined,true,true),"dark");
+assert.ok(fs.readFileSync("src/app/components/AppearanceBridge.tsx","utf8").includes('s.owner===String(user?.id||"")'));
+console.log("Appearance activation and account isolation contracts passed");

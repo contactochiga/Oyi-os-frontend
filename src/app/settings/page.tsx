@@ -33,7 +33,7 @@ import { homeAccessService, type HomeAccessMember } from "@/services/homeAccessS
 import { listMyNotifications, type AppNotification } from "@/services/notificationsService";
 import { notificationPreferencesService, type NotificationPreference } from "@/services/notificationPreferencesService";
 import { useSystemPreferences } from "@/store/useSystemPreferences";
-import { useSettingsStore } from "@/store/useSettingsStore";
+import { appearancePreviewEnabled } from "@/lib/appearancePreference";
 import API from "@/services/api";
 import pkg from "../../../package.json";
 
@@ -104,7 +104,7 @@ export default function ProfilePage() {
   const workspace = "Settings";
   const { user, token, logout, ready, setSession } = useAuth() as any;
   const active = useActiveContext();
-  const { darkMode } = useSettingsStore();
+
   const system = useSystemPreferences();
   const preferenceOwner = String(user?.id || "");
   const preferenceReady = system.owner === preferenceOwner && system.status === "ready" && Boolean(system.preferences);
@@ -412,8 +412,8 @@ export default function ProfilePage() {
             {panel === "notifications" ? (ready && user?.id ? <NotificationPreferences key={String(user.id)}/> : <p className="text-sm text-[color:var(--ois-ink-550)]">Sign in to manage notification preferences.</p>) : null}
             {panel === "preferences" ? (
               <>
-                <p className="text-xs text-[color:var(--ois-ink-500)]">Appearance and language remain informational until their runtime integration is complete. Measurement units currently apply to proximity distance.</p>
-                <InfoRow label="Appearance" value={darkMode ? "Dark" : "Light"} />
+                <p className="text-xs text-[color:var(--ois-ink-500)]">Language remains informational until its runtime integration is complete. Measurement units currently apply to proximity distance.</p>
+                {appearancePreviewEnabled() ? <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><span><span className="block text-xs uppercase tracking-widest text-[color:var(--ois-ink-500)]">Appearance</span><span className="text-xs text-[color:var(--ois-ink-500)]">Preview theme · follows your account</span></span><select aria-label="Appearance" disabled={!preferenceReady || system.saving || !system.preferences?.appearance} value={preferenceReady ? system.preferences?.appearance || "" : ""} onChange={e=>{const v=e.target.value;if(v==="dark"||v==="light"||v==="system")void system.updateAppearance(preferenceOwner,v);}} className="rounded-lg border border-[var(--ois-line-150)] bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-[color:var(--ois-workspace-text)] disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="dark">Dark</option><option value="light">Light</option><option value="system">System default</option></select></label> : <InfoRow label="Appearance" value="Dark (light theme under validation)" />}
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><div><p className="font-medium">Oyi voice input</p><p className="text-xs text-[color:var(--ois-ink-500)]">Recording and Live Voice</p></div><button type="button" role="switch" aria-checked={preferenceReady && system.preferences?.voice_enabled === true} disabled={!preferenceReady || system.saving} onClick={()=>void system.updateVoice(preferenceOwner,!system.preferences?.voice_enabled)} className="rounded-full border border-[var(--ois-line-150)] px-3 py-2 text-xs disabled:opacity-40">{system.saving?"Saving…":preferenceReady?(system.preferences?.voice_enabled?"On":"Off"):"Unavailable"}</button></div>
                 {system.error ? <p role="alert" className="text-xs text-red-200">{system.error}</p>:null}
                 {!preferenceReady && preferenceOwner ? <button type="button" disabled={system.status==="loading"} onClick={()=>void system.load(preferenceOwner)} className="text-xs text-sky-200">Reload preferences</button>:null}

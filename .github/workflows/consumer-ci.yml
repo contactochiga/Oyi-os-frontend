@@ -61,3 +61,6 @@ jobs:
 
       - name: Appearance palette regression
         run: node scripts/appearance-foundation-smoke.mjs
+
+      - name: Appearance activation regression
+        run: node scripts/appearance-activation-smoke.mjs
