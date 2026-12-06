@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Bell, Activity, Check, Settings2, ChevronRight } from "lucide-react";
+import { Bell, Activity, Check, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { consumerNotificationDestination } from "@/lib/consumerNotificationDestination";
 import ConsumerShell from "@/app/components/ConsumerShell";
@@ -12,7 +12,6 @@ import { listMyNotifications, acknowledgeNotification, type AppNotification } fr
 import { isInActiveScope, isUnreadNotification } from "@/lib/footerBadges";
 import { getSocket } from "@/services/socket";
 import { useNotificationStore } from "@/store/useNotificationStore";
-import NotificationPreferences from "./NotificationPreferences";
 import { ActivityContent } from "../activity/ActivityContent";
 
 export default function NotificationsPage() {
@@ -25,7 +24,7 @@ function NotificationCenter() {
   const router = useRouter();
   const context = useActiveContext();
   const { user } = useAuth();
-  const [tab, setTab] = useState<"notifications" | "activity" | "preferences">("notifications");
+  const [tab, setTab] = useState<"notifications" | "activity">("notifications");
   const [filter, setFilter] = useState<"all" | "unread" | "attention">("all");
   const visible = (item: AppNotification) => filter === "all" || (filter === "unread" ? isUnreadNotification(item) : item.routing?.attention_eligible === true);
   const [items, setItems] = useState<AppNotification[]>([]);
@@ -40,7 +39,8 @@ function NotificationCenter() {
   useEffect(() => {
     const params=new URLSearchParams(window.location.search);
     const view=params.get("view"), requestedFilter=params.get("filter");
-    if(view==="activity"||view==="preferences")setTab(view);
+    if(view==="preferences"){router.replace("/settings?section=notifications");return;}
+    if(view==="activity")setTab(view);
     if(requestedFilter==="unread"||requestedFilter==="attention")setFilter(requestedFilter);
   }, []);
   const scope = { userId: user?.id, estateId: context.estate_id, homeId: context.home_id };
@@ -83,13 +83,13 @@ function NotificationCenter() {
     } catch { if(mounted.current)setError("Unable to mark notification as read."); }
     finally { lock.current=false; if(mounted.current)setPending(null); }
   }
-  return <PhysicalWorkspaceChrome view="Notifications" switchDisabled={pending!==null} sidebar={<nav aria-label="Notification sections">{([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity},{key:"preferences",label:"Preferences",Icon:Settings2}] as const).map(({key,label,Icon})=><button key={key} type="button" aria-current={tab===key?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>setTab(key)}><Icon size={16}/>{label}</button>)}</nav>}><div className="oyi-security-shell"><ConsumerShell title="Notifications" hideStrip onRefresh={tab==="notifications"?()=>refreshRef.current():undefined} refreshDisabled={!context.ready||pending!==null}>
+  return <PhysicalWorkspaceChrome view="Notifications" switchDisabled={pending!==null} sidebar={<nav aria-label="Notification sections">{([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity}] as const).map(({key,label,Icon})=><button key={key} type="button" aria-current={tab===key?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>setTab(key)}><Icon size={16}/>{label}</button>)}</nav>}><div className="oyi-security-shell"><ConsumerShell title="Notifications" hideStrip onRefresh={tab==="notifications"?()=>refreshRef.current():undefined} refreshDisabled={!context.ready||pending!==null}>
     <div className="oyi-living-page mx-auto w-full max-w-[760px] space-y-4 pb-8 lg:max-w-[860px]">
-      <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{tab==="activity"?"Activity":tab==="preferences"?"Notification preferences":"Your notifications"}</h1><p className="mt-1 text-xs text-white/55">{tab==="activity"?"Review recent activity in your home.":tab==="preferences"?"Manage how Oyi keeps you informed.":"Stay informed about your home and household."}</p></div>
+      <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{tab==="activity"?"Activity":"Your notifications"}</h1><p className="mt-1 text-xs text-white/55">{tab==="activity"?"Review recent activity in your home.":"Stay informed about your home and household."}</p></div>
       <div className="flex flex-wrap gap-2 border-b border-white/[0.07] pb-3 lg:hidden" aria-label="Notification views">
-        {([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity},{key:"preferences",label:"Preferences",Icon:Settings2}] as const).map(({key,label,Icon}) => <button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${tab===key?"border-sky-400/70 bg-sky-400/10 text-sky-200":"border-white/10 text-white/60"}`}><Icon size={16}/>{label}</button>)}
+        {([{key:"notifications",label:"Notifications",Icon:Bell},{key:"activity",label:"Activity",Icon:Activity}] as const).map(({key,label,Icon}) => <button key={key} type="button" aria-pressed={tab===key} onClick={()=>setTab(key)} className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm ${tab===key?"border-sky-400/70 bg-sky-400/10 text-sky-200":"border-white/10 text-white/60"}`}><Icon size={16}/>{label}</button>)}
       </div>
-      {tab==="activity" ? <ActivityContent initialFilter={filter==="attention"?"alerts":undefined}/> : tab==="preferences" ? <NotificationPreferences/> : <>
+      {tab==="activity" ? <ActivityContent initialFilter={filter==="attention"?"alerts":undefined}/> : <>
         <div className="flex gap-2">{(["all","unread","attention"] as const).map(value=><button key={value} type="button" aria-pressed={filter===value} onClick={()=>setFilter(value)} className={`rounded-full px-3 py-1.5 text-xs ${filter===value?"bg-sky-400/10 text-sky-200":"text-white/50"}`}>{value==="attention"?"Needs attention":value==="unread"?"Unread":"All"}</button>)}</div>
         {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
         {loading || !context.ready ? <p className="text-sm text-white/50">Syncing notifications…</p> : null}

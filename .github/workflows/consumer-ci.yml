@@ -49,3 +49,6 @@ jobs:
 
       - name: Consolidated Consumer UI baseline regression
         run: node scripts/settings-integrated-baseline-smoke.mjs
+
+      - name: Exclusive Settings authority regression
+        run: node scripts/settings-exclusive-authority-smoke.mjs

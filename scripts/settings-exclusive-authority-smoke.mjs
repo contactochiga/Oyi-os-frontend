@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const read=p=>fs.readFileSync(p,"utf8");
+const settings=read("src/app/settings/page.tsx"), notifications=read("src/app/notifications/page.tsx"), security=read("src/app/security/page.tsx");
+assert.ok(settings.includes("<NotificationPreferences"));
+assert.ok(settings.includes("<HomeMembersWorkspace"));
+assert.ok(!settings.includes('router.push("/notifications?view=preferences")'));
+assert.ok(!settings.includes('router.push("/security?section=members")'));
+assert.ok(!notifications.includes("<NotificationPreferences"));
+assert.ok(!security.includes("<HomeMembersWorkspace"));
+assert.ok(notifications.includes('router.replace("/settings?section=notifications")'));
+assert.ok(security.includes('router.replace("/settings?section=household")'));
+console.log("Exclusive Settings authority source contracts passed");

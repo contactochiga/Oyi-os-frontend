@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Bell,
   ChevronLeft,
@@ -20,6 +20,8 @@ import {
   Users,
 } from "lucide-react";
 
+import NotificationPreferences from "./NotificationPreferences";
+import HomeMembersWorkspace from "@/app/components/HomeMembersWorkspace";
 import AccountConversation from "@/app/components/AccountConversation";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
@@ -98,6 +100,7 @@ function appCommitHash() {
 
 export default function ProfilePage() {
   const router = useRouter();
+  const search = useSearchParams();
   const workspace = "Settings";
   const { user, token, logout, ready, setSession } = useAuth() as any;
   const active = useActiveContext();
@@ -116,6 +119,7 @@ export default function ProfilePage() {
   const [notificationPreferenceBusy, setNotificationPreferenceBusy] = useState("");
   const [residentContext, setResidentContext] = useState<ResidentVerificationContext | null>(null);
   const [panel, setPanel] = useState<PanelKey>(null);
+  useEffect(()=>{const section=search.get("section");setPanel(section==="notifications"?"notifications":section==="household"?"access":null);},[search]);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -354,8 +358,8 @@ export default function ProfilePage() {
   }
 
   function openSection(key: PanelKey) {
-    if(key==="access") {router.push("/security?section=members");return;}
-    if(key==="notifications"){router.push("/notifications?view=preferences");return;}
+
+
     if(key==="devices"){router.push("/settings/devices");return;}
     if(key==="integrations"){router.push("/settings/connected-systems");return;}
     if(key==="proximity"){router.push("/settings/proximity");return;}
@@ -387,31 +391,7 @@ export default function ProfilePage() {
                 <button type="button" onClick={() => { setPanel(null); setEditOpen(true); }} className="w-full rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-black">Edit profile</button>
               </>
             ) : null}
-            {panel === "access" ? (
-              <>
-                <InfoRow label="Current home" value={currentHome} />
-                <InfoRow label="Role" value={homeRole} />
-                <InfoRow label="Home members" value={`${members.length}`} />
-                <InfoRow label="Homes available" value={`${active.available_contexts.length}`} />
-                <div className="space-y-2">
-                  {members.map((member) => {
-                    const memberName = member.users?.full_name || member.users?.username || member.users?.email || "Resident";
-                    const memberStatus = String(member.status || "active");
-                    return (
-                      <div key={member.id} className="rounded-[18px] border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0"><div className="truncate text-sm font-medium text-white/84">{memberName}</div><div className="truncate text-xs text-white/40">{member.users?.email || "No email"} · {memberStatus}</div></div>
-                          <span className="rounded-full bg-white/[0.05] px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-white/48">{member.role || "resident"}</span>
-                        </div>
-                        {canManageMembers && String(member.users?.id || "") !== String((user as any)?.id || "") ? (
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            <select value={member.role || "resident"} onChange={(event) => void updateMember(member, { role: event.target.value })} disabled={accessBusy === member.id} className="rounded-full border border-white/[0.08] bg-[#07101c] px-2 py-1.5 text-xs text-white/70">
-                              <option value="owner">Home Owner</option><option value="admin">Admin</option><option value="resident">Resident</option><option value="guest">Guest</option>
-                            </select>
-                            <button type="button" onClick={() => void updateMember(member, { status: memberStatus === "disabled" ? "active" : "disabled" })} disabled={accessBusy === member.id} className="rounded-full border border-white/[0.08] bg-white/[0.035] px-2.5 py-1.5 text-xs text-white/62">{memberStatus === "disabled" ? "Activate" : "Suspend"}</button>
-                            <button type="button" onClick={() => void removeMember(member)} disabled={accessBusy === member.id} className="rounded-full border border-red-300/15 bg-red-500/[0.06] px-2.5 py-1.5 text-xs text-red-100/72">Remove</button>
-                          </div>
-                        ) : null}
+            {panel === "access" ? (active.ready && !active.switching && active.home_id && active.estate_id ? <HomeMembersWorkspace key={active.contextKey+":"+String(user?.id)} homeId={active.home_id} estateId={active.estate_id}/> : <p className="text-sm text-white/55">Select an authorized home.</p>) : null}
                       </div>
                     );
                   })}
@@ -446,49 +426,7 @@ export default function ProfilePage() {
                 </div>
               </>
             ) : null}
-            {panel === "notifications" ? (
-              <>
-                <InfoRow label="Push preferences" value="Per category" />
-                <InfoRow label="Email" value={String((user as any)?.email_notifications_enabled ? "Enabled" : "Not configured")} />
-                <InfoRow label="SMS" value={String((user as any)?.sms_notifications_enabled ? "Enabled" : "Not configured")} />
-                <InfoRow label="Unread alerts" value={`${notifications.filter((item) => item.status !== "read").length}`} />
-                <div className="rounded-[18px] border border-sky-300/12 bg-sky-400/[0.045] p-3">
-                  <div className="text-sm font-semibold text-sky-100">Attention preferences</div>
-                  <p className="mt-1 text-xs leading-5 text-white/50">Push is reserved for attention. Device and automation events stay in Activity unless critical.</p>
-                </div>
-                <div className="space-y-2">
-                  {notificationPreferences.map((preference) => {
-                    const title = preference.category.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-                    const busy = notificationPreferenceBusy === preference.category;
-                    return (
-                      <div key={preference.category} className="rounded-[18px] border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="text-sm font-semibold text-white/86">{title}</div>
-                            <div className="mt-0.5 text-[11px] text-white/42">
-                              {preference.digest_mode ? "Digest/In-app" : preference.critical_only ? "Critical only" : preference.push_enabled ? "Push enabled" : "Activity/In-app"}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void updateNotificationPreference(preference.category, { push_enabled: !preference.push_enabled })}
-                            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-45 ${preference.push_enabled ? "bg-sky-300 text-black" : "border border-white/[0.08] bg-white/[0.035] text-white/58"}`}
-                          >
-                            {preference.push_enabled ? "Push" : "No push"}
-                          </button>
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          <button type="button" disabled={busy} onClick={() => void updateNotificationPreference(preference.category, { in_app_enabled: !preference.in_app_enabled })} className={`rounded-full px-2.5 py-1.5 text-[11px] ${preference.in_app_enabled ? "bg-white/[0.08] text-white/76" : "border border-white/[0.06] text-white/38"}`}>In-app</button>
-                          <button type="button" disabled={busy} onClick={() => void updateNotificationPreference(preference.category, { critical_only: !preference.critical_only })} className={`rounded-full px-2.5 py-1.5 text-[11px] ${preference.critical_only ? "bg-amber-300/14 text-amber-100" : "border border-white/[0.06] text-white/38"}`}>Critical only</button>
-                          <button type="button" disabled={busy} onClick={() => void updateNotificationPreference(preference.category, { digest_mode: !preference.digest_mode })} className={`rounded-full px-2.5 py-1.5 text-[11px] ${preference.digest_mode ? "bg-violet-300/14 text-violet-100" : "border border-white/[0.06] text-white/38"}`}>Digest</button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            ) : null}
+            {panel === "notifications" ? (ready && user?.id ? <NotificationPreferences key={String(user.id)}/> : <p className="text-sm text-white/55">Sign in to manage notification preferences.</p>) : null}
             {panel === "preferences" ? (
               <>
                 <p className="text-xs text-white/50">Appearance, language and measurement values remain informational until their runtime integration is complete.</p>
@@ -658,7 +596,7 @@ export default function ProfilePage() {
           </div>
         ) : null}
 
-      </ConsumerShell><AccountConversation workspace={workspace} blocked={Boolean(editOpen||editBusy||avatarBusy||deleteOpen||deleteBusy||logoutOpen||accessBusy||notificationPreferenceBusy)}/></div>
+      </ConsumerShell><AccountConversation workspace={panel ? `Settings · ${menu.find(item=>item.key===panel)?.label || panel}` : workspace} blocked={Boolean(editOpen||editBusy||avatarBusy||deleteOpen||deleteBusy||logoutOpen||accessBusy||notificationPreferenceBusy)}/></div>
     </PhysicalWorkspaceChrome>
   );
 }
