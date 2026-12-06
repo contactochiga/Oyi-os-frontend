@@ -1,4 +1,6 @@
 "use client";
+import { formatTemperature } from "@/lib/temperaturePresentation";
+import { useTemperatureUnit } from "@/hooks/useTemperatureUnit";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import RemotePanel from "./RemotePanel";
@@ -74,6 +76,7 @@ export default function AcPanel({
   lastUpdated?: number;
   onInteraction?: () => void;
 }) {
+  const unit = useTemperatureUnit();
   const { user } = useAuth();
   const estateId = useMemo(
     () =>
@@ -203,7 +206,7 @@ export default function AcPanel({
       <div className={`mt-4 ${locked ? "opacity-40 pointer-events-none" : ""}`}>
         <div className="flex items-center justify-between">
           <div className="text-xs text-white/45">Temperature</div>
-          <div className="text-sm text-white/85 font-semibold">{tempDraft}°C</div>
+          <div className="text-sm text-white/85 font-semibold">{formatTemperature(tempDraft,unit)}</div>
         </div>
 
         <input

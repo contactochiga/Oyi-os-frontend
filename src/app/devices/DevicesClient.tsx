@@ -1,4 +1,6 @@
 "use client";
+import { formatTemperature, formatTemperatureLabel } from "@/lib/temperaturePresentation";
+import { useTemperatureUnit } from "@/hooks/useTemperatureUnit";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -267,6 +269,7 @@ function readPowerState(state: any, runtime?: Partial<DeviceRuntimeContract> | n
 function readTemperature(state: any, runtime?: Partial<DeviceRuntimeContract> | null): string | null {
   const normalized = normalizeRuntimeContract({}, runtime).normalized_state || {};
   const raw = (normalized as any)?.temperature ?? state?.temp_current ?? state?.temperature ?? state?.temp ?? state?.current_temperature;
+  if (raw == null || String(raw).trim() === "") return null;
   const n = Number(raw);
   if (!Number.isFinite(n)) return null;
   const c = n > 80 ? Math.round(n / 10) : Math.round(n);
@@ -1611,7 +1614,8 @@ export default function DeviceClient() {
 function DeviceRow({ device, state, runtime, busy, bordered, onOpen, onPower }: { device: AnyDevice; state: any; runtime?: Partial<DeviceRuntimeContract> | null; busy: boolean; bordered: boolean; onOpen: (device: AnyDevice) => void; onPower: (device: AnyDevice) => void }) {
   const Icon = deviceIcon(device, runtime);
   const simple = isSimpleControlDevice(device, state, runtime);
-  const stateText = busy ? "Working…" : displayState(device, state, runtime);
+  const unit = useTemperatureUnit();
+  const stateText = busy ? "Working…" : formatTemperatureLabel(displayState(device, state, runtime), unit);
   const contract = normalizeRuntimeContract(device, { ...(runtime || {}), state });
   const secondary = runtimeActivitySummary(device, contract, contract.canonical_state?.secondaryState?.label || pickRoomName(device, contract) || "Unassigned");
   return (
@@ -1682,6 +1686,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
   const isLockRenderer = renderer === "lock";
   const needsIrProfile = baseRenderer === "ir" && !activeIrProfile;
   const awarenessMessage = deriveAwarenessMessage(device, state, runtime, awareness, recommendation);
+  const unit = useTemperatureUnit();
   const headerState = displayState(device, state, runtime);
   const awarenessLines = Array.from(new Set([awarenessMessage.headline, awarenessMessage.body, awarenessMessage.support].map(v => String(v || "").trim()).filter(Boolean))).filter(v => ![pickName(device), headerState, `${pickName(device)} • ${headerState}`].some(duplicate => duplicate.toLowerCase() === v.toLowerCase()));
   const intelligenceContext = normalizeRuntimeContract(device, runtime);
@@ -2314,7 +2319,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
           <div className="oyi-device-detail-header flex shrink-0 items-start justify-between gap-3 px-4 py-3">
             <div className="min-w-0">
               <h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-white">{pickName(device)}</h2>
-              <p className="mt-1 truncate text-xs text-white/46">{pickRoomName(device) || "Unassigned"} • {displayState(device, state, runtime)}</p>
+              <p className="mt-1 truncate text-xs text-white/46">{pickRoomName(device) || "Unassigned"} • {formatTemperatureLabel(displayState(device, state, runtime), unit)}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <button type="button" onClick={() => onCreateScene(device)} className="grid h-8 w-8 place-items-center rounded-full border border-sky-300/14 bg-sky-400/10 text-sky-100" aria-label="Create scene with this device"><Star className="h-3.5 w-3.5" /></button>
@@ -2483,6 +2488,7 @@ function SocketRenderer(props: Parameters<typeof SwitchRenderer>[0]) {
 }
 
 function ACRenderer({ device, state, runtime, busy, onCommand }: { device: AnyDevice; state: any; runtime?: Partial<DeviceRuntimeContract> | null; busy: boolean; onCommand: (device: AnyDevice, command: Record<string, any>, optimisticPatch?: Record<string, any>) => Promise<void> | void }) {
+  const unit = useTemperatureUnit();
   const temp = readTemperature(state, runtime);
   const supported = Array.isArray(runtime?.supported_controls) ? runtime.supported_controls.map((item) => String(item).toLowerCase()) : [];
   const powerCode = commandCodeFor(device, [/^power$/, /power_switch/, /power_state/]);
@@ -2508,8 +2514,8 @@ function ACRenderer({ device, state, runtime, busy, onCommand }: { device: AnyDe
         <div className="flex items-center justify-between">
           <div>
             <div className="text-xs uppercase tracking-[0.24em] text-sky-100/44">Climate</div>
-            <div className="mt-1 text-4xl font-semibold tracking-[-0.08em] text-white">{temp || "—"}<span className="text-lg text-white/42">°C</span></div>
-            <div className="mt-1 text-xs text-white/42">Supported range 16°C – 30°C</div>
+            <div className="mt-1 text-4xl font-semibold tracking-[-0.08em] text-white">{temp ? formatTemperatureLabel(temp, unit) : "—"}</div>
+            <div className="mt-1 text-xs text-white/42">Supported range {formatTemperature(16,unit)} – {formatTemperature(30,unit)}</div>
           </div>
           {canPower ? <button type="button" disabled={busy || isOnline(device, runtime) === false} onClick={() => sendAc({ type: "ac_remote", power: nextPower }, { power: nextPower, ...(powerCode ? { [powerCode]: nextPower } : {}) })} className="grid h-14 w-14 place-items-center rounded-full border border-sky-300/22 bg-sky-400/12 text-sky-100 shadow-[0_0_28px_rgba(56,189,248,0.18)]" aria-label="Power">
             <Power className="h-5 w-5" />
@@ -2517,7 +2523,7 @@ function ACRenderer({ device, state, runtime, busy, onCommand }: { device: AnyDe
         </div>
         {tempCode && currentTemp !== null ? <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <RemoteKey icon={Minus} label="Temp -" enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", temperature: Math.max(16, currentTemp - 1) }, { [tempCode]: Math.max(16, currentTemp - 1), temperature: Math.max(16, currentTemp - 1) })} />
-          <div className="rounded-full border border-white/[0.06] bg-black/20 px-3 py-2 text-center text-[11px] text-white/46">16°C – 30°C</div>
+          <div className="rounded-full border border-white/[0.06] bg-black/20 px-3 py-2 text-center text-[11px] text-white/46">{formatTemperature(16,unit)} – {formatTemperature(30,unit)}</div>
           <RemoteKey icon={Plus} label="Temp +" enabled={controlsAvailable} onClick={() => sendAc({ type: "ac_remote", temperature: Math.min(30, currentTemp + 1) }, { [tempCode]: Math.min(30, currentTemp + 1), temperature: Math.min(30, currentTemp + 1) })} />
         </div> : null}
       </div>
@@ -2782,12 +2788,13 @@ function DeviceToolSheet({ kind, device, runtime, executionHistory, busy, onClos
 }
 
 function DetailsModal({ title, meta, loading, onClose }: { title: string; meta: { rows?: Array<{ label: string; value: string }> } | null; loading: boolean; onClose: () => void }) {
+  const unit = useTemperatureUnit();
   return (
     <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/65 px-5 backdrop-blur-md">
       <section className="w-full max-w-[360px] rounded-[28px] border border-white/[0.08] bg-[#050a12]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.62)]">
         <div className="flex items-center justify-between gap-3"><h2 className="truncate text-lg font-semibold tracking-[-0.04em] text-white">{title}</h2><button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.06] text-white/60"><X className="h-4 w-4" /></button></div>
         <div className="mt-4 space-y-2">
-          {loading ? <div className="text-sm text-white/54">Fetching state…</div> : (meta?.rows || []).map((row) => <div key={row.label} className="flex items-center justify-between gap-3 rounded-[16px] border border-white/[0.06] bg-white/[0.03] px-3 py-2.5"><span className="text-xs text-white/42">{row.label}</span><span className="truncate text-right text-sm font-medium capitalize text-white/84">{row.value}</span></div>)}
+          {loading ? <div className="text-sm text-white/54">Fetching state…</div> : (meta?.rows || []).map((row) => <div key={row.label} className="flex items-center justify-between gap-3 rounded-[16px] border border-white/[0.06] bg-white/[0.03] px-3 py-2.5"><span className="text-xs text-white/42">{row.label}</span><span className="truncate text-right text-sm font-medium capitalize text-white/84">{formatTemperatureLabel(row.value,unit)}</span></div>)}
         </div>
         <p className="mt-3 text-center text-[11px] text-white/34">Developer payloads are hidden in Oyi Home.</p>
       </section>

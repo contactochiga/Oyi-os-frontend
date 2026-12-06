@@ -1,4 +1,6 @@
 "use client";
+import { formatTemperatureLabel } from "@/lib/temperaturePresentation";
+import { useTemperatureUnit } from "@/hooks/useTemperatureUnit";
 
 import { useMemo } from "react";
 import RemotePanel from "./RemotePanel";
@@ -42,6 +44,7 @@ export default function SensorsPanel({
   lastUpdated?: number;
   onInteraction?: () => void;
 }) {
+  const unit=useTemperatureUnit();
   void _onInteraction;
   const { user } = useAuth();
   const estateId = useMemo(
@@ -104,7 +107,7 @@ export default function SensorsPanel({
             >
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold text-white/90 truncate">{s.name}</div>
-                <div className="text-[12px] text-white/60 break-words">{s.value || "—"}</div>
+                <div className="text-[12px] text-white/60 break-words">{formatTemperatureLabel(s.value || "—",unit)}</div>
               </div>
 
               <span className={`shrink-0 text-[11px] px-2 py-1 rounded-full border ${statusPill(s.status)}`}>

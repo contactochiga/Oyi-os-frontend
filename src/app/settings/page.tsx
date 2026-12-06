@@ -419,7 +419,7 @@ export default function ProfilePage() {
                 {!preferenceReady && preferenceOwner ? <button type="button" disabled={system.status==="loading"} onClick={()=>void system.load(preferenceOwner)} className="text-xs text-sky-200">Reload preferences</button>:null}
                 <InfoRow label="Language" value={(user as any)?.language || "Device default"} />
                 <InfoRow label="Units" value={(user as any)?.units || "Metric"} />
-                <InfoRow label="Temperature" value={(user as any)?.temperature_unit || "Celsius"} />
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 p-3"><span><span className="block text-xs uppercase tracking-widest text-white/50">Temperature</span><span className="text-xs text-white/50">Device and room temperature displays</span></span><select aria-label="Temperature unit" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.temperature_unit || "" : ""} onChange={e=>{const v=e.target.value;if(v==="celsius"||v==="fahrenheit")void system.updateTemperature(preferenceOwner,v);}} className="rounded-lg border border-white/15 bg-[#101b2b] px-3 py-2 text-sm text-white disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="celsius">Celsius</option><option value="fahrenheit">Fahrenheit</option></select></label>
                 <InfoRow label="Timezone" value={Intl.DateTimeFormat().resolvedOptions().timeZone} />
               </>
             ) : null}

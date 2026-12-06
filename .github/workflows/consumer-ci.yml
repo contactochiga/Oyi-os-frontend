@@ -52,3 +52,6 @@ jobs:
 
       - name: Exclusive Settings authority regression
         run: node scripts/settings-exclusive-authority-smoke.mjs
+
+      - name: Temperature preference regression
+        run: node scripts/temperature-preference-smoke.mjs

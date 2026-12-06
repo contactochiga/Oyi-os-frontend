@@ -1,4 +1,6 @@
 "use client";
+import { formatTemperature, formatTemperatureLabel } from "@/lib/temperaturePresentation";
+import { useTemperatureUnit } from "@/hooks/useTemperatureUnit";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -137,11 +139,11 @@ function readOnState(device: AnyDevice, state: any) {
   if (channelValues.length) return false;
   return cleanBool(state?.switch) ?? cleanBool(state?.power) ?? cleanBool(state?.on) ?? cleanBool(state?.switch_1) ?? cleanBool(device?.switch) ?? cleanBool(device?.power) ?? cleanBool(device?.on);
 }
-function deviceSubtitle(device: AnyDevice, state: any, runtime?: Partial<DeviceRuntimeSummary> | null) {
-  if (runtime?.primary_state) return String(runtime.primary_state).replace(/_/g, " ");
+function deviceSubtitle(device: AnyDevice, state: any, runtime: Partial<DeviceRuntimeSummary> | null | undefined, unit: ReturnType<typeof useTemperatureUnit>) {
+  if (runtime?.primary_state) return formatTemperatureLabel(String(runtime.primary_state).replace(/_/g, " "),unit);
   if (["climate", "thermostat", "fan", "purifier", "heater"].includes(deviceFamily(device, runtime))) {
     const temp = state?.temp_current ?? state?.temperature ?? device?.temperature;
-    return temp ? `${temp}°` : "Climate";
+    return temp != null ? formatTemperature(temp,unit) : "Climate";
   }
   if (deviceFamily(device, runtime) === "curtain") return readOnState(device, state) ? "Open" : "Closed";
   return isOnline(device, runtime) === false ? "Offline" : "Ready";
@@ -157,6 +159,7 @@ function when(value?: string | null) {
 }
 
 export default function RoomsClient() {
+  const unit=useTemperatureUnit();
 	  const router = useRouter();
 	  const activeContext = useActiveContext();
 	  const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -483,7 +486,7 @@ export default function RoomsClient() {
                             <div className="mt-0.5 text-[10px] text-white/42">{device.__roomName || selectedLabel}</div>
                           </div>
                           <div className="mt-2 flex items-end justify-between gap-2">
-	                            <div className={cn("text-[10px] font-semibold", on === true ? "text-emerald-300" : "text-white/52")}>{on === true ? "ON" : deviceSubtitle(device, state, runtime)}</div>
+	                            <div className={cn("text-[10px] font-semibold", on === true ? "text-emerald-300" : "text-white/52")}>{on === true ? "ON" : deviceSubtitle(device, state, runtime, unit)}</div>
                             <span className={cn("h-4 w-8 rounded-full p-0.5 transition", on === true ? "bg-blue-500" : "bg-white/18")}><span className={cn("block h-3 w-3 rounded-full bg-white transition", on === true && "translate-x-4")} /></span>
                           </div>
                         </div>
@@ -572,12 +575,13 @@ function TwinControl({ label, Icon, active }: { label: string; Icon: any; active
 }
 
 function RoomSummaryPanel({ selectedLabel, selectedRoom, summary, onDetails }: { selectedLabel: string; selectedRoom: RoomDTO | null; summary: any; onDetails: () => void }) {
+  const unit=useTemperatureUnit();
   return (
     <div className="relative z-20 rounded-[22px] border border-white/[0.055] bg-[#050b14]/82 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_18px_50px_rgba(0,0,0,0.30)] backdrop-blur-xl">
       <h2 className="line-clamp-2 text-[21px] font-semibold leading-6 tracking-[-0.05em] text-white">{selectedLabel}</h2>
       <div className="mt-3 grid grid-cols-2 gap-3 md:mt-4 md:block md:space-y-3.5">
         <MiniMetric Icon={Waves} label="Occupancy" value={summary.occupancy} tone="text-emerald-300" />
-        <MiniMetric Icon={Thermometer} label="Environment" value={summary.temp ? `${summary.temp}°C` : "Unavailable"} tone="text-cyan-300" />
+        <MiniMetric Icon={Thermometer} label="Environment" value={summary.temp != null ? formatTemperature(summary.temp,unit) : "Unavailable"} tone="text-cyan-300" />
         <MiniMetric Icon={Leaf} label="Ambience" value={summary.ambience} tone="text-amber-300" />
         <MiniMetric Icon={Layers3} label="Active Scene" value={selectedRoom?.ai_profile?.active_scene || "Not configured"} tone="text-violet-300" />
       </div>
@@ -593,9 +597,10 @@ function EmptyPanel({ title, body }: { title: string; body: string }) {
   return <div className="rounded-[18px] border border-white/[0.065] bg-white/[0.03] px-4 py-4 text-center"><div className="text-[13px] font-semibold text-white/82">{title}</div><div className="mt-1 text-[11px] leading-5 text-white/42">{body}</div></div>;
 }
 function RoomDetailsSheet({ roomName, summary, onClose }: { roomName: string; summary: any; onClose: () => void }) {
+  const unit=useTemperatureUnit();
   const items = [
     { label: "Occupancy", value: summary.occupancy, detail: summary.total ? `${summary.total} assigned devices` : "No mapped devices", Icon: Waves, tone: "text-emerald-300" },
-    { label: "Environment", value: summary.temp ? `${summary.temp}°C` : "Unavailable", detail: "Source not configured", Icon: Thermometer, tone: "text-cyan-300" },
+    { label: "Environment", value: summary.temp != null ? formatTemperature(summary.temp,unit) : "Unavailable", detail: "Source not configured", Icon: Thermometer, tone: "text-cyan-300" },
     { label: "Air Quality", value: "Unavailable", detail: "Sensor not configured", Icon: Fan, tone: "text-emerald-300" },
     { label: "Energy Usage", value: "Unavailable", detail: "Meter not configured", Icon: Lightbulb, tone: "text-amber-300" },
     { label: "Devices Online", value: `${summary.online}/${summary.total}`, detail: summary.knownOffline ? `${summary.knownOffline} offline` : "Known devices responsive", Icon: Layers3, tone: "text-sky-300" },
