@@ -11,7 +11,7 @@ body {
   margin: 0;
   padding: 0;
   height: 100%;
-  background: #06080e;
+  background: var(--ois-app-canvas);
   color-scheme: dark;
 
   /* ✅ Keep body locked so footer doesn't shake */
@@ -119,7 +119,7 @@ svg {
 
   pointer-events: none;
 
-  background-color: #06080e;
+  background-color: var(--ois-app-canvas);
 
   background-image:
     radial-gradient(circle at 18% 12%, rgba(255,255,255,0.04) 0%, transparent 60%),

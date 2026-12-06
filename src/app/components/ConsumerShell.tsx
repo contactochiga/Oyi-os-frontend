@@ -96,7 +96,7 @@ export default function ConsumerShell({
 
   return (
     <LayoutWrapper>
-      <main className="fixed inset-0 flex flex-col overflow-hidden bg-[#03070c] text-white md:left-[108px]">
+      <main className="fixed inset-0 flex flex-col overflow-hidden bg-[var(--ois-mobile-canvas)] text-white md:left-[108px]">
         <div className="oyi-ambient-bg" />
         <InviteSuggestionBridge />
 

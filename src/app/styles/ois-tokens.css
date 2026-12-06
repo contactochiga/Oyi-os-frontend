@@ -1,5 +1,27 @@
 /* OIS v1 token foundation. Existing page styles remain the active visual system. */
 :root {
+  /* Shared shell palette. Dark values intentionally match the accepted interface. */
+  --ois-workspace-canvas: #0b1420;
+  --ois-workspace-rail: #101a27;
+  --ois-workspace-sidebar: #131e2b;
+  --ois-workspace-menu: #182331;
+  --ois-workspace-popover: #101b29;
+  --ois-workspace-text: #e0eaf6;
+  --ois-workspace-muted: #a4b3c7;
+  --ois-workspace-link: #b6c8de;
+  --ois-workspace-link-muted: #8297af;
+  --ois-workspace-selection: #21384f;
+  --ois-workspace-selection-alt: #24405d;
+  --ois-workspace-selection-rail: #203c60;
+  --ois-workspace-selection-text: #d4e9ff;
+  --ois-workspace-selection-rail-text: #9bcaff;
+  --ois-workspace-hover: #ffffff0d;
+  --ois-workspace-hover-subtle: #ffffff0b;
+  --ois-workspace-border: rgba(255,255,255,.08);
+  --ois-mobile-canvas: #03070c;
+  --ois-app-canvas: #06080e;
+  --ois-composer-canvas: #0b1420;
+
   --ois-canvas: #02060b;
   --ois-canvas-raised: #06101a;
   --ois-canvas-overlay: rgba(2, 6, 11, 0.88);
@@ -126,4 +148,42 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root { --ois-motion-fast: 0ms; --ois-motion-standard: 0ms; --ois-motion-drawer: 0ms; --ois-motion-page: 0ms; }
+}
+
+/* Light palette foundation; not exposed as a user control until all modules are audited. */
+:root[data-oyi-appearance="light"] {
+  --ois-canvas: #f4f7fb;
+  --ois-canvas-raised: #e9eff7;
+  --ois-canvas-overlay: rgba(244,247,251,.92);
+  --ois-surface: rgba(20,44,75,.045);
+  --ois-surface-raised: rgba(20,44,75,.065);
+  --ois-surface-pressed: rgba(20,44,75,.10);
+  --ois-surface-evidence: rgba(20,44,75,.055);
+  --ois-border-subtle: rgba(20,44,75,.12);
+  --ois-border-default: rgba(20,44,75,.16);
+  --ois-border-strong: rgba(20,44,75,.24);
+  --ois-text-primary: #172b42;
+  --ois-text-secondary: #344b64;
+  --ois-text-muted: #52677d;
+  --ois-text-faint: #62758a;
+  --ois-workspace-canvas: #f4f7fb;
+  --ois-workspace-rail: #e9eff7;
+  --ois-workspace-sidebar: #edf2f8;
+  --ois-workspace-menu: #ffffff;
+  --ois-workspace-popover: #ffffff;
+  --ois-workspace-text: #172b42;
+  --ois-workspace-muted: #52677d;
+  --ois-workspace-link: #344b64;
+  --ois-workspace-link-muted: #52677d;
+  --ois-workspace-selection: #dbeafe;
+  --ois-workspace-selection-alt: #dbeafe;
+  --ois-workspace-selection-rail: #cfe3ff;
+  --ois-workspace-selection-text: #174579;
+  --ois-workspace-selection-rail-text: #174579;
+  --ois-workspace-hover: rgba(20,44,75,.07);
+  --ois-workspace-hover-subtle: rgba(20,44,75,.05);
+  --ois-workspace-border: rgba(20,44,75,.14);
+  --ois-mobile-canvas: #f4f7fb;
+  --ois-app-canvas: #f4f7fb;
+  --ois-composer-canvas: #ffffff;
 }
