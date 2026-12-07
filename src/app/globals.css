@@ -485,3 +485,30 @@ svg {
 .oyi-header-unread { position:absolute; z-index:2; top:-4px; right:-4px; min-width:19px; height:19px; padding:0 4px; display:grid; place-items:center; box-sizing:border-box; border:2px solid var(--ois-workspace-canvas); border-radius:999px; background:#2464ad; color:#ffffff; font-size:10px; font-weight:700; line-height:15px; font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none; }
 :root[data-oyi-appearance="light"] .oyi-header-message-button, :root[data-oyi-appearance="light"] .oyi-desktop-global, :root[data-oyi-appearance="light"] .oyi-physical-global-actions > .oyi-physical-global { color:#344b64; }
 :root[data-oyi-appearance="light"] .oyi-desktop-global { border-color:#b7c7da; }
+
+/* Approved Oyi identity: a single blue sphere, independent of appearance.
+   The dark outer disc is removed; only the live voice hub may express a ring.
+   Keep state semantics, accessibility and reduced-motion handling in the
+   pinned interaction renderer. */
+:root .oyi-orb[data-oyi-orb="true"] {
+  --oyi-orb-identity-blue:#2f8bff;
+  background:radial-gradient(circle at 50% 44%,#159cff 0%,#0879df 35%,#0755ac 68%,#073b7c 100%);
+  border:1px solid #206cc0;
+  box-shadow:0 0 18px rgba(47,139,255,.30);
+  color:#f5f8fc;
+}
+:root .oyi-orb[data-oyi-orb="true"] .oyi-orb-wordmark { color:#f5f8fc; }
+:root .oyi-orb[data-oyi-orb="true"] .oyi-orb-core { background:radial-gradient(circle,rgba(47,139,255,.24),transparent 72%); }
+:root .oyi-orb[data-oyi-orb="true"] .oyi-orb-halo { display:none; }
+:root .oyi-orb[data-oyi-orb="true"]::after { content:none; }
+:root .oyi-live-voice-hub[data-phase="listening"] .oyi-orb[data-oyi-orb="true"] .oyi-orb-halo,
+:root .oyi-live-voice-hub[data-phase="speaking"] .oyi-orb[data-oyi-orb="true"] .oyi-orb-halo {
+  display:block; inset:-14%; background:none; border:2px solid #5fa8ff;
+  box-shadow:0 0 12px rgba(47,139,255,.55); opacity:.85;
+}
+:root .oyi-live-voice-hub[data-phase="speaking"] .oyi-orb[data-oyi-orb="true"] .oyi-orb-halo { animation:oyi-orb-breathe var(--oyi-motion-slow,2600ms) ease-in-out infinite; }
+:root .oyi-orb[data-oyi-orb="true"][data-motion="none"] .oyi-orb-halo,
+:root .oyi-orb[data-oyi-orb="true"][data-paused="true"] .oyi-orb-halo { animation:none; }
+@media (prefers-reduced-motion:reduce) {
+  :root .oyi-orb[data-oyi-orb="true"],:root .oyi-orb[data-oyi-orb="true"] .oyi-orb-halo { animation:none; }
+}

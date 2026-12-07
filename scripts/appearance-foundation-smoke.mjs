@@ -61,3 +61,10 @@ const unreadBadge=fs.readFileSync("src/app/components/UnreadBadge.tsx","utf8");
 assert.ok(unreadBadge.includes('count>99?"99+":count'));assert.ok(unreadBadge.includes('count<=0'));
 assert.ok(globalCss.includes('background:#2464ad; color:#ffffff;'));
 for(const p of ["MessagesInboxButton","ConsumerDesktopRail","OyiConversationWorkspace"])assert.ok(fs.readFileSync("src/app/components/"+p+".tsx","utf8").includes("<UnreadBadge"));
+
+const identity=globalCss.split("/* Approved Oyi identity:")[1];
+assert.ok(identity.includes(".oyi-orb-halo { display:none; }"));
+assert.ok(identity.includes('.oyi-live-voice-hub[data-phase="listening"]'));
+assert.ok(identity.includes('.oyi-live-voice-hub[data-phase="speaking"]'));
+assert.ok(identity.includes("prefers-reduced-motion:reduce"));
+assert.ok(identity.includes("color:#f5f8fc"));
