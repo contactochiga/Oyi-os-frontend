@@ -533,3 +533,8 @@ svg {
 .oyi-turn-progress-dot { width:8px; height:8px; border-radius:50%; background:var(--ois-semantic-info); animation:oyi-turn-pulse 1.35s ease-in-out infinite; }
 @keyframes oyi-turn-pulse { 0%,100% { opacity:.45; transform:scale(.8); } 50% { opacity:1; transform:scale(1.15); } }
 @media (prefers-reduced-motion:reduce) { .oyi-turn-progress-dot { animation:none; } }
+
+.oyi-task-expression { margin-bottom:6px; }
+.oyi-task-expression[data-tone="success"] { color:var(--ois-semantic-success); }
+.oyi-task-expression[data-tone="warning"] { color:var(--ois-semantic-warning); }
+.oyi-task-expression[data-tone="danger"] { color:var(--ois-semantic-danger); }

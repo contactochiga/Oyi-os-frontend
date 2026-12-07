@@ -41,6 +41,7 @@ import LayoutWrapper from "@/app/components/LayoutWrapper";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import BottomNav from "@/app/components/BottomNav";
+import OyiTaskExpression from "@/app/components/OyiTaskExpression";
 import { OyiConfirmation, confirmationProposal, OyiComposer, createOyiLiveVoiceSession, OyiLiveVoiceHub, type OyiLiveVoiceSnapshot, type OyiVoiceAdapter } from "oyi-interaction";
 import { createConsumerVoiceAdapter } from "@/oyi/consumerVoiceAdapter";
 import { createConsumerSpeechOutput } from "@/oyi/consumerSpeechOutput";
@@ -1659,7 +1660,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
   const [irOptions, setIrOptions] = useState<IrProfileOption[]>([]);
   const [composerValue, setComposerValue] = useState("");
   const [conversationState, setConversationState] = useState<"idle" | "thinking" | "done" | "error">("idle");
-  const [conversationLines, setConversationLines] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+  const [conversationLines, setConversationLines] = useState<Array<{ role: "user" | "assistant"; content: string; pending?:boolean; execution?:Record<string,any>; state?:string; confirmations?:unknown[]; resolved_turn?:Record<string,any> }>>([]);
   const [conversationThreadId, setConversationThreadId] = useState<string | null>(null);
   const [pendingProposal, setPendingProposal] = useState<{ confirmation: Record<string, any>; workflow: OyiActiveWorkflow; threadId: string; target: DrawerConversationTarget } | null>(null);
   const [confirmationBlocked, setConfirmationBlocked] = useState(false);
@@ -2197,23 +2198,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     setComposerValue("");
     setConversationState("thinking");
     setContextualActions([]);
-    setConversationLines((current) => [...current, { role: "user", content: message }, { role: "assistant", content: "Understanding…" }]);
-    const thinkingStages = ["Understanding…", "Checking device…", "Applying context…"];
-    const stageTimers: number[] = [];
-    thinkingStages.slice(1).forEach((stage, index) => {
-      stageTimers.push(window.setTimeout(() => {
-        setConversationLines((current) => {
-          const next = [...current];
-          for (let i = next.length - 1; i >= 0; i -= 1) {
-            if (next[i]?.role === "assistant") {
-              next[i] = { role: "assistant", content: stage };
-              break;
-            }
-          }
-          return next;
-        });
-      }, 700 * (index + 1)));
-    });
+    setConversationLines((current) => [...current, { role: "user", content: message }, { role: "assistant", content: "Working on your request…", pending:true }]);
     try {
       const response = await aiService.chat(message, {
         surface: "consumer",
@@ -2254,7 +2239,6 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
             scope_mode_hint: "exact_target",
         },
       });
-      stageTimers.forEach((timer) => window.clearTimeout(timer));
       if (response.thread_id) setConversationThreadId(String(response.thread_id));
       const workflow = normalizeOyiActiveWorkflow(response.active_workflow);
       const confirmation = response.confirmations?.[0];
@@ -2272,11 +2256,11 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
         const next = [...current];
         for (let i = next.length - 1; i >= 0; i -= 1) {
           if (next[i]?.role === "assistant") {
-            next[i] = { role: "assistant", content: String(response.reply || "No response received.") };
+            next[i] = { role: "assistant", content: String(response.reply || "No response received."), execution:response.execution, resolved_turn:response.resolved_turn, confirmations:response.confirmations, state:requiresApproval?"approval_required":response.intent==="error"?"failed":undefined };
             return next;
           }
         }
-        next.push({ role: "assistant", content: String(response.reply || "No response received.") });
+        next.push({ role: "assistant", content: String(response.reply || "No response received."), execution:response.execution, resolved_turn:response.resolved_turn, confirmations:response.confirmations, state:requiresApproval?"approval_required":response.intent==="error"?"failed":undefined });
         return next;
       });
       setConversationState(response.intent === "error" ? "error" : "done");
@@ -2284,16 +2268,15 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
       return response.reply;
     } catch {
       if (decision) { pendingProposalRef.current = null; setPendingProposal(null); setConfirmationBlocked(true); setVoiceHint("Approval outcome could not be verified. Review in Home."); }
-      stageTimers.forEach((timer) => window.clearTimeout(timer));
       setConversationLines((current) => {
         const next = [...current];
         for (let i = next.length - 1; i >= 0; i -= 1) {
           if (next[i]?.role === "assistant") {
-            next[i] = { role: "assistant", content: "I couldn’t complete that right now. Try again in a moment." };
+            next[i] = { role: "assistant", content: "I couldn’t complete that right now. Try again in a moment.", state:"failed" };
             return next;
           }
         }
-        next.push({ role: "assistant", content: "I couldn’t complete that right now. Try again in a moment." });
+        next.push({ role: "assistant", content: "I couldn’t complete that right now. Try again in a moment.", state:"failed" });
         return next;
       });
       setConversationState("error");
@@ -2344,7 +2327,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
             {renderer === "switch" ? <SwitchRenderer device={device} state={state} runtime={runtime} caps={caps} gangCount={gangCount} values={values} switchCommands={switchCommands} busy={busy} onToggleGang={handleToggleGang} /> : null}
             {renderer === "unsupported" ? <UnsupportedDeviceRenderer device={device} runtime={runtime} /> : null}
             {conversationRestoring ? <p className="mt-3 text-xs text-[color:var(--ois-ink-600)]" role="status">Loading conversation…</p> : null}
-            {conversationLines.length ? <section className="oyi-device-conversation" aria-label="Device conversation" aria-live="polite">{conversationLines.map((line, index) => <div key={index} data-role={line.role} className="oyi-device-conversation-turn"><span className="sr-only">{line.role === "user" ? "You" : "Oyi"}</span><p>{line.content}</p></div>)}</section> : null}
+            {conversationLines.length ? <section className="oyi-device-conversation" aria-label="Device conversation" aria-live="polite">{conversationLines.map((line, index) => <div key={index} data-role={line.role} className="oyi-device-conversation-turn"><span className="sr-only">{line.role === "user" ? "You" : "Oyi"}</span>{line.role==="assistant"?<OyiTaskExpression evidence={line}/>:null}{!line.pending?<p>{line.content}</p>:null}</div>)}</section> : null}
             <div className="oyi-device-detail-actions mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {(contextualActions.length ? contextualActions : isLockRenderer ? [
                 { label: "Show activity", action: () => void submitDeviceConversation("Show activity for this selected lock.") },

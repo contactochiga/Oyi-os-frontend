@@ -9,6 +9,7 @@ import { useSystemPreferences } from "@/store/useSystemPreferences";
 import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/lib/automationSuggestionReview";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import UnreadBadge from "./UnreadBadge";
+import OyiTaskExpression from "./OyiTaskExpression";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
 import { ConsumerDesktopRail } from "./ConsumerDesktopRail";
 import { consumerMoreModules } from "./ConsumerMoreMenu";
@@ -1541,7 +1542,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                   return (
                   <article key={message.id} className="oyi-reference-message" data-role={message.role}>
                     <div className="oyi-reference-message-body">
-                      {message.pending ? <span role="status" className="oyi-turn-progress"><span className="oyi-turn-progress-dot" aria-hidden="true"/>{message.content}</span> : <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{ kind: message.role === "user" ? "user_final" : message.state === "clarification_required" ? "clarification" : "oyi_response", text: displayContent }]} />}
+                      {message.role==="assistant" ? <OyiTaskExpression evidence={message}/> : null}
+                      {!message.pending ? <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{ kind: message.role === "user" ? "user_final" : message.state === "clarification_required" ? "clarification" : "oyi_response", text: displayContent }]} /> : null}
                       {!message.pending && message.role === "assistant" && (message.persistence_saved === false || message.warnings?.some((warning) => /not saved|history/i.test(warning))) ? (
                         <OyiNotice tone="warning">This response could not be saved to History.</OyiNotice>
                       ) : null}
