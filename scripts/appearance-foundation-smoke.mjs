@@ -72,3 +72,8 @@ assert.ok(identity.includes("color:#f5f8fc"));
 assert.ok(identity.includes("#092b5b 100%"),"navy resting orb");
 assert.ok(identity.includes("rgba(115,184,255,.20)"),"subtle dimensional highlight");
 assert.ok(!identity.includes("#159cff 0%"),"retire overly bright palette");
+
+const participation=fs.readFileSync("src/app/components/community/CommunityParticipation.tsx","utf8");
+assert.ok(!participation.includes("bg-[#142231]"));
+assert.ok(!/text-white\/\d+/.test(participation));
+assert.ok(participation.includes("var(--ois-module-card)"));
