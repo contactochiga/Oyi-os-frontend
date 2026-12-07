@@ -4,6 +4,7 @@ import Link from "next/link";
 import {usePathname} from "next/navigation";
 import {Home,LayoutGrid,ShieldCheck,Users,Wallet,Wrench,Ellipsis,Bell,MessageCircle,UserRound,Settings,LockKeyhole,MapPin,Plug,CircleHelp,Watch,Zap,X} from "lucide-react";
 import {OyiOrb} from "oyi-interaction";
+import {consumerMoreModules} from "./ConsumerMoreMenu";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import {CONSUMER_MODULES,visibleModules} from "@/lib/moduleRegistry";
@@ -27,13 +28,10 @@ export default function BottomNav(){
  {label:"Wallet",href:href("wallet"),Icon:Wallet,routes:["/wallet","/services","/utilities"]},
  {label:"Maintenance",href:href("maintenance"),Icon:Wrench,routes:["/maintenance"]}
  ].filter(item=>item.href);
- const extras=[
- {label:"Automation",href:href("automation"),Icon:Zap},
- {label:"Spaces",href:href("rooms"),Icon:LayoutGrid},
+ const extras=[...consumerMoreModules(href),
  {label:"Messages",href:href("messages"),Icon:MessageCircle},
  {label:"Notifications",href:href("activity")?"/notifications":undefined,Icon:Bell},
- {label:"Settings",href:user?"/settings":undefined,Icon:Settings},
- {label:"Watch",href:href("watch"),Icon:Watch}
+ {label:"Settings",href:user?"/settings":undefined,Icon:Settings}
  ].filter(item=>item.href);
  const matches=(path:string)=>pathname===path||pathname.startsWith(path+"/");
  if(!user)return null;
