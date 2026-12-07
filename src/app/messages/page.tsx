@@ -7,6 +7,7 @@ import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace"
 import { Inbox, SquarePen, MessageCircle } from "lucide-react";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
+import OyiUserAvatar from "@/app/components/OyiUserAvatar";
 import messagesService, {
   ChatMessage,
   ChatResident,
@@ -590,9 +591,7 @@ function MessagesWorkspace() {
                 }}
                 className="flex w-full items-center gap-3 py-3 text-left transition hover:bg-[var(--ois-wash-30)]"
               >
-                <div className="h-9 w-9 shrink-0 rounded-full bg-[var(--ois-wash-100)] border border-[var(--ois-line-100)] flex items-center justify-center text-[color:var(--ois-ink-900)] text-sm">
-                  {initials(t.peer)}
-                </div>
+                <OyiUserAvatar name={displayName(t.peer)} url={t.peer?.avatar_url} className="h-9 w-9"/>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
@@ -634,9 +633,7 @@ function MessagesWorkspace() {
             >
               <FiChevronLeft />
             </button>
-            <div className="h-8 w-8 shrink-0 rounded-full bg-[var(--ois-wash-100)] border border-[var(--ois-line-100)] flex items-center justify-center text-[color:var(--ois-ink-900)] text-sm">
-              {initials(activeThread?.peer)}
-            </div>
+            <OyiUserAvatar name={displayName(activeThread?.peer)} url={activeThread?.peer?.avatar_url} className="h-8 w-8"/>
             <div className="min-w-0">
               <div className="text-sm text-[color:var(--ois-foreground)] font-semibold truncate">{displayName(activeThread?.peer)}</div>
               <div className="text-[11px] text-[color:var(--ois-ink-450)]">{presenceLabel(activeThread?.peer)}</div>
@@ -658,9 +655,7 @@ function MessagesWorkspace() {
                 return (
                   <div key={m.id} className={`flex items-end gap-2 ${mine ? "justify-end" : "justify-start"}`}>
                     {!mine ? (
-                      <div className="mb-1 h-8 w-8 shrink-0 rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-100)] text-[11px] font-semibold text-[color:var(--ois-ink-800)] flex items-center justify-center">
-                        {initials(activeThread?.peer)}
-                      </div>
+                      <OyiUserAvatar name={displayName(activeThread?.peer)} url={activeThread?.peer?.avatar_url} className="h-8 w-8"/>
                     ) : null}
                     <div
                       className={`max-w-[82%] rounded-[24px] px-3.5 py-2.5 shadow-[0_12px_28px_rgba(0,0,0,0.18)] ${

@@ -13,6 +13,7 @@ export type ChatResident = {
   id: string;
   username?: string | null;
   full_name?: string | null;
+  avatar_url?: string | null;
   role?: string | null;
   home_id?: string | null;
   is_online?: boolean;
