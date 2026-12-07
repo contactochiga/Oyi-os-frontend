@@ -68,3 +68,7 @@ assert.ok(identity.includes('.oyi-live-voice-hub[data-phase="listening"]'));
 assert.ok(identity.includes('.oyi-live-voice-hub[data-phase="speaking"]'));
 assert.ok(identity.includes("prefers-reduced-motion:reduce"));
 assert.ok(identity.includes("color:#f5f8fc"));
+
+assert.ok(identity.includes("#092b5b 100%"),"navy resting orb");
+assert.ok(identity.includes("rgba(115,184,255,.20)"),"subtle dimensional highlight");
+assert.ok(!identity.includes("#159cff 0%"),"retire overly bright palette");

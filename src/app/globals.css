@@ -492,13 +492,13 @@ svg {
    pinned interaction renderer. */
 :root .oyi-orb[data-oyi-orb="true"] {
   --oyi-orb-identity-blue:#2f8bff;
-  background:radial-gradient(circle at 50% 44%,#159cff 0%,#0879df 35%,#0755ac 68%,#073b7c 100%);
-  border:1px solid #206cc0;
-  box-shadow:0 0 18px rgba(47,139,255,.30);
+  background:radial-gradient(ellipse at 43% 30%,rgba(115,184,255,.20),transparent 48%),radial-gradient(circle at 50% 44%,#1765b6 0%,#124f99 32%,#0d3874 65%,#092b5b 100%);
+  border:1px solid #235891;
+  box-shadow:inset 0 0 12px rgba(75,150,238,.16),inset 0 2px 6px rgba(158,206,255,.11),0 0 15px rgba(47,139,255,.20);
   color:#f5f8fc;
 }
 :root .oyi-orb[data-oyi-orb="true"] .oyi-orb-wordmark { color:#f5f8fc; }
-:root .oyi-orb[data-oyi-orb="true"] .oyi-orb-core { background:radial-gradient(circle,rgba(47,139,255,.24),transparent 72%); }
+:root .oyi-orb[data-oyi-orb="true"] .oyi-orb-core { background:radial-gradient(circle at 48% 44%,rgba(68,155,255,.26),transparent 73%); }
 :root .oyi-orb[data-oyi-orb="true"] .oyi-orb-halo { display:none; }
 :root .oyi-orb[data-oyi-orb="true"]::after { content:none; }
 :root .oyi-live-voice-hub[data-phase="listening"] .oyi-orb[data-oyi-orb="true"] .oyi-orb-halo,
