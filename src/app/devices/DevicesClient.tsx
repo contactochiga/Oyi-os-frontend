@@ -45,6 +45,7 @@ import { OyiConfirmation, confirmationProposal, OyiComposer, createOyiLiveVoiceS
 import { createConsumerVoiceAdapter } from "@/oyi/consumerVoiceAdapter";
 import { createConsumerSpeechOutput } from "@/oyi/consumerSpeechOutput";
 import useAuth from "@/hooks/useAuth";
+import { useSystemPreferences } from "@/store/useSystemPreferences";
 import useActiveContext from "@/hooks/useActiveContext";
 import { deviceService, type IrProfileOption } from "@/services/deviceService";
 import { aiService } from "@/services/aiService";
@@ -1671,6 +1672,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
   const [voiceHint, setVoiceHint] = useState("");
   const recognitionRef = useRef<OyiVoiceAdapter | null>(null);
   const [voiceAvailable, setVoiceAvailable] = useState(false);
+  const voiceAllowed = useSystemPreferences(s => s.owner === String(user?.id || "") && s.status === "ready" && s.preferences?.voice_enabled === true);
   const [voiceInterim, setVoiceInterim] = useState("");
   const [voiceStopping, setVoiceStopping] = useState(false);
   const [liveVoice, setLiveVoice] = useState<OyiLiveVoiceSnapshot>({phase:"closed",caption:"",requestPending:false});
@@ -1997,6 +1999,11 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
   }
 
   useEffect(() => {
+    if (!voiceAllowed) {
+      setVoiceAvailable(false); setVoiceMode("idle"); setVoiceStopping(false); setVoiceInterim(""); setVoiceSeconds(0);
+      setLiveVoice({phase:"closed",caption:"",requestPending:false});
+      return;
+    }
     const adapter = createConsumerVoiceAdapter(window);
     recognitionRef.current = adapter;
     setVoiceAvailable(adapter.getSnapshot().available);
@@ -2019,11 +2026,11 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
     const offline = () => { session.mute("You’re offline. Reconnect before resuming."); adapter.cancelListening(); };
     document.addEventListener("visibilitychange",hidden); window.addEventListener("offline",offline);
     return () => { unsub(); unsubLive(); adapter.cancelListening(); session.dispose(); recognitionRef.current=null; liveSessionRef.current=null; if(timerRef.current) window.clearInterval(timerRef.current); document.removeEventListener("visibilitychange",hidden); window.removeEventListener("offline",offline); };
-  }, [activeContext.contextKey, deviceContextId, user?.id]);
+  }, [activeContext.contextKey, deviceContextId, user?.id, voiceAllowed]);
   function stopVoiceCapture() { recognitionRef.current?.stopListening(); }
   function cancelDeviceVoice() { recognitionRef.current?.cancelListening(); setComposerValue(voiceDraftBeforeCapture.current); }
   function startVoiceCapture() {
-    if (busy || submittingRef.current || conversationRestoring || liveOpen || !navigator.onLine) return;
+    if (!voiceAllowed || !voiceAvailable || busy || submittingRef.current || conversationRestoring || liveOpen || !navigator.onLine) return;
     voiceDraftBeforeCapture.current = composerValue;
     recognitionRef.current?.startListening();
   }
@@ -2360,7 +2367,7 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
               ))}
             </div>
           </div>
-          {liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={()=>liveSessionRef.current?.end()} onResume={()=>{if(navigator.onLine && !submittingRef.current) liveSessionRef.current?.resume();}}/> : null}
+          {voiceAllowed && liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={()=>liveSessionRef.current?.end()} onResume={()=>{if(voiceAllowed && navigator.onLine && !submittingRef.current) liveSessionRef.current?.resume();}}/> : null}
           {pendingProposal ? <div className="px-4 pb-2"><OyiConfirmation {...confirmationProposal(pendingProposal.confirmation)} disabled={busy || conversationState === "thinking" || !activeContext.ready} onConfirm={() => void submitDeviceConversation("Confirm", "confirm")} onCancel={() => void submitDeviceConversation("Cancel", "cancel")}/></div> : null}
           <footer className="oyi-device-detail-composer">
             <OyiComposer
@@ -2372,15 +2379,15 @@ function DeviceModalRouter({ device, state, runtime, switchCommands, busy, aware
               inputLabel="Message Oyi about this device"
               turnInFlight={conversationState === "thinking"}
               disabled={busy || conversationRestoring || Boolean(pendingProposal) || confirmationBlocked}
-              voiceAvailable={voiceAvailable}
+              voiceAvailable={voiceAllowed && voiceAvailable}
               voiceActive={voiceMode === "recording"}
               voiceElapsedSeconds={voiceSeconds}
               voiceInterim={voiceInterim}
               voiceStopping={voiceStopping}
               liveVoiceActive={liveOpen}
-              onStartLiveVoice={voiceAvailable ? () => { if (!busy && !submittingRef.current && !conversationRestoring && !pendingProposalRef.current && !confirmationBlocked && voiceMode !== "recording" && navigator.onLine) liveSessionRef.current?.start(); } : undefined}
+              onStartLiveVoice={voiceAllowed && voiceAvailable ? () => { if (!busy && !submittingRef.current && !conversationRestoring && !pendingProposalRef.current && !confirmationBlocked && voiceMode !== "recording" && navigator.onLine) liveSessionRef.current?.start(); } : undefined}
               onEndLiveVoice={() => liveSessionRef.current?.end()}
-              onStartVoice={startVoiceCapture}
+              onStartVoice={voiceAllowed && voiceAvailable ? startVoiceCapture : undefined}
               onStopVoice={stopVoiceCapture}
               onCancelVoice={cancelDeviceVoice}
             />

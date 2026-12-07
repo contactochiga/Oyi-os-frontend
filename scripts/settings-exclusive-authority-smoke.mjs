@@ -23,3 +23,7 @@ const intelligence=read("src/app/components/OyiConversationWorkspace.tsx");asser
 assert.ok(!device.includes("deviceService.assignDevices("));assert.ok(read("src/app/settings/devices/DeviceOnboarding.tsx").includes("deviceService.assignDevices("));
 
 assert.ok(intelligence.includes("settings_workspace: settingsCategory ?"));assert.ok(read("src/app/components/AccountConversation.tsx").includes("settingsCategory="));
+
+// Device drawer must obey the same account-scoped, fail-closed voice authority as Home.
+const deviceVoiceSource=read("src/app/devices/DevicesClient.tsx");
+for(const required of ['s.owner === String(user?.id || "")','s.status === "ready"','s.preferences?.voice_enabled === true','if (!voiceAllowed) {','voiceAvailable={voiceAllowed && voiceAvailable}','onStartLiveVoice={voiceAllowed && voiceAvailable ?','onStartVoice={voiceAllowed && voiceAvailable ?','user?.id, voiceAllowed]','session.dispose()']) if(!deviceVoiceSource.includes(required)) throw new Error("Device voice authority missing: "+required);
