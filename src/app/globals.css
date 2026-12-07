@@ -478,3 +478,10 @@ svg {
 .oyi-shared-more-panel svg,.oyi-module-menu-link svg { flex-shrink:0; }
 .oyi-desktop-rail .oyi-desktop-nav-link[aria-expanded="true"] { background:var(--ois-workspace-selection); color:var(--ois-workspace-selection-text); }
 .oyi-desktop-unread,.oyi-physical-global-actions .oyi-physical-unread { top:-4px; right:-4px; min-width:19px; height:19px; padding:0 4px; display:grid; place-items:center; border:2px solid var(--ois-workspace-canvas); background:#2464ad; color:#fff; line-height:15px; font-size:10px; font-weight:700; }
+
+/* Shared header controls: actual unread counts, never theme-derived badge text. */
+.oyi-header-message-button { color:var(--ois-workspace-text); }
+.oyi-header-message-button:hover { background:var(--ois-workspace-hover); color:var(--ois-foreground); }
+.oyi-header-unread { position:absolute; z-index:2; top:-4px; right:-4px; min-width:19px; height:19px; padding:0 4px; display:grid; place-items:center; box-sizing:border-box; border:2px solid var(--ois-workspace-canvas); border-radius:999px; background:#2464ad; color:#ffffff; font-size:10px; font-weight:700; line-height:15px; font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none; }
+:root[data-oyi-appearance="light"] .oyi-header-message-button, :root[data-oyi-appearance="light"] .oyi-desktop-global, :root[data-oyi-appearance="light"] .oyi-physical-global-actions > .oyi-physical-global { color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-desktop-global { border-color:#b7c7da; }

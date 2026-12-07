@@ -8,6 +8,7 @@ import useAuth from "@/hooks/useAuth";
 import { useSystemPreferences } from "@/store/useSystemPreferences";
 import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/lib/automationSuggestionReview";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
+import UnreadBadge from "./UnreadBadge";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
 import { ConsumerDesktopRail } from "./ConsumerDesktopRail";
 import { consumerMoreModules } from "./ConsumerMoreMenu";
@@ -1635,7 +1636,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         </> : null}
         topRailEnd={<>
           {moduleLink("messages") ? <div className="oyi-desktop-global"><MessagesInboxButton /></div> : null}
-          {moduleLink("activity") ? <a className="oyi-desktop-global" href="/notifications" title="Notifications and activity" aria-label="Notifications and activity"><Bell size={19} />{unreadNotifications > 0 ? <span className="oyi-desktop-unread" aria-label={`${unreadNotifications} unread notifications`}>{unreadNotifications > 99 ? "99+" : unreadNotifications}</span> : null}</a> : null}
+          {moduleLink("activity") ? <a className="oyi-desktop-global" href="/notifications" title="Notifications and activity" aria-label="Notifications and activity"><Bell size={19} /><UnreadBadge count={unreadNotifications} kind="notifications"/></a> : null}
           <button type="button" className="oyi-icon-button oyi-reference-mobile-only" aria-label="Conversation history" aria-expanded={historyOpen} onClick={() => { setSidebarOpen(false); setHistoryOpen((value) => !value); }}><History size={20} /></button>
           {!desktop || sidebarCollapsed ? <button type="button" className="oyi-icon-button" aria-label="New conversation" disabled={controlsBusy} onClick={newConversation}><Plus size={20} /></button> : null}
         </>}

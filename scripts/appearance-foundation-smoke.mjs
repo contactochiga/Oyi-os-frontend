@@ -56,3 +56,8 @@ const sharedMore=fs.readFileSync("src/app/components/ConsumerMoreMenu.tsx","utf8
 assert.ok(sharedMore.includes("createPortal"));assert.ok(sharedMore.includes('Icon:Zap'));assert.ok(sharedMore.includes('Icon:Watch'));
 assert.ok(fs.readFileSync("src/app/components/ConsumerDesktopRail.tsx","utf8").includes("<ConsumerMoreMenu"));
 assert.ok(fs.readFileSync("src/app/components/OyiConversationWorkspace.tsx","utf8").includes("consumerMoreModules(moduleLink)"));
+
+const unreadBadge=fs.readFileSync("src/app/components/UnreadBadge.tsx","utf8");
+assert.ok(unreadBadge.includes('count>99?"99+":count'));assert.ok(unreadBadge.includes('count<=0'));
+assert.ok(globalCss.includes('background:#2464ad; color:#ffffff;'));
+for(const p of ["MessagesInboxButton","ConsumerDesktopRail","OyiConversationWorkspace"])assert.ok(fs.readFileSync("src/app/components/"+p+".tsx","utf8").includes("<UnreadBadge"));
