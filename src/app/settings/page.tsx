@@ -1,5 +1,6 @@
 "use client";
 
+import { OyiOrb } from "oyi-interaction";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -204,13 +205,13 @@ export default function ProfilePage() {
 
 
   const menu = [
-    { key: "personal" as const, label: "Account", body: "Name, email, phone", icon: User, color: "text-sky-300" },
-    { key: "access" as const, label: "Home & Household", body: "Manage your homes and permissions", icon: Home, color: "text-emerald-300" },
-    { key: "security" as const, label: "Privacy & Security", body: "Account security and verification status", icon: ShieldCheck, color: "text-violet-300" },
-    { key: "notifications" as const, label: "Notifications", body: "Alert preferences and delivery", icon: Bell, color: "text-amber-300" },
-    { key: "proximity" as const, label: "Proximity Awareness", body: "Opt-in home checks near your estate", icon: MapPin, color: "text-emerald-300" },
-    { key: "devices" as const, label: "Devices & Spaces", body: "Manage favorites and room assignments", icon: Plug, color: "text-sky-300" },
-    { key: "integrations" as const, label: "Connected Systems", body: "External services and device providers", icon: Plug, color: "text-sky-300" },
+    { key: "personal" as const, label: "Account", body: "Name, email, phone", icon: User, color: "text-[color:var(--ois-semantic-info)]" },
+    { key: "access" as const, label: "Home & Household", body: "Manage your homes and permissions", icon: Home, color: "text-[color:var(--ois-semantic-success)]" },
+    { key: "security" as const, label: "Privacy & Security", body: "Account security and verification status", icon: ShieldCheck, color: "text-[color:var(--ois-semantic-info)]" },
+    { key: "notifications" as const, label: "Notifications", body: "Alert preferences and delivery", icon: Bell, color: "text-[color:var(--ois-semantic-warning)]" },
+    { key: "proximity" as const, label: "Proximity Awareness", body: "Opt-in home checks near your estate", icon: MapPin, color: "text-[color:var(--ois-semantic-success)]" },
+    { key: "devices" as const, label: "Devices & Spaces", body: "Manage favorites and room assignments", icon: Plug, color: "text-[color:var(--ois-semantic-info)]" },
+    { key: "integrations" as const, label: "Connected Systems", body: "External services and device providers", icon: Plug, color: "text-[color:var(--ois-semantic-info)]" },
     { key: "preferences" as const, label: "System Preferences", body: "Units, language, appearance", icon: Settings, color: "text-[color:var(--ois-ink-550)]" },
     { key: "support" as const, label: "Help & Support", body: "FAQs, guides, and contact us", icon: HelpCircle, color: "text-[color:var(--ois-ink-550)]" },
   ];
@@ -401,9 +402,9 @@ export default function ProfilePage() {
                 <InfoRow label="2FA" value={String((user as any)?.mfa_enabled ? "Enabled" : "Not enabled")} />
                 <InfoRow label="Trusted device" value="This session" />
                 <div className="rounded-[18px] border border-red-300/12 bg-red-500/[0.045] p-3">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-red-200"><LockKeyhole className="h-4 w-4" /> Danger Zone</div>
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[color:var(--ois-semantic-danger)]"><LockKeyhole className="h-4 w-4" /> Danger Zone</div>
                   <p className="mt-1 text-xs leading-5 text-[color:var(--ois-ink-450)]">Deletion removes your account access where supported by the backend.</p>
-                  <button type="button" onClick={() => { setPanel(null); setDeleteOpen(true); }} className="mt-3 inline-flex items-center gap-2 rounded-full border border-red-300/20 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-100">
+                  <button type="button" onClick={() => { setPanel(null); setDeleteOpen(true); }} className="mt-3 inline-flex items-center gap-2 rounded-full border border-red-300/20 bg-red-500/10 px-3 py-2 text-xs font-semibold text-[color:var(--ois-semantic-danger)]">
                     <Trash2 className="h-4 w-4" /> Delete my account
                   </button>
                 </div>
@@ -415,8 +416,8 @@ export default function ProfilePage() {
                 <p className="text-xs text-[color:var(--ois-ink-500)]">Language remains informational until its runtime integration is complete. Measurement units currently apply to proximity distance.</p>
                 {appearancePreviewEnabled() ? <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><span><span className="block text-xs uppercase tracking-widest text-[color:var(--ois-ink-500)]">Appearance</span><span className="text-xs text-[color:var(--ois-ink-500)]">Preview theme · follows your account</span></span><select aria-label="Appearance" disabled={!preferenceReady || system.saving || !system.preferences?.appearance} value={preferenceReady ? system.preferences?.appearance || "" : ""} onChange={e=>{const v=e.target.value;if(v==="dark"||v==="light"||v==="system")void system.updateAppearance(preferenceOwner,v);}} className="rounded-lg border border-[var(--ois-line-150)] bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-[color:var(--ois-workspace-text)] disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="dark">Dark</option><option value="light">Light</option><option value="system">System default</option></select></label> : <InfoRow label="Appearance" value="Dark (light theme under validation)" />}
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><div><p className="font-medium">Oyi voice input</p><p className="text-xs text-[color:var(--ois-ink-500)]">Recording and Live Voice</p></div><button type="button" role="switch" aria-checked={preferenceReady && system.preferences?.voice_enabled === true} disabled={!preferenceReady || system.saving} onClick={()=>void system.updateVoice(preferenceOwner,!system.preferences?.voice_enabled)} className="rounded-full border border-[var(--ois-line-150)] px-3 py-2 text-xs disabled:opacity-40">{system.saving?"Saving…":preferenceReady?(system.preferences?.voice_enabled?"On":"Off"):"Unavailable"}</button></div>
-                {system.error ? <p role="alert" className="text-xs text-red-200">{system.error}</p>:null}
-                {!preferenceReady && preferenceOwner ? <button type="button" disabled={system.status==="loading"} onClick={()=>void system.load(preferenceOwner)} className="text-xs text-sky-200">Reload preferences</button>:null}
+                {system.error ? <p role="alert" className="text-xs text-[color:var(--ois-semantic-danger)]">{system.error}</p>:null}
+                {!preferenceReady && preferenceOwner ? <button type="button" disabled={system.status==="loading"} onClick={()=>void system.load(preferenceOwner)} className="text-xs text-[color:var(--ois-semantic-info)]">Reload preferences</button>:null}
                 <InfoRow label="Language" value={(user as any)?.language || "Device default"} />
                 <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><span><span className="block text-xs uppercase tracking-widest text-[color:var(--ois-ink-500)]">Units</span><span className="text-xs text-[color:var(--ois-ink-500)]">Proximity distance display</span></span><select aria-label="Measurement units" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.measurement_units || "" : ""} onChange={e=>{const v=e.target.value;if(v==="metric"||v==="imperial")void system.updateMeasurement(preferenceOwner,v);}} className="rounded-lg border border-[var(--ois-line-150)] bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-[color:var(--ois-foreground)] disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="metric">Metric</option><option value="imperial">Imperial</option></select></label>
                 <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><span><span className="block text-xs uppercase tracking-widest text-[color:var(--ois-ink-500)]">Temperature</span><span className="text-xs text-[color:var(--ois-ink-500)]">Device and room temperature displays</span></span><select aria-label="Temperature unit" disabled={!preferenceReady || system.saving} value={preferenceReady ? system.preferences?.temperature_unit || "" : ""} onChange={e=>{const v=e.target.value;if(v==="celsius"||v==="fahrenheit")void system.updateTemperature(preferenceOwner,v);}} className="rounded-lg border border-[var(--ois-line-150)] bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-[color:var(--ois-foreground)] disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="celsius">Celsius</option><option value="fahrenheit">Fahrenheit</option></select></label>
@@ -439,11 +440,11 @@ export default function ProfilePage() {
               <div className="min-w-0">
                 <div>
                   <div className="truncate text-[22px] font-semibold tracking-[-0.045em] text-[color:var(--ois-foreground)]">{name}</div>
-                  <div className="mt-1 truncate text-[14px] text-sky-200/76">{email || "No email on profile"}</div>
-                  <div className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${verified ? "bg-emerald-400/12 text-emerald-300" : "bg-amber-300/12 text-amber-200"}`}>
+                  <div className="mt-1 truncate text-[14px] text-[color:var(--ois-semantic-info)]">{email || "No email on profile"}</div>
+                  <div className={`mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${verified ? "bg-emerald-400/12 text-[color:var(--ois-semantic-success)]" : "bg-amber-300/12 text-[color:var(--ois-semantic-warning)]"}`}>
                     <ShieldCheck className="h-3.5 w-3.5" /> {verificationLabel}
                   </div>
-                  {verified ? <div className="mt-1.5 text-[11px] text-emerald-200/62">Home Connected · Estate Connected</div> : null}
+                  {verified ? <div className="mt-1.5 text-[11px] text-[color:var(--ois-semantic-success)]">Home Connected · Estate Connected</div> : null}
                 </div>
               </div>
 
@@ -455,7 +456,7 @@ export default function ProfilePage() {
                 ) : (
                   <div className="absolute inset-[5px] grid place-items-center rounded-full bg-black/38 text-[34px] font-semibold tracking-[-0.06em] text-white">{initialsFor(name)}</div>
                 )}
-                <button type="button" onClick={() => setEditOpen(true)} className="absolute bottom-0 right-4 grid h-9 w-9 place-items-center rounded-full border border-sky-300/40 bg-[#06214b] text-sky-200 shadow-[0_0_16px_rgba(0,132,255,0.34)]" aria-label="Open profile editor">
+                <button type="button" onClick={() => setEditOpen(true)} className="absolute bottom-0 right-4 grid h-9 w-9 place-items-center rounded-full border border-sky-300/40 bg-[#06214b] text-[color:var(--ois-semantic-info)] shadow-[0_0_16px_rgba(0,132,255,0.34)]" aria-label="Open profile editor">
                   <Edit3 className="h-4 w-4" />
                 </button>
               </div>
@@ -478,15 +479,15 @@ export default function ProfilePage() {
                 );
               })}
               <button type="button" onClick={() => setLogoutOpen(true)} className="flex w-full items-center gap-3 border-t border-[var(--ois-line-55)] py-3 text-left lg:col-span-2">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-500/[0.08] text-red-300"><LogOut className="h-5 w-5" /></span>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-500/[0.08] text-[color:var(--ois-semantic-danger)]"><LogOut className="h-5 w-5" /></span>
                 <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold tracking-[-0.03em] text-[color:var(--ois-foreground)]">Log Out</span><span className="mt-0.5 block text-[13px] text-[color:var(--ois-ink-500)]">Sign out of your account</span></span>
                 <ChevronRight className="h-[18px] w-[18px] text-[color:var(--ois-ink-380)]" />
               </button>
             </section>
 
             <button type="button" onClick={() => openSection("preferences")} className="mt-4 flex w-full items-center gap-3 rounded-[24px] border border-[var(--ois-line-70)] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-3 text-left shadow-[0_14px_48px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
-              <span className="grid h-14 w-14 place-items-center rounded-full border border-sky-300/36 bg-[radial-gradient(circle_at_center,rgba(0,132,255,0.24),rgba(2,7,14,0.95)_66%)] text-[20px] font-semibold tracking-[-0.08em] shadow-[0_0_18px_rgba(0,132,255,0.30)]">Oyi</span>
-              <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-[color:var(--ois-foreground)]">Oyi Home</span><span className="mt-0.5 block text-[13px] text-[color:var(--ois-ink-580)]">Version {pkg.version}{appBuildNumber() ? ` · Build ${appBuildNumber()}` : ""}{appCommitHash() ? ` · ${appCommitHash()}` : ""}</span><span className="mt-0.5 block text-[13px] text-sky-200/72">Environment: {appEnvironment()}</span></span>
+              <span className="oyi-reference-identity shrink-0"><OyiOrb size="identity" state="idle" /></span>
+              <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-[color:var(--ois-foreground)]">Oyi Home</span><span className="mt-0.5 block text-[13px] text-[color:var(--ois-ink-580)]">Version {pkg.version}{appBuildNumber() ? ` · Build ${appBuildNumber()}` : ""}{appCommitHash() ? ` · ${appCommitHash()}` : ""}</span><span className="mt-0.5 block text-[13px] text-[color:var(--ois-ink-580)]">Environment: {appEnvironment()}</span></span>
               <ChevronRight className="h-[18px] w-[18px] text-[color:var(--ois-ink-380)]" />
             </button>
           </>}
@@ -495,7 +496,7 @@ export default function ProfilePage() {
         {logoutOpen ? (
           <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 px-5 backdrop-blur-md">
             <section className="w-full max-w-[340px] rounded-[28px] border border-[var(--ois-line-80)] bg-[var(--ois-module-dialog)]/95 p-5 text-center shadow-[0_28px_90px_rgba(0,0,0,0.62)]">
-              <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-red-500/[0.08] text-red-300"><LogOut className="h-6 w-6" /></div>
+              <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-red-500/[0.08] text-[color:var(--ois-semantic-danger)]"><LogOut className="h-6 w-6" /></div>
               <h2 className="mt-4 text-xl font-semibold tracking-[-0.04em]">Log out?</h2>
               <p className="mt-2 text-sm text-[color:var(--ois-ink-500)]">You will need to sign in again to control this home.</p>
               <div className="mt-5 grid grid-cols-2 gap-2">
@@ -533,7 +534,7 @@ export default function ProfilePage() {
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" onClick={() => avatarInputRef.current?.click()} className="rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs font-medium text-sky-100">Choose image</button>
+                    <button type="button" onClick={() => avatarInputRef.current?.click()} className="rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs font-medium text-[color:var(--ois-semantic-info)]">Choose image</button>
                     <button type="button" onClick={saveAvatarImage} disabled={!avatarFile || avatarBusy} className="rounded-full bg-white px-3 py-2 text-xs font-semibold text-black disabled:opacity-45">{avatarBusy ? "Saving..." : "Save image"}</button>
                     <button type="button" onClick={removeAvatarImage} disabled={avatarBusy || !displayedAvatarUrl} className="rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-45)] px-3 py-2 text-xs text-[color:var(--ois-ink-660)] disabled:opacity-45">Remove</button>
                   </div>
@@ -549,7 +550,7 @@ export default function ProfilePage() {
                 </label>
                 <InfoRow label="Email" value={email || "Not provided"} />
                 <InfoRow label="Phone" value={phone || "Not provided"} />
-                {editError ? <div className="rounded-[14px] border border-red-300/15 bg-red-500/10 px-3 py-2 text-xs text-red-100">{editError}</div> : null}
+                {editError ? <div className="rounded-[14px] border border-red-300/15 bg-red-500/10 px-3 py-2 text-xs text-[color:var(--ois-semantic-danger)]">{editError}</div> : null}
               </div>
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setEditOpen(false)} className="rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-2.5 text-sm text-[color:var(--ois-ink-700)]">Cancel</button>
@@ -562,11 +563,11 @@ export default function ProfilePage() {
         {deleteOpen ? (
           <div className="fixed inset-0 z-[135] flex items-center justify-center bg-black/60 px-5 backdrop-blur-md">
             <section className="w-full max-w-[360px] rounded-[26px] border border-red-300/14 bg-[var(--ois-settings-dialog)]/96 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.66)]">
-              <div className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-red-500/[0.10] text-red-200"><Trash2 className="h-5 w-5" /></div>
+              <div className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-red-500/[0.10] text-[color:var(--ois-semantic-danger)]"><Trash2 className="h-5 w-5" /></div>
               <h2 className="mt-4 text-center text-lg font-semibold tracking-[-0.04em]">Delete account?</h2>
               <p className="mt-2 text-center text-sm leading-5 text-[color:var(--ois-ink-500)]">This requests permanent account deletion through the backend account endpoint. Type DELETE to continue.</p>
               <input value={deletePhrase} onChange={(event) => setDeletePhrase(event.target.value)} placeholder="Type DELETE" className="mt-5 w-full rounded-[16px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] px-3.5 py-3 text-center text-sm tracking-[0.08em] text-[color:var(--ois-foreground)] outline-none transition focus:border-red-300/35" />
-              {deleteError ? <div className="mt-3 rounded-[14px] border border-red-300/15 bg-red-500/10 px-3 py-2 text-center text-xs text-red-100">{deleteError}</div> : null}
+              {deleteError ? <div className="mt-3 rounded-[14px] border border-red-300/15 bg-red-500/10 px-3 py-2 text-center text-xs text-[color:var(--ois-semantic-danger)]">{deleteError}</div> : null}
               <div className="mt-5 grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => { setDeleteOpen(false); setDeletePhrase(""); setDeleteError(null); }} className="rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-2.5 text-sm text-[color:var(--ois-ink-700)]">Cancel</button>
                 <button type="button" onClick={handleDeleteAccount} disabled={deleteBusy} className="rounded-full bg-red-200 px-4 py-2.5 text-sm font-semibold text-red-950 disabled:opacity-45">{deleteBusy ? "Deleting..." : "Delete"}</button>

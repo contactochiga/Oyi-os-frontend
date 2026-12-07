@@ -77,3 +77,11 @@ const participation=fs.readFileSync("src/app/components/community/CommunityParti
 assert.ok(!participation.includes("bg-[#142231]"));
 assert.ok(!/text-white\/\d+/.test(participation));
 assert.ok(participation.includes("var(--ois-module-card)"));
+
+// Final settings/automation/watch surface regression.
+for(const path of ["src/app/components/HomeMembersWorkspace.tsx","src/app/settings/devices/page.tsx","src/app/settings/connected-systems/page.tsx","src/app/scenes/page.tsx","src/app/settings/page.tsx","src/app/watch/page.tsx","src/app/settings/devices/DeviceOnboarding.tsx"]) {
+ const source=fs.readFileSync(path,"utf8");
+ assert.ok(!source.includes("bg-[#142231]")&&!source.includes("bg-[#050a12]"),path+" uses shared surface palette");
+}
+assert.ok(fs.readFileSync("src/app/watch/page.tsx","utf8").includes('<OyiOrb size="identity" state="idle" />'));
+assert.ok(fs.readFileSync("src/app/settings/page.tsx","utf8").includes('<OyiOrb size="identity" state="idle" />'));

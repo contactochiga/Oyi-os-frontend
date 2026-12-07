@@ -487,13 +487,13 @@ export default function ScenesPage() {
             {tab === "automations" ? automationNav(true) : <div className="md:hidden flex gap-3 text-xs"><a href="/spaces">Spaces</a><a href="/devices">Devices</a><a href="/automation">Automation</a></div>}
             <header><h1 className="text-[25px] font-semibold tracking-tight">{tab === "scenes" ? "Scenes" : "Automation"}</h1><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">{tab === "scenes" ? "Create experiences across your home." : "Manage scheduled and event-driven routines for your home."}</p></header>
             {tab === "automations" && automationView === "overview" ? <section className="grid grid-cols-3 gap-3">{[["Active",automations.filter(a=>a.enabled).length],["Paused",automations.filter(a=>!a.enabled).length],["Saved",automations.length]].map(([label,count])=><div key={label} className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-3"><p className="text-xs text-[color:var(--ois-ink-550)]">{label}</p><p className="mt-1 text-xl">{loading||error?"—":count}</p></div>)}</section>:null}
-            {error ? <p role="alert" className="rounded-xl border border-amber-300/20 p-3 text-xs text-amber-100">{error}</p> : null}
+            {error ? <p role="alert" className="rounded-xl border border-amber-300/20 p-3 text-xs text-[color:var(--ois-semantic-warning)]">{error}</p> : null}
             {tab === "automations" && automationView === "history" ? <section className="rounded-2xl border border-[var(--ois-line-100)] p-4"><h2 className="text-sm font-semibold">Execution history</h2><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">Select an automation to inspect its recorded runs.</p>{!loading&&!error&&!automations.length?<p className="mt-3 text-xs text-[color:var(--ois-ink-500)]">No saved automations to inspect.</p>:null}{!error&&automations.map(a=><button key={a.id} type="button" onClick={()=>void openAutomationHistory(a)} className="mt-2 block w-full rounded-xl bg-[var(--ois-wash-50)] p-3 text-left text-sm">{a.name} · {a.last_run_status||"No recorded run"}</button>)}</section>:null}
             {tab==="automations"&&automationView==="approvals"?<ApprovalInbox key={activeContext.contextKey} homeId={homeId} estateId={estateId} ready={contextReady&&!activeContext.switching} onReview={threadId=>router.push("/ai?module=home&threadId="+encodeURIComponent(threadId))}/>:null}
             {tab==="scenes" || automationView==="overview" || automationView==="rules" ? <button type="button" disabled={!contextReady || !homeId || loading || (tab==="automations" && !capabilities)} onClick={() => setPresentation({ mode: "editor", tab, scene: null, template: null })} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-semibold text-black shadow-[0_16px_40px_rgba(255,255,255,0.1)] active:scale-[0.99] md:w-auto">
               <Plus className="h-4 w-4" /> Create {tab === "scenes" ? "scene" : "automation"}
             </button>:null}
-            {tab==="automations"&&automationView==="overview"&&!error&&!loading?<section className="rounded-xl border border-[var(--ois-line-100)] p-4"><h2 className="text-sm font-semibold">Your routines</h2><p className="mt-1 text-xs text-[color:var(--ois-ink-500)]">Review saved rules and their triggers.</p><button className="mt-3 text-sm text-sky-200" onClick={()=>setAutomationView("rules")}>View my automations</button></section>:null}
+            {tab==="automations"&&automationView==="overview"&&!error&&!loading?<section className="rounded-xl border border-[var(--ois-line-100)] p-4"><h2 className="text-sm font-semibold">Your routines</h2><p className="mt-1 text-xs text-[color:var(--ois-ink-500)]">Review saved rules and their triggers.</p><button className="mt-3 text-sm text-[color:var(--ois-semantic-info)]" onClick={()=>setAutomationView("rules")}>View my automations</button></section>:null}
             {tab==="scenes" || automationView==="rules" ? <section className="mt-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[17px] font-semibold tracking-[-0.04em]">{tab === "scenes" ? "Your scenes" : "Automations"}</h2>
@@ -509,12 +509,12 @@ export default function ScenesPage() {
                     return (
                       <div key={item.id} className="rounded-[24px] border border-[var(--ois-line-75)] bg-[var(--ois-wash-35)] p-4 shadow-[0_16px_48px_rgba(0,0,0,0.24)] backdrop-blur-xl">
                         <div className="flex items-center gap-3">
-                          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[18px] border border-sky-300/14 bg-sky-400/10 text-sky-200">{tab === "scenes" ? <Moon className="h-5 w-5" /> : <Clock3 className="h-5 w-5" />}</span>
+                          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[18px] border border-sky-300/14 bg-sky-400/10 text-[color:var(--ois-semantic-info)]">{tab === "scenes" ? <Moon className="h-5 w-5" /> : <Clock3 className="h-5 w-5" />}</span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-[15px] font-semibold tracking-[-0.025em]">{item.name}</span>
                             <span className="mt-1 block text-xs text-[color:var(--ois-ink-420)]">{tab === "automations" ? scheduleSummary(automation.trigger) : `${item.actions?.length || 0} controlled action${item.actions?.length === 1 ? "" : "s"}`}</span>
                           </span>
-                          <span className="text-[11px] text-sky-200/72">{running || testing ? "Running..." : tab === "scenes" ? "Ready" : automation.enabled ? "Enabled" : "Paused"}</span>
+                          <span className="text-[11px] text-[color:var(--ois-semantic-info)]">{running || testing ? "Running..." : tab === "scenes" ? "Ready" : automation.enabled ? "Enabled" : "Paused"}</span>
                         </div>
                         {tab === "automations" ? (
                           <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-[color:var(--ois-ink-400)]">
@@ -535,7 +535,7 @@ export default function ScenesPage() {
                             </>
                           )}
                           <button type="button" onClick={() => setPresentation({ mode: "editor", tab, scene: item as any, template: null })} className="inline-flex items-center gap-1 rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-40)] px-3 py-2 text-xs text-[color:var(--ois-ink-680)]"><Pencil className="h-3.5 w-3.5" /> Edit</button>
-                          <button type="button" onClick={() => setDeletingItem(item as any)} className="ml-auto inline-flex items-center gap-1 rounded-full border border-red-300/15 bg-red-500/[0.06] px-3 py-2 text-xs text-red-100/75"><Trash2 className="h-3.5 w-3.5" /> Delete</button>
+                          <button type="button" onClick={() => setDeletingItem(item as any)} className="ml-auto inline-flex items-center gap-1 rounded-full border border-red-300/15 bg-red-500/[0.06] px-3 py-2 text-xs text-[color:var(--ois-semantic-danger)]"><Trash2 className="h-3.5 w-3.5" /> Delete</button>
                         </div>
                       </div>
                     );
@@ -559,7 +559,7 @@ export default function ScenesPage() {
                             const Icon = template.icon;
                             return (
                               <button key={template.name} type="button" onClick={() => setPresentation({ mode: "editor", tab: "scenes", scene: null, template })} className="flex items-center gap-3 rounded-[16px] border border-[var(--ois-line-55)] bg-[var(--ois-wash-25)] p-3 text-left transition active:scale-[0.99]">
-                                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-400/10 text-sky-200"><Icon className="h-4 w-4" /></span>
+                                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-400/10 text-[color:var(--ois-semantic-info)]"><Icon className="h-4 w-4" /></span>
                                 <span className="min-w-0 flex-1">
                                   <span className="block truncate text-[13px] font-semibold text-[color:var(--ois-foreground)]">{template.name}</span>
                                   <span className="mt-0.5 line-clamp-1 text-[11px] text-[color:var(--ois-ink-420)]">{template.description}</span>
@@ -580,7 +580,7 @@ export default function ScenesPage() {
           <div className="fixed inset-0 z-[150] flex items-end justify-center bg-black/55 px-4 pb-[calc(16px+var(--sab))] backdrop-blur-md">
             <button className="absolute inset-0" onClick={returnToList} aria-label="Cancel delete" />
             <section className="relative w-full max-w-[390px] rounded-[26px] border border-red-300/14 bg-[var(--ois-module-dialog)]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.58)]">
-              <div className="text-[10px] uppercase tracking-[0.2em] text-red-100/48">Remove {tab === "scenes" ? "scene" : "automation"}</div>
+              <div className="text-[10px] uppercase tracking-[0.2em] text-[color:var(--ois-semantic-danger)]">Remove {tab === "scenes" ? "scene" : "automation"}</div>
               <h2 className="mt-1 text-lg font-semibold tracking-[-0.04em]">Delete &quot;{deletingItem.name}&quot;?</h2>
               <p className="mt-2 text-sm leading-5 text-[color:var(--ois-ink-480)]">This removes it from this home. No device command will run.</p>
               <div className="mt-4 grid grid-cols-2 gap-2">
@@ -620,8 +620,8 @@ function ApprovalInbox({homeId,estateId,ready,onReview}:{homeId:string;estateId:
   },[ready,homeId,estateId,reload]);
   const visible=rows.filter(r=>Date.parse(r.expires_at)>now);
   return <section className="space-y-3 rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-25)] p-4" aria-label="Pending approvals">
-    <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Pending approvals</h2><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">Review actions in their original conversation before deciding.</p></div><button type="button" disabled={!ready||loading} onClick={()=>setReload(n=>n+1)} className="text-xs text-sky-200 disabled:opacity-40">Refresh</button></div>
-    {!ready||loading?<p role="status" className="text-xs text-[color:var(--ois-ink-500)]">Checking pending requests...</p>:error?<p role="alert" className="text-xs text-amber-100">{error}</p>:!visible.length?<Empty title="You're up to date" body="No unexpired pending approvals in this home."/>:<div className="space-y-2">{visible.map(r=><article key={r.workflow_id} className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><ShieldCheck className="h-5 w-5 shrink-0 text-sky-200"/><div className="min-w-0 flex-1"><h3 className="text-sm font-medium">{APPROVAL_OPERATION_LABELS[r.operation]||"Review requested action"}</h3><p className="mt-1 break-words text-xs text-[color:var(--ois-ink-550)]">{r.target_label||"Pending request"}</p><p className="mt-1 text-[11px] text-[color:var(--ois-ink-400)]">Expires {new Date(r.expires_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</p></div><button type="button" onClick={()=>{if(ready&&Date.parse(r.expires_at)>Date.now())onReview(r.thread_id);}} className="rounded-full border border-[var(--ois-line-150)] bg-[var(--ois-wash-50)] px-3 py-2 text-xs">Review</button></article>)}</div>}
+    <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Pending approvals</h2><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">Review actions in their original conversation before deciding.</p></div><button type="button" disabled={!ready||loading} onClick={()=>setReload(n=>n+1)} className="text-xs text-[color:var(--ois-semantic-info)] disabled:opacity-40">Refresh</button></div>
+    {!ready||loading?<p role="status" className="text-xs text-[color:var(--ois-ink-500)]">Checking pending requests...</p>:error?<p role="alert" className="text-xs text-[color:var(--ois-semantic-warning)]">{error}</p>:!visible.length?<Empty title="You're up to date" body="No unexpired pending approvals in this home."/>:<div className="space-y-2">{visible.map(r=><article key={r.workflow_id} className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><ShieldCheck className="h-5 w-5 shrink-0 text-[color:var(--ois-semantic-info)]"/><div className="min-w-0 flex-1"><h3 className="text-sm font-medium">{APPROVAL_OPERATION_LABELS[r.operation]||"Review requested action"}</h3><p className="mt-1 break-words text-xs text-[color:var(--ois-ink-550)]">{r.target_label||"Pending request"}</p><p className="mt-1 text-[11px] text-[color:var(--ois-ink-400)]">Expires {new Date(r.expires_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</p></div><button type="button" onClick={()=>{if(ready&&Date.parse(r.expires_at)>Date.now())onReview(r.thread_id);}} className="rounded-full border border-[var(--ois-line-150)] bg-[var(--ois-wash-50)] px-3 py-2 text-xs">Review</button></article>)}</div>}
     {truncated&&!error?<p className="text-xs text-[color:var(--ois-ink-500)]">Showing the latest 50 pending requests.</p>:null}
   </section>;
 }
@@ -629,7 +629,7 @@ function ApprovalInbox({homeId,estateId,ready,onReview}:{homeId:string;estateId:
 function Empty({ title, body }: { title: string; body: string }) {
   return (
     <div className="mt-3 rounded-[22px] border border-[var(--ois-line-60)] bg-[var(--ois-wash-25)] p-5 text-center">
-      <Sparkles className="mx-auto h-5 w-5 text-sky-200/62" />
+      <Sparkles className="mx-auto h-5 w-5 text-[color:var(--ois-semantic-info)]" />
       <div className="mt-2 text-sm font-semibold">{title}</div>
       <div className="mt-1 text-xs leading-5 text-[color:var(--ois-ink-420)]">{body}</div>
     </div>
@@ -860,7 +860,7 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
       </header>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <div className="min-w-0 space-y-3">
-          {mode.mode === "editor" && mode.error ? <p className="mb-3 rounded-[18px] border border-red-300/14 bg-red-500/[0.06] p-3 text-xs text-red-100">{mode.error}</p> : null}
+          {mode.mode === "editor" && mode.error ? <p className="mb-3 rounded-[18px] border border-red-300/14 bg-red-500/[0.06] p-3 text-xs text-[color:var(--ois-semantic-danger)]">{mode.error}</p> : null}
           <section className="rounded-[20px] border border-[var(--ois-line-55)] bg-[var(--ois-wash-26)] p-3">
             <label className="text-[11px] font-medium uppercase tracking-[0.16em] text-[color:var(--ois-ink-360)]" htmlFor="scene-name">{tab==="scenes"?"Scene name":"Automation name"}</label>
             <input id="scene-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={tab==="scenes"?"Scene name":"Automation name"} className="mt-1.5 h-10 w-full rounded-[14px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)] px-3 text-sm outline-none" />
@@ -868,7 +868,7 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
             {tab === "automations" ? (
               <div className="mt-2 space-y-2">
                 {(eventTypes.length>0||triggerKind==="event")?<><label className="text-[11px] font-medium uppercase tracking-[0.16em] text-[color:var(--ois-ink-360)]" htmlFor="automation-trigger-kind">Trigger</label><select id="automation-trigger-kind" value={triggerKind} onChange={e=>setTriggerKind(e.target.value==="event"?"event":"schedule")} className="h-10 w-full rounded-[14px] border border-[var(--ois-line-100)] bg-[var(--ois-scene-panel)] px-3 text-sm"><option value="schedule">Schedule</option><option value="event" disabled={!eventTypes.length}>When an event occurs</option></select></>:null}
-                {triggerKind==="event"?<><label className="text-xs text-[color:var(--ois-ink-550)]" htmlFor="automation-event-type">Event</label><select id="automation-event-type" value={eventType} onChange={e=>setEventType(e.target.value)} className="h-10 w-full rounded-[14px] border border-[var(--ois-line-100)] bg-[var(--ois-scene-panel)] px-3 text-sm"><option value="">Choose an event</option>{eventType&&!eventTypes.includes(eventType)?<option value={eventType} disabled>{EVENT_LABELS[eventType]||eventType} (unavailable)</option>:null}{eventTypes.map(t=><option key={t} value={t}>{EVENT_LABELS[t]}</option>)}</select><p className="text-xs text-[color:var(--ois-ink-500)]">Runs only for a supported event in this home. Save paused before activation.</p>{!eventTypes.includes(eventType)?<p className="text-xs text-amber-200">Select an available event before saving.</p>:null}</>:<>
+                {triggerKind==="event"?<><label className="text-xs text-[color:var(--ois-ink-550)]" htmlFor="automation-event-type">Event</label><select id="automation-event-type" value={eventType} onChange={e=>setEventType(e.target.value)} className="h-10 w-full rounded-[14px] border border-[var(--ois-line-100)] bg-[var(--ois-scene-panel)] px-3 text-sm"><option value="">Choose an event</option>{eventType&&!eventTypes.includes(eventType)?<option value={eventType} disabled>{EVENT_LABELS[eventType]||eventType} (unavailable)</option>:null}{eventTypes.map(t=><option key={t} value={t}>{EVENT_LABELS[t]}</option>)}</select><p className="text-xs text-[color:var(--ois-ink-500)]">Runs only for a supported event in this home. Save paused before activation.</p>{!eventTypes.includes(eventType)?<p className="text-xs text-[color:var(--ois-semantic-warning)]">Select an available event before saving.</p>:null}</>:<>
                 <label className="text-[11px] font-medium uppercase tracking-[0.16em] text-[color:var(--ois-ink-360)]" htmlFor="automation-schedule-type">Schedule</label>
                 <select id="automation-schedule-type" value={trigger.schedule_type} onChange={(event) => setTrigger((current) => {
                   const schedule_type = event.target.value as AutomationSchedule["schedule_type"];
@@ -898,27 +898,27 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
                   </div>
                 ) : null}
                 <div className="rounded-[14px] border border-[var(--ois-line-60)] bg-[var(--ois-wash-25)] px-3 py-2 text-xs text-[color:var(--ois-ink-460)]">Timezone: {trigger.timezone}</div></>}
-                {conditionSupported?<div className="space-y-2 rounded-xl border border-[var(--ois-line-100)] p-3"><label className="flex gap-2 text-sm"><input type="checkbox" checked={effectiveCondition.type==="time_window"} onChange={e=>setCondition(e.target.checked?{type:"time_window",start:"06:00",end:"22:00",timezone:trigger.timezone}:{})}/>Only run within a time window</label>{effectiveCondition.type==="time_window"?<div className="grid grid-cols-2 gap-2">{(["start","end"] as const).map(key=><label key={key} className="text-xs">{key}<input type="time" value={effectiveCondition[key]||""} onChange={e=>setCondition({...effectiveCondition,[key]:e.target.value,timezone:trigger.timezone})} className="block w-full bg-[var(--ois-scene-panel)] p-2"/></label>)}</div>:null}{!conditionValid?<p className="text-xs text-amber-200">Unsupported or invalid condition. Existing conditions are preserved; review before saving.</p>:null}</div>:null}
+                {conditionSupported?<div className="space-y-2 rounded-xl border border-[var(--ois-line-100)] p-3"><label className="flex gap-2 text-sm"><input type="checkbox" checked={effectiveCondition.type==="time_window"} onChange={e=>setCondition(e.target.checked?{type:"time_window",start:"06:00",end:"22:00",timezone:trigger.timezone}:{})}/>Only run within a time window</label>{effectiveCondition.type==="time_window"?<div className="grid grid-cols-2 gap-2">{(["start","end"] as const).map(key=><label key={key} className="text-xs">{key}<input type="time" value={effectiveCondition[key]||""} onChange={e=>setCondition({...effectiveCondition,[key]:e.target.value,timezone:trigger.timezone})} className="block w-full bg-[var(--ois-scene-panel)] p-2"/></label>)}</div>:null}{!conditionValid?<p className="text-xs text-[color:var(--ois-semantic-warning)]">Unsupported or invalid condition. Existing conditions are preserved; review before saving.</p>:null}</div>:null}
               </div>
             ) : null}
           </section>
-          {tab==="automations"&&(notificationSupported||originalNotification)?<section className="space-y-2 rounded-xl border border-[var(--ois-line-100)] p-3"><label htmlFor="automation-action-kind" className="text-xs text-[color:var(--ois-ink-550)]">Action</label><select id="automation-action-kind" value={actionKind} disabled={!!originalNotification} onChange={e=>setActionKind(e.target.value==="notification"?"notification":"device")} className="w-full rounded-lg border border-[var(--ois-line-100)] bg-[var(--ois-scene-panel)] px-3 py-2 text-sm"><option value="device">Control devices</option><option value="notification" disabled={!notificationSupported}>Notify me</option></select>{actionKind==="notification"?<><p className="text-xs text-[color:var(--ois-ink-550)]">Only you receive this notification, subject to your notification preferences.</p><label className="block text-xs">Title<input value={notificationTitle} maxLength={100} onChange={e=>setNotificationTitle(e.target.value)} className="mt-1 block w-full rounded-lg border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-2 text-sm"/></label><label className="block text-xs">Message<textarea value={notificationMessage} maxLength={500} onChange={e=>setNotificationMessage(e.target.value)} className="mt-1 block w-full rounded-lg border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-2 text-sm"/></label>{!notificationSupported?<p className="text-xs text-amber-200">Personal notification rules are unavailable on this server.</p>:null}{initial?.enabled?<p className="text-xs text-amber-200">Pause the rule before editing.</p>:null}</>:null}</section>:null}
+          {tab==="automations"&&(notificationSupported||originalNotification)?<section className="space-y-2 rounded-xl border border-[var(--ois-line-100)] p-3"><label htmlFor="automation-action-kind" className="text-xs text-[color:var(--ois-ink-550)]">Action</label><select id="automation-action-kind" value={actionKind} disabled={!!originalNotification} onChange={e=>setActionKind(e.target.value==="notification"?"notification":"device")} className="w-full rounded-lg border border-[var(--ois-line-100)] bg-[var(--ois-scene-panel)] px-3 py-2 text-sm"><option value="device">Control devices</option><option value="notification" disabled={!notificationSupported}>Notify me</option></select>{actionKind==="notification"?<><p className="text-xs text-[color:var(--ois-ink-550)]">Only you receive this notification, subject to your notification preferences.</p><label className="block text-xs">Title<input value={notificationTitle} maxLength={100} onChange={e=>setNotificationTitle(e.target.value)} className="mt-1 block w-full rounded-lg border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-2 text-sm"/></label><label className="block text-xs">Message<textarea value={notificationMessage} maxLength={500} onChange={e=>setNotificationMessage(e.target.value)} className="mt-1 block w-full rounded-lg border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-2 text-sm"/></label>{!notificationSupported?<p className="text-xs text-[color:var(--ois-semantic-warning)]">Personal notification rules are unavailable on this server.</p>:null}{initial?.enabled?<p className="text-xs text-[color:var(--ois-semantic-warning)]">Pause the rule before editing.</p>:null}</>:null}</section>:null}
           {actionKind==="device"?(actions.length ? (
             <section className="mt-3">
               <div className="mb-2 text-[11px] uppercase tracking-[0.18em] text-[color:var(--ois-ink-340)]">Selected actions</div>
               <div className="flex flex-wrap gap-1.5">
                 {actionChips.map(({ action, code, index, invalidReason }) => (
-                  <span key={`${action.device_id}:${code}:${index}`} className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-1.5 py-1 text-[11px] ${invalidReason ? "border-amber-200/25 bg-amber-400/10 text-amber-100" : "border-sky-300/16 bg-sky-400/8 text-sky-100/72"}`}>
+                  <span key={`${action.device_id}:${code}:${index}`} className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-1.5 py-1 text-[11px] ${invalidReason ? "border-amber-200/25 bg-amber-400/10 text-[color:var(--ois-semantic-warning)]" : "border-sky-300/16 bg-sky-400/8 text-[color:var(--ois-semantic-info)]"}`}>
                     <button type="button" onClick={() => focusSelection(action.device_id, code)} className="min-w-0 truncate px-1" aria-label={`${invalidReason ? "Review" : "Edit"} ${describeAction(action)}`}>{describeAction(action)}</button>
                     <button type="button" onClick={() => removeSelection(action.device_id, code)} className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[var(--ois-wash-100)]" aria-label={`Remove ${describeAction(action)}`}><X className="h-3 w-3" /></button>
                   </span>
                 ))}
               </div>
-              {invalidSaveReason ? <p className="mt-2 text-xs leading-5 text-amber-100/70">{invalidSaveReason}</p> : null}
+              {invalidSaveReason ? <p className="mt-2 text-xs leading-5 text-[color:var(--ois-semantic-warning)]">{invalidSaveReason}</p> : null}
             </section>
           ) : <p className="mt-3 text-xs text-[color:var(--ois-ink-420)]">Select a device and choose what it should do.</p>):null}
           </div>
-          {actionKind==="device"?<section className="min-w-0 space-y-4 rounded-xl border border-[var(--ois-line-100)] p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Device actions</h3><button type="button" disabled={checkingCapabilities||saving} onClick={()=>void reloadDevices()} className="text-xs text-sky-200 disabled:opacity-40">Refresh devices</button></div><p className="text-xs text-[color:var(--ois-ink-550)]">Choose a device and configure its available actions.</p>{deviceLoadError?<p role="alert" className="text-xs text-amber-100">{deviceLoadError}</p>:null}<input aria-label="Search devices or rooms" placeholder="Search devices or rooms" value={deviceQuery} onChange={e=>setDeviceQuery(e.target.value)} className="w-full rounded-lg border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-2 text-sm"/>{!deviceModels.length?<Empty title="No device information available" body="Refresh devices to load the current home. If none appear, check Spaces & Devices."/>:!groupedDevices.length?<Empty title={deviceQuery?"No matching supported devices":"No supported device actions"} body={deviceQuery?"Try a different search.":"Review the unavailable devices below."}/>:null}<div className="space-y-4">
+          {actionKind==="device"?<section className="min-w-0 space-y-4 rounded-xl border border-[var(--ois-line-100)] p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">Device actions</h3><button type="button" disabled={checkingCapabilities||saving} onClick={()=>void reloadDevices()} className="text-xs text-[color:var(--ois-semantic-info)] disabled:opacity-40">Refresh devices</button></div><p className="text-xs text-[color:var(--ois-ink-550)]">Choose a device and configure its available actions.</p>{deviceLoadError?<p role="alert" className="text-xs text-[color:var(--ois-semantic-warning)]">{deviceLoadError}</p>:null}<input aria-label="Search devices or rooms" placeholder="Search devices or rooms" value={deviceQuery} onChange={e=>setDeviceQuery(e.target.value)} className="w-full rounded-lg border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-2 text-sm"/>{!deviceModels.length?<Empty title="No device information available" body="Refresh devices to load the current home. If none appear, check Spaces & Devices."/>:!groupedDevices.length?<Empty title={deviceQuery?"No matching supported devices":"No supported device actions"} body={deviceQuery?"Try a different search.":"Review the unavailable devices below."}/>:null}<div className="space-y-4">
             {groupedDevices.map(([room, roomDevices]) => (
               <section key={room}>
                 <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[color:var(--ois-ink-340)]">{room}</h3>
@@ -929,7 +929,7 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
                     return (
                       <div id={`scene-device-${id}`} key={id} className={`rounded-[18px] border bg-[var(--ois-wash-28)] ${selectedForDevice.some((item) => invalidSelections.has(selectionKey(id, item.command_code))) ? "border-amber-200/25" : "border-[var(--ois-line-65)]"}`}>
                         <button type="button" onClick={() => setExpandedDeviceId(expanded ? "" : id)} className="flex w-full items-center gap-3 px-3 py-3 text-left" aria-expanded={expanded}>
-                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-sky-300/18 bg-sky-400/10 text-sky-200"><Zap className="h-4 w-4" /></span>
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-sky-300/18 bg-sky-400/10 text-[color:var(--ois-semantic-info)]"><Zap className="h-4 w-4" /></span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-semibold">{deviceName(device)}</span>
                             <span className="mt-0.5 block truncate text-[11px] text-[color:var(--ois-ink-380)]">{selectedForDevice.length ? selectedForDevice.map((item) => item.label).join(", ") : room}</span>
@@ -950,7 +950,7 @@ function SceneEditor({ mode, devices, capabilities, onCancel, onSave, refreshDev
                                         <button type="button" onClick={() => selectChannel(device, option, true)} className={`min-w-0 rounded-full px-1.5 py-1.5 text-[10px] font-medium ${selected?.value === true ? "bg-emerald-300 text-emerald-950" : "text-[color:var(--ois-ink-450)]"}`}>On</button>
                                         <button type="button" onClick={() => selectChannel(device, option, false)} className={`min-w-0 rounded-full px-1.5 py-1.5 text-[10px] font-medium ${selected?.value === false ? "bg-red-200 text-red-950" : "text-[color:var(--ois-ink-450)]"}`}>Off</button>
                                       </div>
-                                    ) : <span className="text-[11px] text-amber-100/58">Value editing later</span>}
+                                    ) : <span className="text-[11px] text-[color:var(--ois-semantic-warning)]">Value editing later</span>}
                                   </div>
                                 );
                               })}
@@ -1026,7 +1026,7 @@ function SceneResultSurface({ result, onClose, onRunAgain, kind }: { result: Sce
       <div className="py-2">
         <div className="mx-auto max-w-[900px]">
           <section className="rounded-[26px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-40)] p-4">
-            <div className="text-[10px] uppercase tracking-[0.2em] text-sky-100/48">Recorded outcome</div>
+            <div className="text-[10px] uppercase tracking-[0.2em] text-[color:var(--ois-semantic-info)]">Recorded outcome</div>
             <h3 className="mt-1 text-xl font-semibold tracking-[-0.04em]">{result.scene_name}</h3>
             <p className="mt-2 text-sm leading-5 text-[color:var(--ois-ink-580)]">{headline}</p>
             <div className="mt-3 grid grid-cols-3 gap-2">
@@ -1039,7 +1039,7 @@ function SceneResultSurface({ result, onClose, onRunAgain, kind }: { result: Sce
           <div className="mt-3 space-y-2">
             {(result.actions || []).map((action, index) => (
               <div key={`${action.device_id || index}:${index}`} className="flex items-center gap-3 rounded-[16px] border border-[var(--ois-line-60)] bg-[var(--ois-wash-30)] p-3">
-                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${["completed","executed","verified"].includes(action.status) ? "bg-emerald-400/12 text-emerald-100" : ["accepted","pending_confirmation","skipped","unobservable","unknown"].includes(action.status) ? "bg-amber-400/10 text-amber-100" : "bg-red-500/10 text-red-100"}`}>
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${["completed","executed","verified"].includes(action.status) ? "bg-emerald-400/12 text-[color:var(--ois-semantic-success)]" : ["accepted","pending_confirmation","skipped","unobservable","unknown"].includes(action.status) ? "bg-amber-400/10 text-[color:var(--ois-semantic-warning)]" : "bg-red-500/10 text-[color:var(--ois-semantic-danger)]"}`}>
                   {["completed","executed","verified"].includes(action.status) ? <Check className="h-3.5 w-3.5" /> : ["accepted","pending_confirmation","skipped","unobservable","unknown"].includes(action.status) ? <Clock3 className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -1063,7 +1063,7 @@ function SceneResultSurface({ result, onClose, onRunAgain, kind }: { result: Sce
 }
 
 function Metric({ label, value, tone }: { label: string; value: number; tone: "emerald" | "amber" | "red" }) {
-  const colors = tone === "emerald" ? "text-emerald-100 bg-emerald-400/10" : tone === "amber" ? "text-amber-100 bg-amber-400/10" : "text-red-100 bg-red-500/10";
+  const colors = tone === "emerald" ? "text-[color:var(--ois-semantic-success)] bg-emerald-400/10" : tone === "amber" ? "text-[color:var(--ois-semantic-warning)] bg-amber-400/10" : "text-[color:var(--ois-semantic-danger)] bg-red-500/10";
   return <div className={`rounded-[16px] p-3 text-center ${colors}`}><div className="text-lg font-semibold">{value}</div><div className="text-[10px] uppercase tracking-[0.14em] opacity-70">{label}</div></div>;
 }
 
@@ -1088,7 +1088,7 @@ function AutomationHistorySurface({ automation, runs, onClose }: { automation: C
                 <span className="text-sm font-semibold">{statusCopy(run.status)}</span>
                 <span className="text-[11px] text-[color:var(--ois-ink-380)]">{run.requested_at ? new Date(run.requested_at).toLocaleString() : "Unknown time"}</span>
               </div>
-              {run.error_message ? <p className="mt-2 text-xs text-amber-200">{run.error_message}</p> : null}<div className="mt-2 text-xs text-[color:var(--ois-ink-420)]">{(run.actions||[]).filter(a=>["completed","executed","verified"].includes(a.status)).length} completed · {(run.actions||[]).filter(a=>["failed","denied","timed_out"].includes(a.status)).length} failed</div>
+              {run.error_message ? <p className="mt-2 text-xs text-[color:var(--ois-semantic-warning)]">{run.error_message}</p> : null}<div className="mt-2 text-xs text-[color:var(--ois-ink-420)]">{(run.actions||[]).filter(a=>["completed","executed","verified"].includes(a.status)).length} completed · {(run.actions||[]).filter(a=>["failed","denied","timed_out"].includes(a.status)).length} failed</div>
               <div className="mt-2 space-y-1.5">
                 {(run.actions || []).map((action, index) => (
                   <div key={`${run.scene_run_id}:${index}`} className="flex justify-between gap-2 rounded-[12px] bg-[var(--ois-wash-25)] px-2 py-1.5 text-[11px]">

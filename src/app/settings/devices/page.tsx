@@ -83,16 +83,16 @@ function HomeDeviceSettings({ estateId, homeId, onBusy }: { estateId: string; ho
   }
 
   return <div className="space-y-3 pb-6">
-    <button type="button" disabled={busy} onClick={()=>setAdding(v=>!v)} className="rounded-full border border-sky-300/25 px-4 py-2 text-sm text-sky-200">{adding?"Close device onboarding":"Add devices"}</button>
+    <button type="button" disabled={busy} onClick={()=>setAdding(v=>!v)} className="rounded-full border border-sky-300/25 px-4 py-2 text-sm text-[color:var(--ois-semantic-info)]">{adding?"Close device onboarding":"Add devices"}</button>
     {adding?<DeviceOnboarding estateId={estateId} homeId={homeId} onBusy={onBusy} onDone={()=>{setMessage("Assignment submitted. Refreshing devices.");void load().catch(()=>setMessage("Refresh failed."));}}/>:null}
     <p className="text-xs text-[color:var(--ois-ink-550)]">Manage devices assigned to the selected home. Live controls, timers and schedules remain in Devices.</p>
     {message ? <p role="status" className="rounded-xl bg-[var(--ois-wash-50)] p-3 text-sm">{message}</p> : null}
     {loading ? <p className="p-3 text-sm text-[color:var(--ois-ink-550)]">Loading devices…</p> : null}
     {!loading && !devices.length ? <p className="p-3 text-sm text-[color:var(--ois-ink-550)]">No verified devices in this home.</p> : null}
     {devices.map(d => <button key={d.id || d.device_id} type="button" disabled={busy} onClick={() => { setSelected(d); setFavorite(favoriteOf(d)); setRoom(roomOf(d)); setMessage(""); }} className="flex w-full items-center justify-between rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] p-3 text-left">
-      <span><span className="block text-sm font-semibold">{d.name || "Device"}</span><span className="text-xs text-[color:var(--ois-ink-500)]">{roomOf(d) || "Unassigned"}{favoriteOf(d) ? " · Favorite" : ""}</span></span><span className="text-xs text-sky-200">Edit</span>
+      <span><span className="block text-sm font-semibold">{d.name || "Device"}</span><span className="text-xs text-[color:var(--ois-ink-500)]">{roomOf(d) || "Unassigned"}{favoriteOf(d) ? " · Favorite" : ""}</span></span><span className="text-xs text-[color:var(--ois-semantic-info)]">Edit</span>
     </button>)}
-    {selected ? <section className="space-y-3 rounded-2xl border border-sky-300/20 bg-[#050a12] p-4">
+    {selected ? <section className="space-y-3 rounded-2xl border border-sky-300/20 bg-[var(--ois-module-card)] p-4">
       <h2 className="font-semibold">{selected.name || "Device"}</h2>
       <label className="flex justify-between text-sm">Favorite <input type="checkbox" checked={favorite} disabled={busy} onChange={e => setFavorite(e.target.checked)} /></label>
       <label className="block text-sm">Room<input className="mt-1 w-full rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] p-3" value={room} disabled={busy} onChange={e => setRoom(e.target.value)} /></label>

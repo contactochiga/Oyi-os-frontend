@@ -518,3 +518,7 @@ svg {
 :root[data-oyi-appearance="light"] .oyi-community-control[aria-pressed="true"] { background:#dbeafe; border-color:#245a96; color:#174579; }
 :root[data-oyi-appearance="light"] .oyi-community-participation .text-amber-200 { color:#795016; }
 :root[data-oyi-appearance="light"] .oyi-community-avatar { background:#dbeafe; color:#174579; }
+
+/* Shared semantic foregrounds: preserve action/status meaning in either appearance. */
+:root { --ois-semantic-info:#bae6fd; --ois-semantic-danger:#fecaca; --ois-semantic-warning:#fde68a; --ois-semantic-success:#a7f3d0; }
+:root[data-oyi-appearance="light"] { --ois-semantic-info:#245a96; --ois-semantic-danger:#a12738; --ois-semantic-warning:#795016; --ois-semantic-success:#176342; }

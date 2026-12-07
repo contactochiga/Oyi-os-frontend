@@ -156,16 +156,16 @@ export default function DeviceIntegrationsPage() {
           const connected = item.status === "Connected";
           return (
             <div key={item.key} className={index ? "border-t border-[var(--ois-line-55)]" : ""}><button type="button" aria-expanded={expanded===item.key} onClick={()=>setExpanded(v=>v===item.key?null:item.key)} className="flex w-full items-center gap-3 px-3.5 py-3 text-left">
-              <span className={`grid h-9 w-9 place-items-center rounded-full border ${connected ? "border-emerald-300/15 bg-emerald-400/10 text-emerald-200" : "border-[var(--ois-line-70)] bg-[var(--ois-wash-35)] text-[color:var(--ois-ink-480)]"}`}><Icon className="h-4 w-4" /></span>
-              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{item.label}</span>{item.detail ? <span className="mt-0.5 block truncate text-xs text-[color:var(--ois-ink-420)]">{item.detail}</span> : null}</span>
-              <span className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${connected ? "bg-emerald-400/10 text-emerald-200" : "bg-[var(--ois-wash-45)] text-[color:var(--ois-ink-480)]"}`}>{item.status}</span><span aria-hidden="true" className="text-[color:var(--ois-ink-500)]">{expanded===item.key?"−":"+"}</span></button>
+              <span className={`grid h-9 w-9 place-items-center rounded-full border ${connected ? "border-emerald-300/15 bg-emerald-400/10 text-[color:var(--ois-semantic-success)]" : "border-[var(--ois-line-70)] bg-[var(--ois-wash-35)] text-[color:var(--ois-ink-480)]"}`}><Icon className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[color:var(--ois-foreground)]">{item.label}</span>{item.detail ? <span className="mt-0.5 block truncate text-xs text-[color:var(--ois-ink-420)]">{item.detail}</span> : null}</span>
+              <span className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${connected ? "bg-emerald-400/10 text-[color:var(--ois-semantic-success)]" : "bg-[var(--ois-wash-45)] text-[color:var(--ois-ink-480)]"}`}>{item.status}</span><span aria-hidden="true" className="text-[color:var(--ois-ink-500)]">{expanded===item.key?"−":"+"}</span></button>
             {expanded===item.key ? item.key==="tuya" ? (      <section className="px-4 pb-4 pt-2">
         <div className="flex items-start justify-between gap-3">
           <div>
             
             <p className="mt-1 text-xs leading-5 text-[color:var(--ois-ink-460)]">Cloud sync imports devices into Oyi without changing existing home or room assignments.</p>
           </div>
-          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-medium ${tuyaStatus?.provider_ready === true ? "bg-emerald-400/10 text-emerald-200" : "bg-amber-400/10 text-amber-100"}`}>
+          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-medium ${tuyaStatus?.provider_ready === true ? "bg-emerald-400/10 text-[color:var(--ois-semantic-success)]" : "bg-amber-400/10 text-[color:var(--ois-semantic-warning)]"}`}>
             {tuyaStatus?.provider_ready === true ? "Provider Ready" : tuyaStatus?.provider_ready === false ? "Backend credentials missing" : "Provider status unavailable"}
           </span>
         </div>
@@ -174,7 +174,7 @@ export default function DeviceIntegrationsPage() {
             <div className="text-xs font-medium text-[color:var(--ois-ink-760)]">UID linked {tuyaStatus?.masked_uid ? `· ${tuyaStatus.masked_uid}` : ""}</div>
             <div className="mt-2 flex flex-wrap gap-2">
               <button type="button" onClick={() => void syncTuya()} disabled={syncingTuya || !tuyaStatus?.provider_ready} className="rounded-full bg-white px-3 py-2 text-xs font-semibold text-black disabled:opacity-45">{syncingTuya ? "Syncing…" : "Sync Now"}</button>
-              <button type="button" onClick={() => router.push("/devices?add=device")} className="rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs text-sky-100">Open Add Device</button>
+              <button type="button" onClick={() => router.push("/devices?add=device")} className="rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs text-[color:var(--ois-semantic-info)]">Open Add Device</button>
               <button type="button" onClick={() => setShowAdvancedTuya(current=>!current)} className="rounded-full border border-[var(--ois-line-90)] bg-[var(--ois-wash-40)] px-3 py-2 text-xs text-[color:var(--ois-ink-680)]">Manage UID</button>
             </div>
           </div>
@@ -185,7 +185,7 @@ export default function DeviceIntegrationsPage() {
             {showAdvancedTuya ? <div className="mt-3 rounded-[18px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-25)] p-3">
               <label className="text-xs text-[color:var(--ois-ink-540)]">Developer / pilot Tuya UID</label>
               <div className="mt-2 flex gap-2">
-                <input value={tuyaUid} onChange={(event) => setTuyaUid(event.target.value)} placeholder="Enter Tuya UID" className="h-10 min-w-0 flex-1 rounded-full border border-[var(--ois-line-80)] bg-black/20 px-4 text-sm text-white outline-none placeholder:text-[color:var(--ois-ink-300)]" />
+                <input value={tuyaUid} onChange={(event) => setTuyaUid(event.target.value)} placeholder="Enter Tuya UID" className="h-10 min-w-0 flex-1 rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-settings-control)] px-4 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-300)]" />
                 <button type="button" onClick={() => void saveTuyaUid()} disabled={savingTuya || !tuyaUid.trim()} className="rounded-full bg-white px-3 text-xs font-semibold text-black disabled:opacity-45">{savingTuya ? "Saving…" : "Save UID"}</button>
               </div>
             </div> : null}
@@ -202,7 +202,7 @@ export default function DeviceIntegrationsPage() {
           <button type="button" onClick={() => void refreshWatch()} disabled={watchBusy} className="rounded-full border border-[var(--ois-line-90)] bg-[var(--ois-wash-40)] px-3 py-2 text-xs text-[color:var(--ois-ink-680)] disabled:opacity-45">Refresh status</button>
         </div>
         {watchMessage ? <p className="mt-2 text-xs leading-5 text-[color:var(--ois-ink-480)]">{watchMessage}</p> : null}
-        <button type="button" onClick={() => router.push("/watch")} className="mt-3 rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs text-sky-100">Open Watch</button>
+        <button type="button" onClick={() => router.push("/watch")} className="mt-3 rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs text-[color:var(--ois-semantic-info)]">Open Watch</button>
       </section>
 ) : <p className="px-4 pb-4 text-xs text-[color:var(--ois-ink-550)]">{item.status==="Coming soon"?"This integration is not available for setup yet.":item.key==="edge"?"Requires an installed and configured Oyi Edge node.":item.status==="Connected"?"Connection reported by the provider. Additional management controls are not available here.":"Connection setup is not available from this screen."}</p>:null}</div>
           );
