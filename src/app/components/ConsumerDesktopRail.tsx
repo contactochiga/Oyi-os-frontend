@@ -1,5 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import ConsumerMoreMenu, { consumerMoreModules } from "./ConsumerMoreMenu";
 import Link from "next/link";
 import { Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Menu, UserRound, Settings, Plug, CircleHelp, LogOut, Bell, ChevronDown, Building2, Check, Wrench, LockKeyhole } from "lucide-react";
 import { OyiOrb } from "oyi-interaction";
@@ -29,17 +30,13 @@ export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel =
     { label: "Wallet", href: href("wallet"), Icon: Wallet },
     { label: "Maintenance", href: href("maintenance"), Icon: Wrench },
   ];
-  // Reserved for future capabilities.
-  const more: Array<[string, string | undefined]> = [["Automation", href("automation")],["Watch",href("watch")]].filter(item => Boolean(item[1])) as Array<[string, string | undefined]>;
+  const more = consumerMoreModules(href);
   return <nav className="oyi-desktop-rail" aria-label="Primary navigation">
     <span className="oyi-reference-identity"><OyiOrb size="identity" state="idle" /></span>
     <button type="button" className="oyi-icon-button" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} onClick={onToggle}><Menu size={20}/></button>
     <div className="oyi-desktop-primary">
       {primary.map(({label, href, Icon}) => href ? <Link key={label} href={href} className="oyi-desktop-nav-link" aria-label={label} title={label} aria-current={active === label ? "page" : undefined}><Icon size={20}/></Link> : null)}
-      <details className="oyi-desktop-menu oyi-desktop-more" onToggle={e => { const menu = e.currentTarget; if (menu.open) { const panel = menu.querySelector<HTMLElement>(".oyi-desktop-menu-items"); if (panel) { const rect = menu.getBoundingClientRect(); const height = Math.min(panel.scrollHeight + 2, window.innerHeight - 16); const top = Math.max(8, Math.min(rect.top, window.innerHeight - height - 8)); panel.style.top = top + "px"; panel.style.maxHeight = Math.max(0, window.innerHeight - top - 8) + "px"; } } }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }} onKeyDown={e => { if (e.key === "Escape") { e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}>
-        <summary className="oyi-desktop-nav-link" aria-label="More modules" title="More"><Ellipsis size={20}/></summary>
-        <div className="oyi-desktop-menu-items">{more.length === 0 ? <span className="block px-3 py-2 text-xs text-[color:var(--ois-ink-500)]">No additional modules</span> : null}{more.map(([label, url]) => url ? <Link key={label} href={url} aria-current={active===label?"page":undefined} onClick={e => { const menu = e.currentTarget.closest("details"); if (menu) menu.open = false; }}>{label}</Link> : null)}</div>
-      </details>
+      <ConsumerMoreMenu modules={more} active={active}/>
     </div>
     {user ? <details className="oyi-desktop-menu oyi-desktop-account" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) {e.currentTarget.open=false;setConfirmLogout(false);} }} onKeyDown={e => { if(e.key==="Escape"){e.currentTarget.open=false;setConfirmLogout(false);e.currentTarget.querySelector("summary")?.focus();} }}>
       <summary className="oyi-desktop-nav-link" title="Account and settings" aria-label="Account and settings"><span className="relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full border border-sky-200/30 bg-[#203b5d] text-[11px] font-semibold text-sky-100">{initials}{avatar&&failedAvatar!==avatar?<img src={avatar} alt="" className="absolute inset-0 h-full w-full object-cover" onError={()=>setFailedAvatar(avatar)}/>:null}</span></summary>

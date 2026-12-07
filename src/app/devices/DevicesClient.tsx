@@ -1628,7 +1628,7 @@ function DeviceRow({ device, state, runtime, busy, bordered, onOpen, onPower }: 
         </span>
       </button>
       <span className="oyi-device-state shrink-0 text-right text-[13px] font-medium text-[color:var(--ois-ink-720)]">{stateText}</span>
-      {simple ? <button type="button" disabled={busy} onClick={() => void onPower(device)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-[color:var(--ois-ink-600)]" aria-label={`Toggle ${pickName(device)}`}><Power className="h-4 w-4" /></button> : <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--ois-ink-320)]" />}
+      {simple ? <button type="button" disabled={busy} onClick={() => void onPower(device)} className="oyi-device-power-button grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-[color:var(--ois-ink-600)]" aria-label={`Toggle ${pickName(device)}`}><Power className="h-4 w-4" /></button> : <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--ois-ink-320)]" />}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/li
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
 import { ConsumerDesktopRail } from "./ConsumerDesktopRail";
+import { consumerMoreModules } from "./ConsumerMoreMenu";
 import useActiveContext, { type AvailableHomeContext } from "@/hooks/useActiveContext";
 import { aiService, type AiChatResponse } from "@/services/aiService";
 import { deriveConsumerOperationalObject, deriveConsumerTarget } from "@/services/operationalObjectContext";
@@ -1470,14 +1471,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     {label:"Wallet",href:moduleLink("wallet"),Icon:Wallet},
     {label:"Maintenance",href:moduleLink("maintenance"),Icon:Wrench},
   ];
-  const mobileMore = [
-    {label:"Automation",href:moduleLink("automation")},
-    {label:"Spaces",href:moduleLink("rooms")},
-    {label:"Messages",href:moduleLink("messages")},
-    {label:"Notifications",href:moduleLink("activity") ? "/notifications" : undefined},
-    {label:"Settings",href:user ? "/settings" : undefined},
-    {label:"Watch",href:moduleLink("watch")},
-  ];
+  const mobileMore = consumerMoreModules(moduleLink);
   const desktop = layout === "desktop";
   const historyView = oyiHistoryView({ threads: historyThreads, loading: historyLoading, error: historyError, activeThreadId: canonicalActiveThreadId });
   const controlsBusy = busy || Boolean(restoringThreadId) || homeSwitchBusy || homeSwitchBlocked || activeContext.switching;
@@ -1654,7 +1648,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
           {surfaceAdapter.context().scopeLabel ? <p className="oyi-reference-context">{surfaceAdapter.context().scopeLabel}</p> : null}
           <nav className="oyi-reference-navigation" aria-label="Consumer modules">
             {mobilePrimary.filter(item=>item.href).map(({label,href,Icon})=><a key={label} href={href} aria-current={href===pathname?"page":undefined} onClick={closeDrawers}><Icon size={18}/><span>{label}</span></a>)}
-            <details className="rounded-lg border border-[var(--ois-line-100)]"><summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm"><Ellipsis size={18}/>More</summary><div className="flex flex-col">{mobileMore.filter(item=>item.href).map(({label,href})=><a key={label} href={href} onClick={closeDrawers}>{label}</a>)}</div></details>
+            <details className="rounded-lg border border-[var(--ois-line-100)]"><summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm"><Ellipsis size={18}/>More</summary><div className="flex flex-col">{mobileMore.map(({label,href,Icon})=><a key={label} href={href} onClick={closeDrawers} className="oyi-module-menu-link"><Icon size={18}/><span>{label}</span></a>)}</div></details>
           </nav>
           {user ? <a className="oyi-reference-account" href="/settings"><UserRound size={17} /><span>Account &amp; Settings</span></a> : null}
         </> : null}
