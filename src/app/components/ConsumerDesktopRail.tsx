@@ -1,8 +1,9 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import OyiUserAvatar from "@/app/components/OyiUserAvatar";
 import ConsumerMoreMenu, { consumerMoreModules } from "./ConsumerMoreMenu";
 import Link from "next/link";
-import { Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, Menu, UserRound, Settings, Plug, CircleHelp, LogOut, Bell, ChevronDown, Building2, Check, Wrench, LockKeyhole } from "lucide-react";
+import { Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, PanelLeft, UserRound, Settings, Plug, CircleHelp, LogOut, Bell, ChevronDown, Building2, Check, Wrench, LockKeyhole } from "lucide-react";
 import { OyiOrb } from "oyi-interaction";
 import "oyi-interaction/styles.css";
 import "./consumer-desktop.css";
@@ -15,11 +16,8 @@ import UnreadBadge from "./UnreadBadge";
 
 export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel = "Toggle workspace sidebar" }: { active: string; collapsed: boolean; onToggle: () => void; toggleLabel?: string }) {
   const { user, logout } = useAuth();
-  const [failedAvatar,setFailedAvatar]=useState("");
   const [confirmLogout,setConfirmLogout]=useState(false);
   const name=String(user?.full_name || user?.username || user?.email || "Resident").trim();
-  const words=name.split(/\s+/).filter(Boolean);
-  const initials=(words.length>1?words[0][0]+words[words.length-1][0]:name.slice(0,2)).toUpperCase();
   const avatar=String(user?.avatar_url || user?.profile_image_url || "").trim();
   const modules = visibleModules(user, CONSUMER_MODULES);
   const href = (key: string) => modules.find(m => m.key === key)?.href;
@@ -34,13 +32,13 @@ export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel =
   const more = consumerMoreModules(href);
   return <nav className="oyi-desktop-rail" aria-label="Primary navigation">
     <span className="oyi-reference-identity"><OyiOrb size="identity" state="idle" /></span>
-    <button type="button" className="oyi-icon-button" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} onClick={onToggle}><Menu size={20}/></button>
+    <button type="button" className="oyi-sidebar-toggle" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} onClick={onToggle}><PanelLeft size={18}/></button>
     <div className="oyi-desktop-primary">
       {primary.map(({label, href, Icon}) => href ? <Link key={label} href={href} className="oyi-desktop-nav-link" aria-label={label} title={label} aria-current={active === label ? "page" : undefined}><Icon size={20}/></Link> : null)}
       <ConsumerMoreMenu modules={more} active={active}/>
     </div>
     {user ? <details className="oyi-desktop-menu oyi-desktop-account" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) {e.currentTarget.open=false;setConfirmLogout(false);} }} onKeyDown={e => { if(e.key==="Escape"){e.currentTarget.open=false;setConfirmLogout(false);e.currentTarget.querySelector("summary")?.focus();} }}>
-      <summary className="oyi-desktop-nav-link" title="Account and settings" aria-label="Account and settings"><span className="relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full border border-sky-200/30 bg-[#203b5d] text-[11px] font-semibold text-sky-100">{initials}{avatar&&failedAvatar!==avatar?<img src={avatar} alt="" className="absolute inset-0 h-full w-full object-cover" onError={()=>setFailedAvatar(avatar)}/>:null}</span></summary>
+      <summary className="oyi-desktop-nav-link" title="Account and settings" aria-label="Account and settings"><OyiUserAvatar name={name} url={avatar} className="h-8 w-8"/></summary>
       <div className="oyi-desktop-menu-items min-w-[220px]">
         <div className="border-b border-[var(--ois-line-100)] px-3 py-2"><p className="truncate text-sm font-semibold text-[color:var(--ois-foreground)]">{name}</p><p className="text-xs text-[color:var(--ois-ink-500)]">My account</p></div>
         <Link href="/settings"><Settings size={15}/> Settings</Link>

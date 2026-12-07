@@ -13,6 +13,8 @@ export type HomeAccessMember = {
     id: string;
     email?: string | null;
     full_name?: string | null;
+    avatar_url?: string | null;
+    profile_image_url?: string | null;
     username?: string | null;
     role?: string | null;
   } | null;

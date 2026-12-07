@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import OyiUserAvatar from "@/app/components/OyiUserAvatar";
 import {
   Bell,
   ChevronRight,
@@ -115,11 +116,11 @@ function categoryFor(post: any): Exclude<TabKey, "all"> {
 }
 
 function toneFor(tab: TabKey) {
-  if (tab === "urgent") return { Icon: AlertTriangle, ring: "text-red-100 border-red-300/18 bg-red-500/12 shadow-[0_0_16px_rgba(248,113,113,0.16)]", chip: "text-red-100 bg-red-500/12 border-red-300/18" };
-  if (tab === "announcements") return { Icon: Megaphone, ring: "text-emerald-200 border-emerald-300/15 bg-emerald-400/10 shadow-[0_0_14px_rgba(52,211,153,0.12)]", chip: "text-emerald-200 bg-emerald-400/10 border-emerald-300/15" };
-  if (tab === "media") return { Icon: ImageIcon, ring: "text-cyan-200 border-cyan-300/15 bg-cyan-400/10 shadow-[0_0_14px_rgba(34,211,238,0.12)]", chip: "text-cyan-200 bg-cyan-400/10 border-cyan-300/15" };
-  if (tab === "questions") return { Icon: HelpCircle, ring: "text-amber-200 border-amber-300/15 bg-amber-400/10 shadow-[0_0_14px_rgba(251,191,36,0.12)]", chip: "text-amber-200 bg-amber-400/10 border-amber-300/15" };
-  return { Icon: Users, ring: "text-violet-200 border-violet-300/15 bg-violet-400/10 shadow-[0_0_14px_rgba(167,139,250,0.12)]", chip: "text-violet-200 bg-violet-400/10 border-violet-300/15" };
+  if (tab === "urgent") return { Icon: AlertTriangle, ring: "text-[color:var(--ois-semantic-danger)] border-red-300/18 bg-red-500/12 shadow-[0_0_16px_rgba(248,113,113,0.16)]", chip: "text-[color:var(--ois-semantic-danger)] bg-red-500/12 border-red-300/18" };
+  if (tab === "announcements") return { Icon: Megaphone, ring: "text-[color:var(--ois-semantic-success)] border-emerald-300/15 bg-emerald-400/10 shadow-[0_0_14px_rgba(52,211,153,0.12)]", chip: "text-[color:var(--ois-semantic-success)] bg-emerald-400/10 border-emerald-300/15" };
+  if (tab === "media") return { Icon: ImageIcon, ring: "text-[color:var(--ois-semantic-info)] border-cyan-300/15 bg-cyan-400/10 shadow-[0_0_14px_rgba(34,211,238,0.12)]", chip: "text-[color:var(--ois-semantic-info)] bg-cyan-400/10 border-cyan-300/15" };
+  if (tab === "questions") return { Icon: HelpCircle, ring: "text-[color:var(--ois-semantic-warning)] border-amber-300/15 bg-amber-400/10 shadow-[0_0_14px_rgba(251,191,36,0.12)]", chip: "text-[color:var(--ois-semantic-warning)] bg-amber-400/10 border-amber-300/15" };
+  return { Icon: Users, ring: "text-[color:var(--ois-semantic-info)] border-violet-300/15 bg-violet-400/10 shadow-[0_0_14px_rgba(167,139,250,0.12)]", chip: "text-[color:var(--ois-semantic-info)] bg-violet-400/10 border-violet-300/15" };
 }
 
 function categoryLabelFor(post: any, tab: TabKey) {
@@ -488,7 +489,7 @@ export default function CommunityPage() {
                   <div className="flex items-center gap-2">
                     <button type="button" onClick={() => imageInputRef.current?.click()} disabled={uploading} className="grid h-9 w-9 place-items-center rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] text-[color:var(--ois-ink-720)]"><ImagePlus className="h-4 w-4" /></button>
                     <button type="button" onClick={() => videoInputRef.current?.click()} disabled={uploading} className="grid h-9 w-9 place-items-center rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] text-[color:var(--ois-ink-720)]"><Video className="h-4 w-4" /></button>
-                    {canBroadcast ? <button type="button" onClick={() => setLiveComposerOpen(true)} className="grid h-9 w-9 place-items-center rounded-full border border-red-300/12 bg-red-400/10 text-red-100" aria-label="Start live broadcast"><RadioTower className="h-4 w-4" /></button> : null}
+                    {canBroadcast ? <button type="button" onClick={() => setLiveComposerOpen(true)} className="grid h-9 w-9 place-items-center rounded-full border border-red-300/12 bg-red-400/10 text-[color:var(--ois-semantic-danger)]" aria-label="Start live broadcast"><RadioTower className="h-4 w-4" /></button> : null}
                   </div>
                   <div className="flex items-center gap-2">
                     {draft.trim() || attachments.length ? (
@@ -509,10 +510,10 @@ export default function CommunityPage() {
               {TABS.filter(item=>item.key!=="urgent").map(({ key, label, icon: Icon }) => {
                 const active = tab === key;
                 return (
-                  <button key={key} type="button" onClick={() => {setTab(key);setOpenPost(null);}} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition", active ? "border-blue-400/70 bg-blue-500/12 text-sky-200 shadow-[0_0_16px_rgba(0,122,255,0.16)]" : "border-[var(--ois-line-75)] bg-[var(--ois-wash-25)] text-[color:var(--ois-ink-640)]") }>
+                  <button key={key} type="button" onClick={() => {setTab(key);setOpenPost(null);}} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition", active ? "border-blue-400/70 bg-blue-500/12 text-[color:var(--ois-semantic-info)] shadow-[0_0_16px_rgba(0,122,255,0.16)]" : "border-[var(--ois-line-75)] bg-[var(--ois-wash-25)] text-[color:var(--ois-ink-640)]") }>
                     <Icon className="h-3.5 w-3.5" />
                     {label}
-                    {counts[key] ? <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]", key === "urgent" ? "bg-red-300/18 text-red-100" : "bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-560)]")}>{counts[key] > 9 ? "9+" : counts[key]}</span> : null}
+                    {counts[key] ? <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]", key === "urgent" ? "bg-red-300/18 text-[color:var(--ois-semantic-danger)]" : "bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-560)]")}>{counts[key] > 9 ? "9+" : counts[key]}</span> : null}
                   </button>
                 );
               })}
@@ -520,12 +521,12 @@ export default function CommunityPage() {
 
             <LiveBroadcastComposer open={liveComposerOpen} estateId={estateId || null} draft={draft} onClose={() => setLiveComposerOpen(false)} onStarted={(post) => { setItems((prev) => [post, ...prev]); setLiveComposerOpen(false); void load(true); }} onStopped={() => void load(true)} />
 
-            {err ? <div className="rounded-[16px] border border-red-300/15 bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-100">{err}</div> : null}
+            {err ? <div className="rounded-[16px] border border-red-300/15 bg-red-500/10 px-3.5 py-2.5 text-[12px] text-[color:var(--ois-semantic-danger)]">{err}</div> : null}
 
             <section className="space-y-3">
               <div className="flex items-center justify-between px-1">
                 <div className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--ois-ink-420)]">{tab === "all" ? "Latest posts" : TABS.find((item) => item.key === tab)?.label}</div>
-                <button type="button" onClick={() => void load()} className="text-[11px] font-medium text-sky-300/76">Refresh</button>
+                <button type="button" onClick={() => void load()} className="text-[11px] font-medium text-[color:var(--ois-semantic-info)]">Refresh</button>
               </div>
 
               {contextReady&&(tab==="events"||tab==="neighbours")?<CommunityParticipation key={scopeKey+":"+tab} estateId={estateId} mode={tab}/>:!contextReady ? (
@@ -552,7 +553,7 @@ export default function CommunityPage() {
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
     <div className="rounded-[20px] border border-[var(--ois-line-65)] bg-[var(--ois-wash-30)] px-4 py-5 text-center shadow-[0_18px_60px_rgba(0,0,0,0.25)] backdrop-blur-xl">
-      <div className="mx-auto grid h-9 w-9 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><Bell className="h-4 w-4" /></div>
+      <div className="mx-auto grid h-9 w-9 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-[color:var(--ois-semantic-info)]"><Bell className="h-4 w-4" /></div>
       <div className="mt-2.5 text-[14px] font-semibold text-[color:var(--ois-foreground)]">{title}</div>
       <div className="mt-1 whitespace-pre-line text-[11px] leading-5 text-[color:var(--ois-ink-450)]">{body}</div>
     </div>
@@ -563,7 +564,7 @@ function OfficialNoticeLane({ notices, onOpen }: { notices: Array<{ post: any; t
   return (
     <section className="rounded-[24px] border border-sky-300/14 bg-sky-400/[0.045] p-3 shadow-[0_18px_52px_rgba(0,0,0,0.28)] backdrop-blur-xl">
       <div className="mb-2 flex items-center justify-between">
-        <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-100/72"><ShieldCheck className="h-3.5 w-3.5" />Official notices</div>
+        <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[color:var(--ois-semantic-info)]"><ShieldCheck className="h-3.5 w-3.5" />Official notices</div>
         <span className="rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)] px-2 py-0.5 text-[10px] text-[color:var(--ois-ink-480)]">{notices.length}</span>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -603,23 +604,21 @@ function CommunityCard({ data, onAskOyi, featured, open, comments, commentDraft,
   return (
     <article className={cn("rounded-[24px] border bg-[var(--ois-wash-35)] p-4 shadow-[0_16px_48px_rgba(0,0,0,0.24)] backdrop-blur-xl", featured || isOfficial ? "border-sky-300/18" : "border-[var(--ois-line-75)]") }>
       <div className="flex items-start gap-3">
-        <div className={cn("grid h-11 w-11 shrink-0 place-items-center overflow-hidden border", isOfficial ? "rounded-[16px] border-sky-300/18 bg-sky-400/12 text-sky-100 shadow-[0_0_22px_rgba(56,189,248,0.16)]" : `rounded-full ${tone.ring}`)}>
-          {!isOfficial && authorAvatar ? <img src={authorAvatar} alt={author} className="h-full w-full object-cover" /> : isOfficial ? <Icon className="h-4 w-4" /> : <span className="text-[12px] font-semibold">{initialsFor(author)}</span>}
-        </div>
+        {isOfficial ? <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-[color:var(--ois-semantic-info)]"><Icon className="h-4 w-4"/></div> : <OyiUserAvatar name={author} url={authorAvatar} className="h-11 w-11"/>}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.025em] text-[color:var(--ois-foreground)]">{title}</h2>
-            {featured ? <span className="rounded-full border border-sky-300/16 bg-sky-400/10 px-1.5 py-0.5 text-[9px] text-sky-200">Pinned</span> : null}
-            {tab === "urgent" ? <span className="rounded-full border border-red-300/18 bg-red-500/12 px-1.5 py-0.5 text-[9px] text-red-100">Urgent</span> : null}
+            {featured ? <span className="rounded-full border border-sky-300/16 bg-sky-400/10 px-1.5 py-0.5 text-[9px] text-[color:var(--ois-semantic-info)]">Pinned</span> : null}
+            {tab === "urgent" ? <span className="rounded-full border border-red-300/18 bg-red-500/12 px-1.5 py-0.5 text-[9px] text-[color:var(--ois-semantic-danger)]">Urgent</span> : null}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-[color:var(--ois-ink-420)]">
-            <span className={cn(isOfficial && "font-semibold text-sky-100/84")}>{official?.label || author}</span>
+            <span className={cn(isOfficial && "font-semibold text-[color:var(--ois-semantic-info)]")}>{official?.label || author}</span>
             {!isOfficial && <span>Resident</span>}
             <span>•</span>
             <span>{when(post?.created_at)}</span>
           </div>
         </div>
-        <button type="button" onClick={onAskOyi} aria-pressed={open} className="shrink-0 rounded-lg border border-sky-300/20 px-2 py-1 text-[11px] text-sky-200">{open?"Selected for Oyi":"Ask Oyi"}</button>
+        <button type="button" onClick={onAskOyi} aria-pressed={open} className="shrink-0 rounded-lg border border-sky-300/20 px-2 py-1 text-[11px] text-[color:var(--ois-semantic-info)]">{open?"Selected for Oyi":"Ask Oyi"}</button>
       </div>
 
       {body && body !== title ? <p className="mt-3 whitespace-pre-line text-[13.5px] leading-6 text-[color:var(--ois-ink-680)]">{body}</p> : null}

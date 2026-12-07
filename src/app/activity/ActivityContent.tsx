@@ -68,7 +68,7 @@ function eventTone(category: ActivityCategory, severity?: string) {
   if (category === "ai") return { Icon: Bolt, ring: "border-blue-300/16 bg-blue-400/10 text-blue-200 shadow-[0_0_18px_rgba(59,130,246,0.18)]" };
   if (category === "wallet") return { Icon: Wallet, ring: "border-purple-300/16 bg-purple-400/10 text-purple-200 shadow-[0_0_18px_rgba(192,132,252,0.18)]" };
   if (category === "community") return { Icon: Users, ring: "border-cyan-300/16 bg-cyan-400/10 text-cyan-200 shadow-[0_0_18px_rgba(34,211,238,0.18)]" };
-  return { Icon: Bell, ring: "border-white/10 bg-white/[0.055] text-white/72" };
+  return { Icon: Bell, ring: "border-white/10 bg-white/[0.055] text-[color:var(--ois-ink-550)]" };
 }
 
 function matchesFilter(item: ActivityEvent, filter: FilterKey) {
@@ -225,7 +225,7 @@ export function ActivityContent({initialFilter}:{initialFilter?:FilterKey}={}) {
                     className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition active:scale-[0.98] ${
                       active
                         ? "border-sky-400/70 bg-sky-400/10 text-sky-200 shadow-[0_0_22px_rgba(0,132,255,0.20)]"
-                        : "border-white/[0.075] bg-white/[0.025] text-white/62 hover:bg-white/[0.05]"
+                        : "border-white/[0.075] bg-white/[0.025] text-[color:var(--ois-ink-550)] hover:bg-white/[0.05]"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
@@ -244,8 +244,8 @@ export function ActivityContent({initialFilter}:{initialFilter?:FilterKey}={}) {
 
             <section>
               <div className="mb-2.5 flex items-center justify-between">
-                <div className="text-xs text-white/38">{lastSync ? `Synced ${formatTime(lastSync)}` : loading ? "Syncing activity" : "Live feed"}</div>
-                <div className="text-[11px] text-white/42">{refreshing ? "Refreshing…" : "Runtime-aware feed"}</div>
+                <div className="text-xs text-[color:var(--ois-ink-550)]">{lastSync ? `Synced ${formatTime(lastSync)}` : loading ? "Syncing activity" : "Live feed"}</div>
+                <div className="text-[11px] text-[color:var(--ois-ink-550)]">{refreshing ? "Refreshing…" : "Runtime-aware feed"}</div>
               </div>
 
               {loading ? <ActivitySkeleton /> : null}
@@ -256,7 +256,7 @@ export function ActivityContent({initialFilter}:{initialFilter?:FilterKey}={}) {
                     <Home className="h-5 w-5" />
                   </div>
                   <h2 className="mt-3 text-base font-semibold tracking-[-0.04em]">No activity yet.</h2>
-                  <p className="mt-1.5 text-xs leading-5 text-white/48">Your home updates will appear here.</p>
+                  <p className="mt-1.5 text-xs leading-5 text-[color:var(--ois-ink-550)]">Your home updates will appear here.</p>
                 </div>
               ) : null}
 
@@ -311,8 +311,8 @@ function ActivityRow({ item }: { item: ActivityEvent }) {
       <div className="flex items-center gap-3">
         <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border ${tone.ring}`}><Icon className="h-4 w-4" /></span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-semibold tracking-[-0.025em] text-white">{item.title}</div>
-          <div className="mt-0.5 truncate text-[12px] text-white/50">{deviceSummary}</div>
+          <div className="truncate text-[14px] font-semibold tracking-[-0.025em] text-[color:var(--ois-foreground)]">{item.title}</div>
+          <div className="mt-0.5 truncate text-[12px] text-[color:var(--ois-ink-550)]">{deviceSummary}</div>
         </div>
         {item.thumbnail_url ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -320,17 +320,17 @@ function ActivityRow({ item }: { item: ActivityEvent }) {
         ) : item.severity === "critical" || item.severity === "high" ? (
           <span className="rounded-full border border-red-300/18 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-200">High</span>
         ) : (
-          <span className="max-w-[58px] truncate text-[11px] text-white/42">{item.label || item.category}</span>
+          <span className="max-w-[58px] truncate text-[11px] text-[color:var(--ois-ink-550)]">{item.label || item.category}</span>
         )}
         {actionable ? <ChevronRight className="h-4 w-4 text-sky-200/55" /> : null}
       </div>
-      {runtimeMeta.length ? <div className="mt-2 pl-12 text-[10px] text-white/42">{runtimeMeta.slice(0, 3).join(" • ")}</div> : null}
+      {runtimeMeta.length ? <div className="mt-2 pl-12 text-[10px] text-[color:var(--ois-ink-550)]">{runtimeMeta.slice(0, 3).join(" • ")}</div> : null}
       {actionable ? <div className="mt-2 pl-12 text-[10px] font-medium text-sky-200/62">{item.action?.label || "Open"}</div> : null}
     </>
   );
   return (
     <article className="relative">
-      <div className="absolute -left-[50px] top-5 w-[42px] pr-2.5 text-right text-[11px] font-medium text-white/42">{formatTime(item.occurred_at)}</div>
+      <div className="absolute -left-[50px] top-5 w-[42px] pr-2.5 text-right text-[11px] font-medium text-[color:var(--ois-ink-550)]">{formatTime(item.occurred_at)}</div>
       <div className={`absolute -left-[9px] top-6 h-2 w-2 rounded-full border border-[#02060b] ${actionable ? "bg-sky-300 shadow-[0_0_14px_rgba(56,189,248,0.42)]" : "bg-slate-700 shadow-[0_0_12px_rgba(56,189,248,0.20)]"}`} />
       {actionable ? (
         <button type="button" onClick={() => {

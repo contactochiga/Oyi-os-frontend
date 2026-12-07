@@ -1541,7 +1541,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                   return (
                   <article key={message.id} className="oyi-reference-message" data-role={message.role}>
                     <div className="oyi-reference-message-body">
-                      {message.pending ? <OyiNotice>{message.content}</OyiNotice> : <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{ kind: message.role === "user" ? "user_final" : message.state === "clarification_required" ? "clarification" : "oyi_response", text: displayContent }]} />}
+                      {message.pending ? <span role="status" className="oyi-turn-progress"><span className="oyi-turn-progress-dot" aria-hidden="true"/>{message.content}</span> : <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{ kind: message.role === "user" ? "user_final" : message.state === "clarification_required" ? "clarification" : "oyi_response", text: displayContent }]} />}
                       {!message.pending && message.role === "assistant" && (message.persistence_saved === false || message.warnings?.some((warning) => /not saved|history/i.test(warning))) ? (
                         <OyiNotice tone="warning">This response could not be saved to History.</OyiNotice>
                       ) : null}

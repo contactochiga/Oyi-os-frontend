@@ -92,14 +92,12 @@ export default function SecurityPage() {
     {label:"Access points",href:"/devices?category=security",Icon:KeyRound,show:canDevices},
     {label:"Cameras",href:"/cameras",Icon:Camera,show:canCameras},
     {label:"Visitors",href:"/visitors",Icon:UserPlus,show:canVisitors},
-    {label:"Home members",href:"/settings?section=household",Icon:Users,show:allowed("home")},
     {label:"Activity",href:"/activity",Icon:History,show:allowed("activity")}
   ].filter(x=>x.show);
   const cards = [
     {label:"Access points",value:access?.length,href:"/devices?category=security",Icon:KeyRound,show:canDevices},
     {label:"Cameras",value:data?.cameras?.length,href:"/cameras",Icon:Camera,show:canCameras},
-    {label:"Active visitor passes",value:visitors?.length,href:"/visitors",Icon:UserPlus,show:canVisitors},
-    {label:"Home members",value:data?.memberCount,href:"/profile",Icon:Users,show:allowed("home")}
+    {label:"Active visitor passes",value:visitors?.length,href:"/visitors",Icon:UserPlus,show:canVisitors}
   ].filter(x=>x.show);
   return <PhysicalWorkspaceChrome view="Security" switchDisabled={Boolean(selectedAccess||selectedVisitorId)} sidebar={<nav aria-label="Security sections">{links.map(({label,href,Icon})=>label === "Overview" || label === "Access points" || label === "Visitors" || label === "Cameras" || label === "Activity" ? <button type="button" key={label} aria-current={(label==="Overview"?section==="overview":label==="Visitors"?section==="visitors":label==="Cameras"?section==="cameras":label==="Activity"?section==="activity":section==="access")?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>{setSelection(null);setVisitorSelection(null);setCameraSelection(null);setSection(label==="Overview"?"overview":label==="Visitors"?"visitors":label==="Cameras"?"cameras":label==="Activity"?"activity":"access");}}><Icon size={16}/>{label}</button> : <Link key={label} href={href} className="flex items-center gap-2"><Icon size={16}/>{label}</Link>)}</nav>}>
     <div className="oyi-security-shell">

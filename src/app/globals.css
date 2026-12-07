@@ -522,3 +522,14 @@ svg {
 /* Shared semantic foregrounds: preserve action/status meaning in either appearance. */
 :root { --ois-semantic-info:#bae6fd; --ois-semantic-danger:#fecaca; --ois-semantic-warning:#fde68a; --ois-semantic-success:#a7f3d0; }
 :root[data-oyi-appearance="light"] { --ois-semantic-info:#245a96; --ois-semantic-danger:#a12738; --ois-semantic-warning:#795016; --ois-semantic-success:#176342; }
+
+.oyi-sidebar-toggle { display:grid; place-items:center; width:34px; height:34px; border:0; border-radius:8px; background:transparent; color:var(--ois-ink-650); }
+.oyi-sidebar-toggle:hover { background:var(--ois-wash-100); }
+.oyi-sidebar-toggle:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:2px; }
+.oyi-user-avatar { background:#203b5d; color:#e0efff; border:1px solid var(--ois-line-100); }
+:root[data-oyi-appearance="light"] .oyi-user-avatar { background:#dbeafe; color:#174579; }
+:root[data-oyi-appearance="light"] .oyi-visitor-selected { background:#245a96; color:#fff; }
+.oyi-turn-progress { display:inline-flex; align-items:center; gap:9px; font-size:.875rem; color:var(--ois-ink-650); }
+.oyi-turn-progress-dot { width:8px; height:8px; border-radius:50%; background:var(--ois-semantic-info); animation:oyi-turn-pulse 1.35s ease-in-out infinite; }
+@keyframes oyi-turn-pulse { 0%,100% { opacity:.45; transform:scale(.8); } 50% { opacity:1; transform:scale(1.15); } }
+@media (prefers-reduced-motion:reduce) { .oyi-turn-progress-dot { animation:none; } }
