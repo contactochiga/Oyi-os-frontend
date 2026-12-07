@@ -442,3 +442,29 @@ svg {
 /* Physical navigation previously inherited a distinct dark canvas from its shell. */
 :root[data-oyi-appearance="light"] .oyi-physical-chrome .oyi-orb { --oyi-bg:#0b1420; --oyi-text:#e0eaf6; color:#e0eaf6; }
 :root[data-oyi-appearance="light"] .oyi-physical-chrome .oyi-orb .oyi-orb-wordmark { color:#e0eaf6; }
+
+/* Theme-safe semantic device icon roles. The original Oyi orb is excluded. */
+:root[data-oyi-appearance="light"] .oyi-device-icon-unavailable { color:#52677d; background:#edf1f5; border-color:#b9c6d4; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-stale { color:#795016; background:#fff4d8; border-color:#d9bb79; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-critical { color:#a12738; background:#fce8ec; border-color:#dca1ad; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-climate { color:#175b93; background:#e2effb; border-color:#9fc2e1; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-security { color:#17633d; background:#e2f3e9; border-color:#9acbb1; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-entertainment { color:#6543a0; background:#eee8fb; border-color:#c6b2e4; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-curtain { color:#743d91; background:#f3e8f7; border-color:#d5b4e1; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-sensor { color:#146374; background:#e0f3f6; border-color:#9acbd2; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-heater { color:#93451c; background:#fff0e4; border-color:#e2b494; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-power { color:#795016; background:#fff4dc; border-color:#dfc28a; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-row .oyi-device-state { color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-device-row button[aria-label^="Toggle "] { color:#245a96; background:#e8f0fa; border-color:#a9bfd8; }
+:root[data-oyi-appearance="light"] .oyi-device-row button[aria-label^="Toggle "]:disabled { opacity:.55; }
+:root[data-oyi-appearance="light"] .oyi-reference, 
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-shell { --oyi-text-faint:#52677d; --oyi-on-accent:#ffffff; --oyi-accent:#245a96; --oyi-border-strong:#a9bfd8; }
+/* Scope the palette to interaction controls, never the identity orb. */
+:root[data-oyi-appearance="light"] .oyi-composer .oyi-icon-button:not(:disabled) { color:#344b64; border-color:#b7c7da; background:#f0f5fb; }
+:root[data-oyi-appearance="light"] .oyi-composer .oyi-icon-button.is-active:not(:disabled) { color:#174579; background:#dbeafe; border-color:#8baedb; }
+:root[data-oyi-appearance="light"] .oyi-composer .oyi-send-button:not(:disabled) { color:#fff; background:#245a96; }
+:root[data-oyi-appearance="light"] .oyi-composer .oyi-send-button:disabled { color:#52677d; background:#e9eff7; opacity:.65; }
+:root[data-oyi-appearance="light"] .oyi-reference :is(.oyi-suggestion-icon,.oyi-suggestion-arrow) { color:#245a96; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-history-new { color:#344b64; border-color:#b7c7da; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-history-item { color:#172b42; }
+:root[data-oyi-appearance="light"] :is(.oyi-desktop-global,.oyi-physical-global,.oyi-icon-button):not(:disabled):focus-visible { outline:2px solid #245a96; outline-offset:2px; }

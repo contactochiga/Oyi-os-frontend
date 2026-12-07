@@ -46,3 +46,8 @@ assert.ok(orbPalette.includes('--oyi-bg: #04070d;'));
 assert.ok(orbPalette.includes('--oyi-accent: #2f8bff;'));
 assert.ok(orbPalette.includes('--oyi-accent-strong: #5fa8ff;'));
 assert.ok(orbPalette.includes('--oyi-text: #f5f8fc;'));
+
+const devicePaletteSource=fs.readFileSync("src/lib/devicePresentation.ts","utf8");
+const lightPalette=[["unavailable","#52677d","#edf1f5","#b9c6d4"],["stale","#795016","#fff4d8","#d9bb79"],["critical","#a12738","#fce8ec","#dca1ad"],["climate","#175b93","#e2effb","#9fc2e1"],["security","#17633d","#e2f3e9","#9acbb1"],["entertainment","#6543a0","#eee8fb","#c6b2e4"],["curtain","#743d91","#f3e8f7","#d5b4e1"],["sensor","#146374","#e0f3f6","#9acbd2"],["heater","#93451c","#fff0e4","#e2b494"],["power","#795016","#fff4dc","#dfc28a"]];
+function luminance(hex){const a=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return a[0]*.2126+a[1]*.7152+a[2]*.0722;}
+for(const [role,fg,bg] of lightPalette){assert.ok(devicePaletteSource.includes("oyi-device-icon-"+role));assert.ok(globalCss.includes('.oyi-device-icon-'+role+' {'));const a=luminance(fg),b=luminance(bg);assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,role+" icon contrast");}
