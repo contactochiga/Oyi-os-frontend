@@ -10,7 +10,7 @@ import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/li
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import UnreadBadge from "./UnreadBadge";
 import OyiTaskExpression from "./OyiTaskExpression";
-import { canonicalProgressLabel } from "oyi-interaction";
+import { canonicalProgressLabel } from "../../services/conversationProgress";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
 import { ConsumerDesktopRail } from "./ConsumerDesktopRail";
 import { consumerMoreModules } from "./ConsumerMoreMenu";
