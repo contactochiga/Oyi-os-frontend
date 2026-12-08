@@ -67,3 +67,6 @@ jobs:
 
       - name: Activity automation outcome regression
         run: node scripts/activity-outcome-smoke.mjs
+
+      - name: Canonical conversation progress regression
+        run: node scripts/conversation-progress-smoke.mjs
