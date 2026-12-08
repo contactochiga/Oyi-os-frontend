@@ -16,6 +16,7 @@ import {
   Cpu,
   Home,
   AlertTriangle,
+  CheckCircle2,
   MessageCircle,
   Sparkles,
   UserPlus,
@@ -53,22 +54,15 @@ function formatTime(value?: string | null) {
   return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-function eventTone(category: ActivityCategory, severity?: string) {
-  if (severity === "critical" || severity === "high") return { Icon: AlertTriangle, ring: "border-red-300/16 bg-red-500/10 text-red-200 shadow-[0_0_18px_rgba(248,113,113,0.18)]" };
-  if (severity === "warning" || severity === "medium") return { Icon: AlertTriangle, ring: "border-amber-300/16 bg-amber-400/10 text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.18)]" };
-  if (category === "security") return { Icon: ShieldCheck, ring: "border-emerald-300/16 bg-emerald-400/10 text-emerald-200 shadow-[0_0_18px_rgba(52,211,153,0.18)]" };
-  if (category === "visitor") return { Icon: UserRound, ring: "border-violet-300/16 bg-violet-400/10 text-violet-200 shadow-[0_0_18px_rgba(167,139,250,0.18)]" };
-  if (category === "device") return { Icon: Cpu, ring: "border-sky-300/16 bg-sky-400/10 text-sky-200 shadow-[0_0_18px_rgba(56,189,248,0.18)]" };
-  if (category === "maintenance") return { Icon: Wrench, ring: "border-amber-300/16 bg-amber-400/10 text-amber-200 shadow-[0_0_18px_rgba(251,191,36,0.18)]" };
-  if (category === "message") return { Icon: MessageCircle, ring: "border-blue-300/16 bg-blue-400/10 text-blue-200 shadow-[0_0_18px_rgba(96,165,250,0.18)]" };
-  if (category === "service") return { Icon: CreditCard, ring: "border-purple-300/16 bg-purple-400/10 text-purple-200 shadow-[0_0_18px_rgba(192,132,252,0.18)]" };
-  if (category === "invite") return { Icon: UserPlus, ring: "border-cyan-300/16 bg-cyan-400/10 text-cyan-200 shadow-[0_0_18px_rgba(34,211,238,0.18)]" };
-  if (category === "scene" || category === "automation") return { Icon: Sparkles, ring: "border-blue-300/16 bg-blue-400/10 text-blue-200 shadow-[0_0_18px_rgba(59,130,246,0.18)]" };
-  if (category === "watch") return { Icon: Watch, ring: "border-slate-200/16 bg-slate-300/10 text-slate-100 shadow-[0_0_18px_rgba(226,232,240,0.12)]" };
-  if (category === "ai") return { Icon: Bolt, ring: "border-blue-300/16 bg-blue-400/10 text-blue-200 shadow-[0_0_18px_rgba(59,130,246,0.18)]" };
-  if (category === "wallet") return { Icon: Wallet, ring: "border-purple-300/16 bg-purple-400/10 text-purple-200 shadow-[0_0_18px_rgba(192,132,252,0.18)]" };
-  if (category === "community") return { Icon: Users, ring: "border-cyan-300/16 bg-cyan-400/10 text-cyan-200 shadow-[0_0_18px_rgba(34,211,238,0.18)]" };
-  return { Icon: Bell, ring: "border-white/10 bg-white/[0.055] text-[color:var(--ois-ink-550)]" };
+function eventTone(item: ActivityEvent) {
+  const {category,severity}=item;
+  // Preserve authoritative severity even when the event reports a successful outcome.
+  const success=category==="automation" && /^automation ran successfully[.!]?$/i.test(item.title.trim()) && !/fail|error|reject|timeout/i.test(String(item.metadata?.status||""));
+  const icons:Partial<Record<ActivityCategory,any>>={security:ShieldCheck,visitor:UserRound,device:Cpu,maintenance:Wrench,message:MessageCircle,service:CreditCard,invite:UserPlus,scene:Sparkles,automation:Sparkles,watch:Watch,ai:Bolt,wallet:Wallet,community:Users};
+  if(success)return {Icon:CheckCircle2,tone:"success"};
+  if(severity==="critical"||severity==="high")return {Icon:AlertTriangle,tone:"danger"};
+  if(severity==="warning"||severity==="medium")return {Icon:AlertTriangle,tone:"warning"};
+  return {Icon:icons[category]||Bell,tone:"info"};
 }
 
 function matchesFilter(item: ActivityEvent, filter: FilterKey) {
@@ -222,11 +216,8 @@ export function ActivityContent({initialFilter}:{initialFilter?:FilterKey}={}) {
                     key={item.key}
                     type="button"
                     onClick={() => setFilter(item.key)}
-                    className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition active:scale-[0.98] ${
-                      active
-                        ? "border-sky-400/70 bg-sky-400/10 text-sky-200 shadow-[0_0_22px_rgba(0,132,255,0.20)]"
-                        : "border-white/[0.075] bg-white/[0.025] text-[color:var(--ois-ink-550)] hover:bg-white/[0.05]"
-                    }`}
+                    aria-pressed={active}
+                    className="oyi-activity-filter flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition"
                   >
                     <Icon className="h-3.5 w-3.5" />
                     {item.label}
@@ -236,9 +227,9 @@ export function ActivityContent({initialFilter}:{initialFilter?:FilterKey}={}) {
             </section>
 
             {error ? (
-              <section className="rounded-[20px] border border-amber-300/16 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+              <section className="rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-module-card)] px-4 py-3 text-sm text-[color:var(--ois-semantic-warning)]">
                 <div className="font-medium">Activity temporarily unavailable.</div>
-                <div className="mt-1 text-xs text-amber-100/70">{error}</div>
+                <div className="mt-1 text-xs text-[color:var(--ois-ink-650)]">{error}</div>
               </section>
             ) : null}
 
@@ -251,8 +242,8 @@ export function ActivityContent({initialFilter}:{initialFilter?:FilterKey}={}) {
               {loading ? <ActivitySkeleton /> : null}
 
               {!loading && !visibleEvents.length ? (
-                <div className="rounded-[20px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-5 text-center shadow-[0_14px_48px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
-                  <div className="mx-auto grid h-8 w-8 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200">
+                <div className="rounded-xl border border-[var(--ois-line-100)] p-5 text-center">
+                  <div className="mx-auto grid h-8 w-8 place-items-center rounded-full bg-[var(--ois-wash-100)] text-[color:var(--ois-semantic-info)]">
                     <Home className="h-5 w-5" />
                   </div>
                   <h2 className="mt-3 text-base font-semibold tracking-[-0.04em]">No activity yet.</h2>
@@ -261,9 +252,9 @@ export function ActivityContent({initialFilter}:{initialFilter?:FilterKey}={}) {
               ) : null}
 
               {!loading && visibleEvents.length ? (
-                <div className="relative pl-[50px]">
-                  <div className="absolute bottom-3 left-[45px] top-3 w-px bg-white/[0.07]" />
-                  <div className="space-y-2.5">
+                <div className="oyi-activity-timeline relative pl-[64px]">
+                  <div className="absolute bottom-5 left-[55px] top-5 w-px bg-[var(--ois-line-150)]" />
+                  <div className="space-y-1.5">
                     {visibleEvents.map((item) => <ActivityRow key={item.id} item={item} />)}
                   </div>
                 </div>
@@ -277,8 +268,8 @@ export function ActivityContent({initialFilter}:{initialFilter?:FilterKey}={}) {
 function ActivityRow({ item }: { item: ActivityEvent }) {
   const router = useRouter();
   const markNotificationsRead = useNotificationStore((state) => state.markNotificationsRead);
-  const tone = eventTone(item.category, item.severity);
-  const Icon = item.category === "device" ? getDeviceIconFromText(`  `) : tone.Icon;
+  const tone = eventTone(item);
+  const Icon = item.category === "device" ? getDeviceIconFromText(String(item.target?.name || item.metadata?.device_name || item.label || item.title)) : tone.Icon;
   const actionable = Boolean(item.action?.href);
   const deviceSummary = item.category === "device"
     ? runtimeActivitySummary(
@@ -308,30 +299,30 @@ function ActivityRow({ item }: { item: ActivityEvent }) {
   ].filter(Boolean);
   const content = (
     <>
-      <div className="flex items-center gap-3">
-        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border ${tone.ring}`}><Icon className="h-4 w-4" /></span>
+      <div className="flex items-center gap-2.5">
+        <span className="oyi-activity-event-icon grid h-8 w-8 shrink-0 place-items-center rounded-lg"><Icon className="h-4 w-4" /></span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-semibold tracking-[-0.025em] text-[color:var(--ois-foreground)]">{item.title}</div>
-          <div className="mt-0.5 truncate text-[12px] text-[color:var(--ois-ink-550)]">{deviceSummary}</div>
+          <div className="truncate text-[13px] font-medium tracking-[-0.015em] text-[color:var(--ois-foreground)]">{item.title}</div>
+          <div className="mt-0.5 break-words text-[12px] text-[color:var(--ois-ink-550)]">{deviceSummary}</div>
         </div>
         {item.thumbnail_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={item.thumbnail_url} alt="" className="h-8 w-8 rounded-[12px] object-cover" />
         ) : item.severity === "critical" || item.severity === "high" ? (
-          <span className="rounded-full border border-red-300/18 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-200">High</span>
+          <span className="rounded-full bg-[var(--ois-wash-50)] px-2 py-0.5 text-[10px] font-medium text-[color:var(--ois-semantic-danger)]">{item.severity === "critical" ? "Critical" : "High"}</span>
         ) : (
           <span className="max-w-[58px] truncate text-[11px] text-[color:var(--ois-ink-550)]">{item.label || item.category}</span>
         )}
-        {actionable ? <ChevronRight className="h-4 w-4 text-sky-200/55" /> : null}
+        {actionable ? <ChevronRight className="h-4 w-4 text-[color:var(--ois-ink-550)]" /> : null}
       </div>
-      {runtimeMeta.length ? <div className="mt-2 pl-12 text-[10px] text-[color:var(--ois-ink-550)]">{runtimeMeta.slice(0, 3).join(" • ")}</div> : null}
-      {actionable ? <div className="mt-2 pl-12 text-[10px] font-medium text-sky-200/62">{item.action?.label || "Open"}</div> : null}
+      {runtimeMeta.length ? <div className="mt-1 pl-[42px] text-[10px] text-[color:var(--ois-ink-550)]">{runtimeMeta.slice(0, 3).join(" • ")}</div> : null}
+      {actionable ? <div className="mt-2 pl-12 text-[10px] font-medium text-[color:var(--ois-semantic-info)]">{item.action?.label || "Open"}</div> : null}
     </>
   );
   return (
-    <article className="relative">
-      <div className="absolute -left-[50px] top-5 w-[42px] pr-2.5 text-right text-[11px] font-medium text-[color:var(--ois-ink-550)]">{formatTime(item.occurred_at)}</div>
-      <div className={`absolute -left-[9px] top-6 h-2 w-2 rounded-full border border-[#02060b] ${actionable ? "bg-sky-300 shadow-[0_0_14px_rgba(56,189,248,0.42)]" : "bg-slate-700 shadow-[0_0_12px_rgba(56,189,248,0.20)]"}`} />
+    <article className="relative oyi-activity-entry" data-tone={tone.tone}>
+      <div className="absolute -left-[64px] top-[17px] w-[48px] pr-1 text-right text-[11px] font-medium text-[color:var(--ois-ink-550)]">{formatTime(item.occurred_at)}</div>
+      <div className="oyi-activity-marker absolute -left-[12px] top-[20px] h-[7px] w-[7px] rounded-full" aria-hidden="true"/>
       {actionable ? (
         <button type="button" onClick={() => {
           const notificationId = notificationIdFromActivity(item);
@@ -340,11 +331,11 @@ function ActivityRow({ item }: { item: ActivityEvent }) {
             void acknowledgeActivityEvent(item);
           }
           if (item.action?.href) router.push(item.action.href);
-        }} className="w-full rounded-[20px] border border-sky-300/14 bg-[linear-gradient(145deg,rgba(56,189,248,0.07),rgba(255,255,255,0.012))] px-3 py-2.5 text-left shadow-[0_12px_38px_rgba(0,0,0,0.26)] backdrop-blur-2xl transition active:scale-[0.99]">
+        }} className="oyi-activity-row w-full text-left transition">
           {content}
         </button>
       ) : (
-        <div className="rounded-[20px] border border-white/[0.07] bg-[linear-gradient(145deg,rgba(255,255,255,0.044),rgba(255,255,255,0.012))] px-3 py-2.5 shadow-[0_12px_38px_rgba(0,0,0,0.26)] backdrop-blur-2xl">
+        <div className="oyi-activity-row">
           {content}
         </div>
       )}
@@ -356,12 +347,12 @@ function ActivitySkeleton() {
   return (
     <div className="space-y-2.5">
       {[0, 1, 2].map((item) => (
-        <div key={item} className="rounded-[20px] border border-white/[0.06] bg-white/[0.025] px-3 py-2.5">
+        <div key={item} className="oyi-activity-row">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-full bg-white/[0.06]" />
+            <div className="h-9 w-9 rounded-full bg-[var(--ois-wash-100)]" />
             <div className="flex-1 space-y-2">
-              <div className="h-3 w-2/3 rounded-full bg-white/[0.06]" />
-              <div className="h-2.5 w-1/2 rounded-full bg-white/[0.04]" />
+              <div className="h-3 w-2/3 rounded-full bg-[var(--ois-wash-100)]" />
+              <div className="h-2.5 w-1/2 rounded-full bg-[var(--ois-wash-50)]" />
             </div>
           </div>
         </div>

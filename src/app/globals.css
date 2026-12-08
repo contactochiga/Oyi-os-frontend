@@ -538,3 +538,18 @@ svg {
 .oyi-task-expression[data-tone="success"] { color:var(--ois-semantic-success); }
 .oyi-task-expression[data-tone="warning"] { color:var(--ois-semantic-warning); }
 .oyi-task-expression[data-tone="danger"] { color:var(--ois-semantic-danger); }
+
+/* Compact activity timeline: shared appearance palette, no elevated cards. */
+.oyi-activity-filter { border-color:transparent; color:var(--ois-ink-650); background:transparent; }
+.oyi-activity-filter:hover { background:var(--ois-wash-50); }
+.oyi-activity-filter[aria-pressed="true"] { border-color:color-mix(in srgb,var(--ois-semantic-info) 24%,transparent); background:color-mix(in srgb,var(--ois-semantic-info) 8%,transparent); color:var(--ois-semantic-info); }
+.oyi-activity-entry { --activity-accent:var(--ois-semantic-info); }
+.oyi-activity-entry[data-tone="success"] { --activity-accent:var(--ois-semantic-success); }
+.oyi-activity-entry[data-tone="warning"] { --activity-accent:var(--ois-semantic-warning); }
+.oyi-activity-entry[data-tone="danger"] { --activity-accent:var(--ois-semantic-danger); }
+.oyi-activity-marker { background:var(--activity-accent); }
+.oyi-activity-event-icon { color:var(--activity-accent); background:color-mix(in srgb,var(--activity-accent) 9%,transparent); }
+.oyi-activity-row { border:1px solid var(--ois-line-75); border-radius:12px; padding:8px 10px; background:transparent; box-shadow:none; }
+.oyi-activity-entry[data-tone="success"] .oyi-activity-row { background:color-mix(in srgb,var(--activity-accent) 4%,transparent); }
+button.oyi-activity-row:hover { background:var(--ois-wash-50); }
+button.oyi-activity-row:focus-visible,.oyi-activity-filter:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:2px; }
