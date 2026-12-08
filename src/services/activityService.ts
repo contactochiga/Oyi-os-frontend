@@ -227,9 +227,12 @@ function normalizeActivityItem(item: any): ActivityEvent {
     : runtimeAwareness
       ? { href: runtimeAwareness.destination, route: runtimeAwareness.destination, label: runtimeAwareness.actionLabel, entity_id: null }
       : actionForNotification(item, category);
+  const originalTitle = humanizeActivityText(item.title || item.type || item.source, "Home activity");
+  const registeredName = firstString(item.target?.name, item.metadata?.device_name);
+  const preserveDeviceTitle = (item.category === "device" || category === "device") && !registeredName && typeof item.title === "string" && !/^device\b/i.test(item.title.trim()) && /^device\b/i.test(runtimeAwareness?.title || "");
   const title = canonicalTruth?.title
     ? cleanRuntimeText(canonicalTruth.title, "Home activity")
-    : runtimeAwareness?.title || humanizeActivityText(item.title || item.type || item.source, "Home activity");
+    : preserveDeviceTitle ? originalTitle : runtimeAwareness?.title || originalTitle;
   const description = canonicalTruth?.body
     ? cleanRuntimeText(canonicalTruth.body, title)
     : runtimeAwareness?.summary || humanizeActivityText(item.summary || item.description || title, "Home activity");
