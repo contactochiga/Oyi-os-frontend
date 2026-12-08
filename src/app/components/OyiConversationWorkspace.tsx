@@ -10,7 +10,7 @@ import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/li
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import UnreadBadge from "./UnreadBadge";
 import OyiTaskExpression from "./OyiTaskExpression";
-import { conversationProgressLabels } from "@/services/conversationProgress";
+import { canonicalProgressLabel } from "oyi-interaction";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
 import { ConsumerDesktopRail } from "./ConsumerDesktopRail";
 import { consumerMoreModules } from "./ConsumerMoreMenu";
@@ -1096,7 +1096,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         active_workflow: workflowForTurn || undefined,
         conversation_context: conversationContext,
       }, (event) => {
-        setMessages(current => current.map(item => item.id === pendingId && item.pending ? { ...item, content: conversationProgressLabels[event.stage] } : item));
+        dispatchInteraction({ type: "turn.stage", turnId, stage: event.stage, sequence: event.sequence });
+        setMessages(current => current.map(item => item.id === pendingId && item.pending ? { ...item, content: canonicalProgressLabel(event.stage) } : item));
       });
       const nextThreadId = resp.thread_id || turnThreadId || null;
       const responseWorkflow = workflowFromChatResponse(resp);
