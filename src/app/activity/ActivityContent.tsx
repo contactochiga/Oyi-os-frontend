@@ -59,9 +59,9 @@ function eventTone(item: ActivityEvent) {
   // Preserve authoritative severity even when the event reports a successful outcome.
   const success=category==="automation" && /^automation ran successfully[.!]?$/i.test(item.title.trim()) && !/fail|error|reject|timeout/i.test(String(item.metadata?.status||""));
   const icons:Partial<Record<ActivityCategory,any>>={security:ShieldCheck,visitor:UserRound,device:Cpu,maintenance:Wrench,message:MessageCircle,service:CreditCard,invite:UserPlus,scene:Sparkles,automation:Sparkles,watch:Watch,ai:Bolt,wallet:Wallet,community:Users};
-  if(success)return {Icon:CheckCircle2,tone:"success"};
   if(severity==="critical"||severity==="high")return {Icon:AlertTriangle,tone:"danger"};
   if(severity==="warning"||severity==="medium")return {Icon:AlertTriangle,tone:"warning"};
+  if(success)return {Icon:CheckCircle2,tone:"success"};
   return {Icon:icons[category]||Bell,tone:"info"};
 }
 
@@ -254,7 +254,7 @@ export function ActivityContent({initialFilter}:{initialFilter?:FilterKey}={}) {
               {!loading && visibleEvents.length ? (
                 <div className="oyi-activity-timeline relative pl-[64px]">
                   <div className="absolute bottom-5 left-[55px] top-5 w-px bg-[var(--ois-line-150)]" />
-                  <div className="space-y-1.5">
+                  <div className="space-y-0">
                     {visibleEvents.map((item) => <ActivityRow key={item.id} item={item} />)}
                   </div>
                 </div>
@@ -297,13 +297,16 @@ function ActivityRow({ item }: { item: ActivityEvent }) {
     typeof item.metadata?.confidence === "number" ? `Confidence ${Math.round(item.metadata.confidence * 100)}%` : null,
     item.metadata?.recommendedAction ? cleanRuntimeText(item.metadata.recommendedAction, "") : null,
   ].filter(Boolean);
+  const deviceName = [item.target?.name, item.metadata?.device_name].find((value) => typeof value === "string" && value.trim() && !/^(unknown|device|switch|lock)$/i.test(value.trim()));
+  const title = item.category === "device" && deviceName && /^device\b/i.test(item.title) ? item.title.replace(/^device\b/i, () => String(deviceName)) : item.title;
+  const detail = item.category === "device" && /^(online|offline)$/i.test(String(deviceSummary).trim()) && title.toLowerCase().endsWith(String(deviceSummary).trim().toLowerCase()) ? null : deviceSummary;
   const content = (
     <>
       <div className="flex items-center gap-2.5">
-        <span className="oyi-activity-event-icon grid h-8 w-8 shrink-0 place-items-center rounded-lg"><Icon className="h-4 w-4" /></span>
+        <span className="oyi-activity-event-icon grid h-7 w-7 shrink-0 place-items-center rounded-full"><Icon className="h-4 w-4" /></span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-medium tracking-[-0.015em] text-[color:var(--ois-foreground)]">{item.title}</div>
-          <div className="mt-0.5 break-words text-[12px] text-[color:var(--ois-ink-550)]">{deviceSummary}</div>
+          <div className="truncate text-[13px] font-medium tracking-[-0.015em] text-[color:var(--ois-foreground)]">{title}</div>
+          {detail ? <div className="mt-0.5 break-words text-[12px] text-[color:var(--ois-ink-550)]">{detail}</div> : null}
         </div>
         {item.thumbnail_url ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -311,18 +314,17 @@ function ActivityRow({ item }: { item: ActivityEvent }) {
         ) : item.severity === "critical" || item.severity === "high" ? (
           <span className="rounded-full bg-[var(--ois-wash-50)] px-2 py-0.5 text-[10px] font-medium text-[color:var(--ois-semantic-danger)]">{item.severity === "critical" ? "Critical" : "High"}</span>
         ) : (
-          <span className="max-w-[58px] truncate text-[11px] text-[color:var(--ois-ink-550)]">{item.label || item.category}</span>
+          <span className="max-w-[58px] truncate text-[11px] text-[color:var(--ois-ink-550)]">{item.label && item.label !== "unknown" ? item.label : item.category}</span>
         )}
         {actionable ? <ChevronRight className="h-4 w-4 text-[color:var(--ois-ink-550)]" /> : null}
       </div>
       {runtimeMeta.length ? <div className="mt-1 pl-[42px] text-[10px] text-[color:var(--ois-ink-550)]">{runtimeMeta.slice(0, 3).join(" • ")}</div> : null}
-      {actionable ? <div className="mt-2 pl-12 text-[10px] font-medium text-[color:var(--ois-semantic-info)]">{item.action?.label || "Open"}</div> : null}
     </>
   );
   return (
     <article className="relative oyi-activity-entry" data-tone={tone.tone}>
-      <div className="absolute -left-[64px] top-[17px] w-[48px] pr-1 text-right text-[11px] font-medium text-[color:var(--ois-ink-550)]">{formatTime(item.occurred_at)}</div>
-      <div className="oyi-activity-marker absolute -left-[12px] top-[20px] h-[7px] w-[7px] rounded-full" aria-hidden="true"/>
+      <div className="absolute -left-[64px] top-[15px] w-[48px] pr-1 text-right text-[11px] font-medium text-[color:var(--ois-ink-550)]">{formatTime(item.occurred_at)}</div>
+      <div className="oyi-activity-marker absolute -left-[12px] top-[18px] h-[7px] w-[7px] rounded-full" aria-hidden="true"/>
       {actionable ? (
         <button type="button" onClick={() => {
           const notificationId = notificationIdFromActivity(item);
@@ -331,7 +333,7 @@ function ActivityRow({ item }: { item: ActivityEvent }) {
             void acknowledgeActivityEvent(item);
           }
           if (item.action?.href) router.push(item.action.href);
-        }} className="oyi-activity-row w-full text-left transition">
+        }} aria-label={`${title}: ${item.action?.label || "Open"}`} className="oyi-activity-row w-full text-left transition">
           {content}
         </button>
       ) : (
