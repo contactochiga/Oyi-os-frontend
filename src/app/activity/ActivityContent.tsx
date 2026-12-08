@@ -54,6 +54,17 @@ function formatTime(value?: string | null) {
   return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+function activityDay(value: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "Date unavailable";
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return "Today";
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return date.toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" });
+}
+
 function eventTone(item: ActivityEvent) {
   const {category,severity}=item;
   // Preserve authoritative severity even when the event reports a successful outcome.
@@ -255,7 +266,12 @@ export function ActivityContent({initialFilter}:{initialFilter?:FilterKey}={}) {
                 <div className="oyi-activity-timeline relative pl-[64px]">
                   <div className="absolute bottom-5 left-[55px] top-5 w-px bg-[var(--ois-line-150)]" />
                   <div className="space-y-0">
-                    {visibleEvents.map((item) => <ActivityRow key={item.id} item={item} />)}
+                    {visibleEvents.map((item, index) => (
+                      <div key={item.id}>
+                        {(index === 0 || activityDay(item.occurred_at) !== activityDay(visibleEvents[index - 1].occurred_at)) && <div className="relative bg-[var(--ois-module-card)] py-2 text-xs font-medium text-[color:var(--ois-ink-550)]">{activityDay(item.occurred_at)}</div>}
+                        <ActivityRow item={item} />
+                      </div>
+                    ))}
                   </div>
                 </div>
               ) : null}
@@ -271,7 +287,7 @@ function ActivityRow({ item }: { item: ActivityEvent }) {
   const tone = eventTone(item);
   const Icon = item.category === "device" ? getDeviceIconFromText(String(item.target?.name || item.metadata?.device_name || item.label || item.title)) : tone.Icon;
   const actionable = Boolean(item.action?.href);
-  const deviceSummary = item.category === "device"
+  const deviceSummary = item.category === "device" && item.source !== "device_events"
     ? runtimeActivitySummary(
         {
           name: item.target?.name || item.metadata?.device_name || item.title,
