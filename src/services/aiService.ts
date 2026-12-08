@@ -1,5 +1,6 @@
 // src/services/aiService.ts
 import API from "./api";
+import type { ConversationProgressEvent } from "./conversationProgress";
 import { oyiService, type OyiActiveWorkflow, type OyiAwareness } from "./oyiService";
 
 export type AiAction =
@@ -113,7 +114,7 @@ function normalize(resp: any): AiChatResponse {
 }
 
 export const aiService = {
-  async chat(message: string, context?: Record<string, any>): Promise<AiChatResponse> {
+  async chat(message: string, context?: Record<string, any>, onProgress?: (event: ConversationProgressEvent) => void): Promise<AiChatResponse> {
     try {
       const unified = await oyiService.chat({
         surface: (context?.surface as any) || "consumer",
@@ -152,10 +153,11 @@ export const aiService = {
         ...(context?.scope_mode_hint ? { scope_mode_hint: context.scope_mode_hint } : {}),
         context: { ...(context?.ois_context || context || {}), timezone: context?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || null },
         message,
-      });
+      }, onProgress);
       return normalize({ ...unified, reply: unified.reply || unified.message });
     } catch (err) {
       console.warn("aiService.chat error:", err);
+      if (onProgress) throw err;
       return {
         reply: "I couldn't reach Oyi right now.",
         intent: "error",
