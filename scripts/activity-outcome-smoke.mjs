@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import ts from "typescript";
+import vm from "node:vm";
+const source = fs.readFileSync("src/lib/consumerAwareness.ts","utf8");
+const compiled = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2021}}).outputText;
+const exports = {};
+vm.runInNewContext(compiled,{exports,require:()=>({activitySummary:()=>"",displayPrimaryState:()=>"",healthLabel:()=>"",originLabel:()=>""})});
+const interpret = (type,severity,status) => exports.awarenessFromRuntimeSignal({type,severity,metadata:{status,automation_name:"Morning routine"}});
+assert.match(interpret("automation.executed","critical","failed").title,/did not complete/);
+assert.match(interpret("automation.executed","critical").title,/needs attention/);
+assert.match(interpret("automation.executed","info","partial").title,/partially completed/);
+assert.match(interpret("automation.requested","info","pending").title,/pending/);
+assert.match(interpret("automation.updated","info").title,/unverified/);
+assert.match(interpret("automation.executed","success","completed").title,/ran successfully/);
+console.log("Activity automation outcome regression passed");
