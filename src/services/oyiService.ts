@@ -1,4 +1,5 @@
 import API from "./api";
+import { readConversationStream, type ConversationProgressEvent, type ConversationEnvelope } from "./conversationProgress";
 
 export type OyiSurface = "consumer" | "facility" | "office" | "watch" | "edge";
 export type OyiSeverity = "normal" | "info" | "attention" | "warning" | "critical";
@@ -277,8 +278,8 @@ export const oyiService = {
     return res.data as OyiAwareness & { ok?: boolean };
   },
 
-  async chat(input: OyiChatRequest) {
-    const res = await API.post("/oyi/runtime/conversation", {
+  async chat(input: OyiChatRequest, onProgress?: (event: ConversationProgressEvent) => void) {
+    const payload = {
       message: input.message,
       surface: input.surface,
       estate_id: input.context?.estate_id || input.estate_id || null,
@@ -316,11 +317,30 @@ export const oyiService = {
       intent_hint: input.intent_hint || null,
       operation_class_hint: input.operation_class_hint || null,
       scope_mode_hint: input.scope_mode_hint || null,
-    });
-    const runtime = res.data?.response || {};
+    };
+    let envelope: ConversationEnvelope;
+    if (onProgress && typeof ReadableStream !== "undefined" && typeof TextDecoder !== "undefined" && typeof fetch === "function") {
+      // Axios fetch adapter preserves existing auth, scope and request interceptors.
+      // Never retry a POST after dispatch, including on a disconnected stream.
+      const res = await API.post("/oyi/runtime/conversation", payload, {
+        adapter: "fetch", responseType: "stream", headers: { Accept: "application/x-ndjson" },
+      });
+      if (!res.data || typeof res.data.getReader !== "function") throw new Error("Conversation response unavailable");
+      if (String(res.headers["content-type"] || "").includes("application/x-ndjson")) {
+        envelope = await readConversationStream(res.data, onProgress);
+      } else {
+        // Compatibility with deployed backends returning JSON to this same request.
+        envelope = await new Response(res.data).json();
+      }
+    } else {
+      const res = await API.post("/oyi/runtime/conversation", payload);
+      envelope = res.data;
+    }
+    if (!envelope?.ok || !envelope.response) throw new Error("Conversation response unavailable");
+    const runtime = envelope.response;
     const activeWorkflow = normalizeOyiActiveWorkflow(runtime.active_workflow || runtime.execution?.workflow || runtime.execution);
     return {
-      ok: Boolean(res.data?.ok),
+      ok: Boolean(envelope.ok),
       message: runtime.message || runtime.reply || "",
       reply: runtime.reply || runtime.message || "",
       intent: runtime.intent,
