@@ -64,3 +64,6 @@ jobs:
 
       - name: Appearance activation regression
         run: node scripts/appearance-activation-smoke.mjs
+
+      - name: Activity automation outcome regression
+        run: node scripts/activity-outcome-smoke.mjs
