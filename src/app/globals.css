@@ -549,7 +549,8 @@ svg {
 .oyi-activity-entry[data-tone="danger"] { --activity-accent:var(--ois-semantic-danger); }
 .oyi-activity-marker { background:var(--activity-accent); }
 .oyi-activity-event-icon { color:var(--activity-accent); background:color-mix(in srgb,var(--activity-accent) 9%,transparent); }
-.oyi-activity-row { border:1px solid var(--ois-line-75); border-radius:12px; padding:8px 10px; background:transparent; box-shadow:none; }
-.oyi-activity-entry[data-tone="success"] .oyi-activity-row { background:color-mix(in srgb,var(--activity-accent) 4%,transparent); }
+.oyi-activity-row { border:0; border-bottom:1px solid var(--ois-line-75); border-radius:0; padding:8px 6px; min-height:44px; background:transparent; box-shadow:none; }
+.oyi-activity-entry:last-child .oyi-activity-row { border-bottom-color:transparent; }
+.oyi-activity-entry[data-tone="warning"] .oyi-activity-row, .oyi-activity-entry[data-tone="danger"] .oyi-activity-row { background:color-mix(in srgb,var(--activity-accent) 5%,transparent); border-radius:6px; }
 button.oyi-activity-row:hover { background:var(--ois-wash-50); }
 button.oyi-activity-row:focus-visible,.oyi-activity-filter:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:2px; }
