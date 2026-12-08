@@ -6,7 +6,10 @@ const source = fs.readFileSync("src/services/conversationProgress.ts","utf8");
 const compiled = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2021}}).outputText;
 const exports = {};
 vm.runInNewContext(compiled,{exports,TextDecoder});
-const {readConversationStream}=exports;
+const {readConversationStream,canonicalProgressLabel,conversationProgressLabels}=exports;
+assert.equal(typeof canonicalProgressLabel,"function");
+for(const [stage,label] of Object.entries(conversationProgressLabels)) assert.equal(canonicalProgressLabel(stage),label);
+for(const stage of [null,undefined,"unknown","constructor","__proto__"]) assert.equal(canonicalProgressLabel(stage),"Working on your request…");
 const encode=new TextEncoder();
 function stream(parts){return new ReadableStream({start(controller){for(const part of parts)controller.enqueue(encode.encode(part));controller.close()}})}
 const line=x=>JSON.stringify(x)+"\n";
@@ -23,5 +26,6 @@ assert.ok(service.includes("await new Response(res.data).json()"));
 const workspace=fs.readFileSync("src/app/components/OyiConversationWorkspace.tsx","utf8");
 assert.ok(workspace.includes("item.id === pendingId && item.pending"));
 assert.ok(workspace.includes("canonicalProgressLabel(event.stage)"));
+assert.ok(workspace.includes('import { canonicalProgressLabel } from "../../services/conversationProgress";'));
 assert.ok(workspace.includes('type: "turn.stage", turnId, stage: event.stage, sequence: event.sequence'));
 console.log("Consumer canonical progress stream regression passed");
