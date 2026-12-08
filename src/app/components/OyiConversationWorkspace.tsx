@@ -10,6 +10,7 @@ import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/li
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import UnreadBadge from "./UnreadBadge";
 import OyiTaskExpression from "./OyiTaskExpression";
+import { conversationProgressLabels } from "@/services/conversationProgress";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
 import { ConsumerDesktopRail } from "./ConsumerDesktopRail";
 import { consumerMoreModules } from "./ConsumerMoreMenu";
@@ -1094,6 +1095,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         workflow_id: workflowForTurn?.workflow_id || undefined,
         active_workflow: workflowForTurn || undefined,
         conversation_context: conversationContext,
+      }, (event) => {
+        setMessages(current => current.map(item => item.id === pendingId && item.pending ? { ...item, content: conversationProgressLabels[event.stage] } : item));
       });
       const nextThreadId = resp.thread_id || turnThreadId || null;
       const responseWorkflow = workflowFromChatResponse(resp);
@@ -1136,7 +1139,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       return content;
     } catch {
       dispatchInteraction({ type: "turn.failed", turnId, reason: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "network" });
-      const nextMessages = baseMessages.map((item) => item.id === pendingId ? { ...item, pending: false, state: "failed" as const, content: "Oyi could not respond right now." } : item);
+      const nextMessages = baseMessages.map((item) => item.id === pendingId ? { ...item, pending: false, state: "failed" as const, content: "I couldn’t confirm the outcome of this request. Check the conversation or relevant service before retrying." } : item);
       setMessages(nextMessages);
       persistConversation(nextMessages);
       if (options?.fromVoice) setVoiceStatus("Failed");
