@@ -22,5 +22,6 @@ assert.ok(service.includes('adapter: "fetch", responseType: "stream"'));
 assert.ok(service.includes("await new Response(res.data).json()"));
 const workspace=fs.readFileSync("src/app/components/OyiConversationWorkspace.tsx","utf8");
 assert.ok(workspace.includes("item.id === pendingId && item.pending"));
-assert.ok(workspace.includes("conversationProgressLabels[event.stage]"));
+assert.ok(workspace.includes("canonicalProgressLabel(event.stage)"));
+assert.ok(workspace.includes('type: "turn.stage", turnId, stage: event.stage, sequence: event.sequence'));
 console.log("Consumer canonical progress stream regression passed");
