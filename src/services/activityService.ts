@@ -230,12 +230,13 @@ function normalizeActivityItem(item: any): ActivityEvent {
   const originalTitle = humanizeActivityText(item.title || item.type || item.source, "Home activity");
   const registeredName = firstString(item.target?.name, item.metadata?.device_name);
   const preserveDeviceTitle = (item.category === "device" || category === "device") && !registeredName && typeof item.title === "string" && !/^device\b/i.test(item.title.trim()) && /^device\b/i.test(runtimeAwareness?.title || "");
+  const authoritativeTransition = item.source === "device_events" && item.category === "device" && Boolean(registeredName);
   const title = canonicalTruth?.title
     ? cleanRuntimeText(canonicalTruth.title, "Home activity")
-    : preserveDeviceTitle ? originalTitle : runtimeAwareness?.title || originalTitle;
+    : authoritativeTransition || preserveDeviceTitle ? originalTitle : runtimeAwareness?.title || originalTitle;
   const description = canonicalTruth?.body
     ? cleanRuntimeText(canonicalTruth.body, title)
-    : runtimeAwareness?.summary || humanizeActivityText(item.summary || item.description || title, "Home activity");
+    : authoritativeTransition ? humanizeActivityText(item.summary || item.description || title, "Home activity") : runtimeAwareness?.summary || humanizeActivityText(item.summary || item.description || title, "Home activity");
   const objectType = String(canonicalObject?.object_type || "").toLowerCase();
   const truthState = String(canonicalTruth?.truth_state || "").toLowerCase();
   const truthSeverity = String(canonicalTruth?.severity || "").toLowerCase();
