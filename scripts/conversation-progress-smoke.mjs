@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import ts from "typescript";
+import vm from "node:vm";
+const source = fs.readFileSync("src/services/conversationProgress.ts","utf8");
+const compiled = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2021}}).outputText;
+const exports = {};
+vm.runInNewContext(compiled,{exports,TextDecoder});
+const {readConversationStream}=exports;
+const encode=new TextEncoder();
+function stream(parts){return new ReadableStream({start(controller){for(const part of parts)controller.enqueue(encode.encode(part));controller.close()}})}
+const line=x=>JSON.stringify(x)+"\n";
+const seen=[];
+const result=await readConversationStream(stream(['{"type":"stage","stage":"understanding_', 'request","sequence":1}\n',line({type:"stage",stage:"executing_action",sequence:2}),line({type:"stage",stage:"response_prepared",sequence:1}),line({type:"stage",stage:"fake_success",sequence:3}),line({type:"response",ok:true,response:{message:"Done",execution:{status:"unobservable"}}})]),event=>seen.push(event));
+assert.equal(result.response.execution.status,"unobservable");
+assert.equal(JSON.stringify(seen),JSON.stringify([{stage:"understanding_request",sequence:1},{stage:"executing_action",sequence:2}]));
+await assert.rejects(readConversationStream(stream([line({type:"stage",stage:"executing_action",sequence:1})]),()=>{}),/without a final response/);
+await assert.rejects(readConversationStream(stream([line({type:"error",ok:false})]),()=>{}),/outcome unavailable/);
+await assert.rejects(readConversationStream(stream([line({type:"response",ok:true,response:{message:"x"}}),line({type:"stage",stage:"response_prepared",sequence:1})]),()=>{}),/Unexpected frame/);
+const service=fs.readFileSync("src/services/oyiService.ts","utf8");
+assert.ok(service.includes('adapter: "fetch", responseType: "stream"'));
+assert.ok(service.includes("await new Response(res.data).json()"));
+const workspace=fs.readFileSync("src/app/components/OyiConversationWorkspace.tsx","utf8");
+assert.ok(workspace.includes("item.id === pendingId && item.pending"));
+assert.ok(workspace.includes("conversationProgressLabels[event.stage]"));
+console.log("Consumer canonical progress stream regression passed");
