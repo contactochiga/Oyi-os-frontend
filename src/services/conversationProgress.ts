@@ -12,6 +12,14 @@ export const conversationProgressLabels = {
   response_prepared: "Preparing your response…",
 } as const;
 export type ConversationProgressStage = keyof typeof conversationProgressLabels;
+
+// Keep the presentation adapter independent of package barrel resolution.
+// Unknown or older runtime stages may never imply an action outcome.
+export function canonicalProgressLabel(stage: string | null | undefined): string {
+  return stage && Object.prototype.hasOwnProperty.call(conversationProgressLabels, stage)
+    ? conversationProgressLabels[stage as ConversationProgressStage]
+    : "Working on your request…";
+}
 export type ConversationProgressEvent = { stage: ConversationProgressStage; sequence: number };
 export type ConversationEnvelope = { ok: boolean; response: Record<string, any> };
 
