@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowUp, Check, Clock3, Copy, History, Mic, Plus, Search, Square, ThumbsUp, Volume2, X } from "lucide-react";
 
 import LayoutWrapper from "@/app/components/LayoutWrapper";
+import ConversationCommunityPost from "@/app/components/community/ConversationCommunityPost";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import { aiService, type AiChatResponse } from "@/services/aiService";
@@ -444,12 +445,13 @@ function ConversationTable({ card }: { card: Record<string, any> }) {
   );
 }
 
-function StructuredCards({ cards, onTarget }: { cards?: Array<Record<string, any>>; onTarget: (target: OyiTarget | null | undefined) => boolean }) {
+function StructuredCards({ cards, onTarget, estateId }: { cards?: Array<Record<string, any>>; onTarget: (target: OyiTarget | null | undefined) => boolean; estateId: string | null }) {
   const visibleCards = (cards || []).filter((card) => !["capability", "capability_registry"].includes(String(card?.type || "")));
   if (!visibleCards.length) return null;
   return (
     <div className="mt-3 space-y-2">
       {visibleCards.slice(0, 3).map((card, index) => {
+        if(card.type === "community_post") return <ConversationCommunityPost key={`${estateId}:${card.post_id}:${index}`} card={card} estateId={estateId}/>;
         const items = Array.isArray(card.items) ? card.items : [];
         const isTable = String(card.type || "") === "table";
         return (
@@ -1406,7 +1408,7 @@ function OyiAiCommandCenterContent() {
                       {!message.pending && message.role === "assistant" ? (
                         <>
                           {shouldRenderSupport(message.display_mode) ? <>
-                            <StructuredCards cards={message.cards} onTarget={openTarget} />
+                            <StructuredCards cards={message.cards} onTarget={openTarget} estateId={activeContext.estate_id || null} />
                             <OperatingStatus execution={message.execution} />
                             <ReviewCard workflow={message.execution?.workflow as Record<string, any> | undefined} />
                             <ActionLifecycleCard execution={message.execution} />
