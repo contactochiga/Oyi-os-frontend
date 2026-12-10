@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Check, CircleDashed, Clock3, Copy, History, Menu, Plus, Search, ThumbsUp, UserRound, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench, LayoutGrid, ShieldCheck, Users, Ellipsis } from "lucide-react";
+import { Check, CircleDashed, Clock3, Copy, History, Menu, Plus, Search, ThumbsUp, UserRound, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench, LayoutGrid, ShieldCheck, Users, Ellipsis, ChevronUp } from "lucide-react";
 
 import useAuth from "@/hooks/useAuth";
 import { useSystemPreferences } from "@/store/useSystemPreferences";
@@ -714,8 +714,11 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const activeContext = useActiveContext();
   const notificationScope = contextScopeKey({ userId: user?.id || null, estateId: activeContext.estate_id, homeId: activeContext.home_id });
   const unreadNotifications = useNotificationStore((state) => state.scopeKey === notificationScope ? state.unreadCount : 0);
+  const scopedNotifications=useNotificationStore(state=>state.scopeKey===notificationScope?state.items:null);
+  const usageScopeKey=user?.id&&activeContext.home_id&&activeContext.estate_id?`${USAGE_KEY}:${notificationScope}`:null;
   const clearActiveIntelligenceContext = useActiveIntelligenceContextStore((state) => state.clearContext);
   const [input, setInput] = useState("");
+  const [conversationExpanded,setConversationExpanded]=useState(false);
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [usage, setUsage] = useState<Record<string, number>>({});
@@ -881,9 +884,20 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       .map(([label]) => byLabel.get(label))
       .filter(Boolean) as Suggestion[];
     const contextual = contextualSuggestions(moduleContext, searchParams.get("starter"));
-    const filled = [...contextual, ...ranked, ...seeds.filter((item) => !ranked.some((rankedItem) => rankedItem.label === item.label) && !contextual.some((ctx) => ctx.label === item.label))];
+    const activity:Suggestion[]=[];
+    if(activeContext.ready&&!activeContext.switching&&user?.id&&activeContext.home_id&&activeContext.estate_id){
+      const unread=(scopedNotifications||[]).filter(n=>String(n.status)!=="read");
+      const kinds=unread.map(n=>String(n.type||"").toLowerCase()).join(" ");
+      if(/maintenance/.test(kinds))activity.push({label:"Check maintenance updates",prompt:"Show my current maintenance requests",tone:"amber"});
+      if(/automation|scene/.test(kinds))activity.push({label:"Review recent automation activity",prompt:"Show recent automation activity",tone:"blue"});
+      if(/visitor|access/.test(kinds))activity.push({label:"Review visitor activity",prompt:"Show my recent visitor activity",tone:"green"});
+      if(/community|announcement/.test(kinds))activity.push({label:"Read community updates",prompt:"Show the latest community posts",tone:"green"});
+      if(/wallet|payment/.test(kinds))activity.push({label:"Review wallet activity",prompt:"Show recent wallet transactions",tone:"violet"});
+      if(unread.length)activity.push({label:"Review unread updates",prompt:"What notifications need my attention?",tone:"blue"});
+    }
+    const filled = Array.from(new Map([...contextual,...activity,...ranked,...seeds].map(item=>[item.label,item])).values());
     return filled.slice(0, 5);
-  }, [moduleContext, searchParams, surfaceAdapter, usage]);
+  }, [moduleContext, searchParams, surfaceAdapter, usage, scopedNotifications, activeContext.ready, activeContext.switching, activeContext.home_id, activeContext.estate_id, user?.id]);
 
   const chatMode = messages.length > 0;
   const canonicalActiveThreadId = activeConversation.threadId || backendThreadId || searchParams.get("threadId");
@@ -903,9 +917,9 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   }, [messages]);
 
   useEffect(() => {
-    setUsage(loadJson<Record<string, number>>(USAGE_KEY, {}));
+    setUsage(usageScopeKey?loadJson<Record<string, number>>(usageScopeKey, {}):{});
     setHelpfulResponses(loadJson<Record<string, boolean>>(FEEDBACK_KEY, {}));
-  }, []);
+  }, [usageScopeKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1060,7 +1074,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     if (!label) return;
     setUsage((current) => {
       const next = { ...current, [label]: (current[label] || 0) + 1 };
-      saveJson(USAGE_KEY, next);
+      if(usageScopeKey)saveJson(usageScopeKey, next);
       return next;
     });
   }
@@ -1069,6 +1083,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     const command = (text ?? input).trim();
     if (!command || busy || turnSendingRef.current || (embedded && (!user?.id || !activeContext.ready || activeContext.switching || !activeContext.home_id || !activeContext.estate_id))) return;
     turnSendingRef.current = true;
+    if(embedded)setConversationExpanded(true);
     if (!options?.preserveDraft) liveSessionRef.current?.mute("Microphone muted while you use the message composer.");
 
     const pendingId = createId();
@@ -1619,8 +1634,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
           onSendVoice={() => finishVoiceCapture("send")}
           onCancelVoice={() => { stopVoiceCapture(); setTranscript(""); setAudioLevels([]); }}
         />);
-  if (embedded) return <section className="oyi-embedded-conversation" aria-label="Oyi contextual conversation">
-    {messages.length || voiceError || targetError || !interaction.online ? <div className="oyi-embedded-replies" aria-live="polite">{!interaction.online ? <OyiNotice tone="offline">Reconnect to send a message.</OyiNotice> : null}{voiceError ? <OyiNotice tone="warning">{voiceError}</OyiNotice> : null}{targetError ? <OyiNotice tone="warning">{targetError}</OyiNotice> : null}{messages.map(renderMessage)}<div ref={bottomRef}/></div> : null}
+  if (embedded) return <section className="oyi-embedded-conversation" aria-label="Oyi contextual conversation" data-expanded={conversationExpanded}>\n    <div className="flex justify-end px-2"><button type="button" aria-expanded={conversationExpanded} aria-label={conversationExpanded?"Minimize Oyi conversation":"Expand Oyi conversation"} onClick={()=>setConversationExpanded(v=>!v)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[color:var(--ois-ink-550)]">{conversationExpanded?"Minimize":"Expand"}{conversationExpanded?<ChevronDown size={14}/>:<ChevronUp size={14}/>}</button></div>
+    {conversationExpanded && (messages.length || voiceError || targetError || !interaction.online) ? <div className="oyi-embedded-replies" aria-live="polite">{!interaction.online ? <OyiNotice tone="offline">Reconnect to send a message.</OyiNotice> : null}{voiceError ? <OyiNotice tone="warning">{voiceError}</OyiNotice> : null}{targetError ? <OyiNotice tone="warning">{targetError}</OyiNotice> : null}{messages.map(renderMessage)}<div ref={bottomRef}/></div> : null}
     {liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={endLiveVoice} onResume={() => { if (navigator.onLine && !controlsBusy) liveSessionRef.current?.resume(); }} /> : null}
     {sharedComposer}
   </section>;
