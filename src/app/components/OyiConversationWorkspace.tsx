@@ -106,7 +106,7 @@ function navigationRouteFromResponse(resp: AiChatResponse) {
   return null;
 }
 
-type Suggestion = { label: string; prompt?: string; href?: string; tone?: "blue" | "green" | "amber" | "violet" };
+type Suggestion = { id?: string; expires_at?: string; label: string; prompt?: string; href?: string; tone?: "blue" | "green" | "amber" | "violet" };
 type VoiceMode = "idle" | "recording" | "conversation";
 type VoiceStatus = "Listening" | "Working" | "Speaking" | "Done" | "Failed";
 type Conversation = {
@@ -924,8 +924,9 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       if(/wallet|payment/.test(kinds))activity.push({label:"Review wallet activity",prompt:"Show recent wallet transactions",tone:"violet"});
       if(unread.length)activity.push({label:"Review unread updates",prompt:"What notifications need my attention?",tone:"blue"});
     }
-    const candidates = homeSuggestionScope ? [...contextual,...currentHomeSuggestions,...ranked,...seeds] : [...contextual,...activity,...ranked,...seeds];
-    const filled = Array.from(new Map(candidates.slice().reverse().map(item=>[item.label,item])).values()).reverse();
+    const candidates = homeSuggestionScope ? [...currentHomeSuggestions,...contextual,...ranked,...seeds] : [...contextual,...activity,...ranked,...seeds];
+    const seenLabels=new Set<string>(),seenPrompts=new Set<string>();
+    const filled=candidates.filter(item=>{const label=item.label.trim().toLowerCase(),prompt=(item.prompt||item.href||item.label).trim().toLowerCase();if(seenLabels.has(label)||seenPrompts.has(prompt))return false;seenLabels.add(label);seenPrompts.add(prompt);return true;});
     return filled.slice(0, 5);
   }, [moduleContext, searchParams, surfaceAdapter, usage, scopedNotifications, activeContext.ready, activeContext.switching, activeContext.home_id, activeContext.estate_id, user?.id, homeSuggestionScope, currentHomeSuggestions]);
 
@@ -1226,8 +1227,10 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   }
 
   function submitSuggestion(item: Suggestion) {
-    const candidate=homeSuggestions.items.find(x=>x.label===item.label&&x.prompt===item.prompt);
-    if(candidate&&(homeSuggestions.scope!==homeSuggestionScopeRef.current||Date.parse(candidate.expires_at)<=Date.now()))return;
+    if(item.id&&item.expires_at){
+      const candidate=homeSuggestions.items.find(x=>x.id===item.id&&x.prompt===item.prompt);
+      if(!candidate||!homeSuggestionScopeRef.current||homeSuggestions.scope!==homeSuggestionScopeRef.current||!(Date.parse(item.expires_at)>Date.now())||!(Date.parse(candidate.expires_at)>Date.now()))return;
+    }
     remember(item.label);
     if (item.href) {
       router.push(item.href);
@@ -1736,7 +1739,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
             <div ref={bottomRef} aria-hidden="true" />
           </div>
         </>}
-        suggestions={!chatMode && !recording && !liveOpen && !restoringThreadId ? <OyiSuggestions items={normalizeOyiSuggestions(suggestions.slice(0, 3), { source: "seed" })} renderIcon={desktop ? (item) => { const label = item.label.toLowerCase(); const Icon = /device|light|climate|tv|switch/.test(label) ? Lightbulb : /happening|status|activity/.test(label) ? Activity : /wallet|pay|balance/.test(label) ? Wallet : /visitor|guest|access/.test(label) ? DoorOpen : /maintenance|repair/.test(label) ? Wrench : Building2; return <Icon size={16} />; } : undefined} onSelect={(item) => { if (!controlsBusy && interaction.online) submitSuggestion({ label: item.label, prompt: item.prompt || undefined, href: item.href || undefined }); }} /> : null}
+        suggestions={!chatMode && !recording && !liveOpen && !restoringThreadId ? <OyiSuggestions items={normalizeOyiSuggestions(suggestions.slice(0, 3), { source: "seed" })} renderIcon={desktop ? (item) => { const label = item.label.toLowerCase(); const Icon = /device|light|climate|tv|switch/.test(label) ? Lightbulb : /happening|status|activity/.test(label) ? Activity : /wallet|pay|balance/.test(label) ? Wallet : /visitor|guest|access/.test(label) ? DoorOpen : /maintenance|repair/.test(label) ? Wrench : Building2; return <Icon size={16} />; } : undefined} onSelect={(item) => { if (!controlsBusy && interaction.online) { const original=suggestions.slice(0,3).find(x=>x.label===item.label&&x.prompt===(item.prompt||undefined)); if(original)submitSuggestion(original); } }} /> : null}
         voiceHub={liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={endLiveVoice} onResume={() => { if (navigator.onLine && !controlsBusy) liveSessionRef.current?.resume(); }} /> : null}
         composer={sharedComposer}
       />
