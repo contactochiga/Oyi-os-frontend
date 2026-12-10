@@ -38,6 +38,35 @@ export default function ConversationCommunityPost({card,estateId}:{card:Record<s
   communityService.listComments(postId).then(rows=>{if(!cancelled&&scopeRef.current===scope)setComments(rows);}).catch(()=>{if(!cancelled&&scopeRef.current===scope)setError("Discussion unavailable. Close and reopen to retry.");}).finally(()=>{if(!cancelled)setLoadingComments(false);});
   return()=>{cancelled=true;};
  },[scope,Boolean(current),expanded,postId]);
+ // Refresh on return to the tab and after a confirmed mutation on another
+ // mounted Community card. Never reuse a response across an account/home switch.
+ useEffect(()=>{
+  if(!scope||!current)return;
+  let cancelled=false,refreshing=false;
+  const refresh=async()=>{
+   if(cancelled||refreshing||mutation.current||document.visibilityState!=="visible"||scopeRef.current!==scope)return;
+   refreshing=true;
+   try{
+    const p=await communityService.getPost(postId);
+    if(cancelled||mutation.current||scopeRef.current!==scope)return;
+    if(p?.id!==postId||p.estate_id!==estateId){setVerified(null);setError("Post access could not be verified.");return;}
+    setVerified({scope,post:p});
+    if(expanded){
+     const rows=await communityService.listComments(postId);
+     if(!cancelled&&!mutation.current&&scopeRef.current===scope)setComments(rows);
+    }
+   }catch{if(!cancelled&&scopeRef.current===scope)setError("Community refresh unavailable. Reopen the post to retry.");}
+   finally{refreshing=false;}
+  };
+  const onChange=(event:Event)=>{
+   const detail=(event as CustomEvent).detail;
+   if(detail?.postId===postId)void refresh();
+  };
+  window.addEventListener("focus",refresh);
+  document.addEventListener("visibilitychange",refresh);
+  window.addEventListener("oyi:community-interaction",onChange);
+  return()=>{cancelled=true;window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);window.removeEventListener("oyi:community-interaction",onChange);};
+ },[scope,Boolean(current),expanded,postId,estateId]);
  const canWrite=Boolean(allowed&&current&&canUseCommunityWrite(user));
  async function refreshPost(expected:string){
   const p=await communityService.getPost(postId);

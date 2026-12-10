@@ -212,6 +212,7 @@ export const communityService = {
         `/community/post/${encodeURIComponent(postId)}/comment`,
         payload
       );
+      if (typeof window !== "undefined" && res.data && !res.data.error && !res.data.fallback) window.dispatchEvent(new CustomEvent("oyi:community-interaction", { detail: { postId } }));
       return res.data as CommunityComment;
     } catch (err: any) {
       return { error: pickError(err, "Failed to create comment") } as any;
@@ -225,6 +226,7 @@ export const communityService = {
         `/community/post/${encodeURIComponent(postId)}/react`,
         { type }
       );
+      if (typeof window !== "undefined" && res.data && !res.data.error && !res.data.fallback) window.dispatchEvent(new CustomEvent("oyi:community-interaction", { detail: { postId } }));
       return res.data;
     } catch (err: any) {
       return { error: pickError(err, "Failed to react") } as any;
