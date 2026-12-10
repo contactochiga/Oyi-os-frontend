@@ -221,7 +221,6 @@ export default function CommunityPage() {
   const scopeKey=JSON.stringify([user?.id,estateId,activeContext.home_id,activeContext.contextKey]);
 
   const [tab, setTab] = useState<TabKey>("all");
-  const [composeOpen,setComposeOpen]=useState(false);
   const scopeRef=useRef(scopeKey);
   scopeRef.current=scopeKey;
   const [items, setItems] = useState<CommunityPost[]>([]);
@@ -282,7 +281,7 @@ export default function CommunityPage() {
     setItems([]);
     setComments({});
     setOpenPost(null);
-    setComposeOpen(false);setDraft("");setAttachments([]);setUploadFailed(false);setCommentDrafts({});setLiveComposerOpen(false);setBusyPost({});
+    setDraft("");setAttachments([]);setUploadFailed(false);setCommentDrafts({});setLiveComposerOpen(false);setBusyPost({});
     setErr(null);
   }, [scopeKey,contextReady]);
 
@@ -307,7 +306,7 @@ export default function CommunityPage() {
   }, [contextReady, activeContext.contextKey]);
 
   const decorated = useMemo(() => items.map((post: any) => ({ post, tab: categoryFor(post), parsed: parseBody(post), author: authorName(post, user), official: officialIdentity(post), id: pickPostId(post) })).sort((a, b) => {
-    return new Date(b.post?.created_at || 0).getTime() - new Date(a.post?.created_at || 0).getTime();
+    return new Date(b.post?.scheduled_at || b.post?.created_at || 0).getTime() - new Date(a.post?.scheduled_at || a.post?.created_at || 0).getTime();
   }), [items, user]);
   const filtered = tab === "all" ? decorated : decorated.filter((item) => item.tab === tab || (tab==="announcements"&&item.tab==="urgent") || (tab==="media"&&item.parsed.attachments.length>0));
   const unreadCounts = TABS.reduce<Partial<Record<TabKey,number>>>((acc,item)=>{if(item.key!=="all"&&item.key!=="neighbours")acc[item.key]=decorated.filter(p=>!isPostRead(p.post)&&(p.tab===item.key||(item.key==="announcements"&&p.tab==="urgent")||(item.key==="media"&&p.parsed.attachments.length>0))).length;return acc;},{});
@@ -366,7 +365,7 @@ export default function CommunityPage() {
       if(String(res?.estate_id||"")!==estateId)throw new Error("Post scope could not be verified");
       if(attachments.some(a=>!mediaFromPost(res).some(m=>m.url===a.url)))throw new Error("Post saved without all attachments. Check the saved post before retrying.");
       setItems((prev) => [res as CommunityPost, ...prev]);
-      setComposeOpen(false);
+      
       setDraft("");
       setAttachments([]);
       await load(true);
@@ -461,14 +460,13 @@ export default function CommunityPage() {
     <div className="oyi-security-shell"><ConsumerShell title="Community" subtitle={subtitle} strip={strip} hideStrip onRefresh={()=>load()} refreshDisabled={loading||posting||uploading}>
       <div className="oyi-living-page mx-auto w-full max-w-[760px] space-y-4 pb-8 lg:max-w-[860px]">
       <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{tab==="all"?"Your community":TABS.find(item=>item.key===tab)?.label}</h1><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">Stay connected with {estateName}.</p></div>
-            {canPost && ["all","discussions","questions","media"].includes(tab) && !composeOpen?<button type="button" onClick={()=>setComposeOpen(true)} className="rounded-lg border border-sky-300/30 bg-sky-900/40 px-4 py-2 text-sm">+ Create post</button>:null}
             {tab==="live"&&canBroadcast?<button type="button" onClick={()=>setLiveComposerOpen(true)} className="rounded-lg border border-[var(--ois-line-150)] px-4 py-2 text-sm">Start live broadcast</button>:null}
-            {canPost && composeOpen && ["all","discussions","questions","media"].includes(tab) ? (
-              <section className="rounded-[21px] border border-[var(--ois-line-75)] bg-[var(--ois-wash-30)] p-3 shadow-[0_14px_42px_rgba(0,0,0,0.22)] backdrop-blur-xl">
+            {canPost && ["all","discussions","questions","media"].includes(tab) ? (
+              <section className="rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-25)] p-3">
                 <textarea
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
-                  placeholder={`Share a quiet update with ${estateName}...`}
+                  placeholder={`Share an update with ${estateName}...`}
                   rows={2}
                   className="w-full resize-none bg-transparent px-0.5 py-1 text-[14px] leading-6 text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-380)]"
                 />
@@ -493,9 +491,9 @@ export default function CommunityPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     {draft.trim() || attachments.length ? (
-                      <button type="button" onClick={() => { setDraft(""); setAttachments([]); setUploadFailed(false); setComposeOpen(false); }} className="rounded-full px-3 py-2 text-[12px] text-[color:var(--ois-ink-500)]">Clear</button>
+                      <button type="button" onClick={() => { setDraft(""); setAttachments([]); setUploadFailed(false);  }} className="rounded-full px-3 py-2 text-[12px] text-[color:var(--ois-ink-500)]">Clear</button>
                     ) : null}
-                    <button type="button" onClick={createPost} disabled={posting || uploading || uploadFailed || (!draft.trim() && !attachments.length)} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-black disabled:opacity-50">
+                    <button type="button" onClick={createPost} disabled={posting || uploading || uploadFailed || (!draft.trim() && !attachments.length)} className="inline-flex items-center gap-2 rounded-full bg-[var(--ois-module-card-raised)] border border-[var(--ois-line-150)] px-4 py-2 text-[13px] font-semibold text-[color:var(--ois-foreground)] disabled:opacity-50">
                       {posting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                       Post
                     </button>
@@ -550,7 +548,7 @@ export default function CommunityPage() {
 
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
-    <div className="rounded-[20px] border border-[var(--ois-line-65)] bg-[var(--ois-wash-30)] px-4 py-5 text-center shadow-[0_18px_60px_rgba(0,0,0,0.25)] backdrop-blur-xl">
+    <div className="rounded-lg border border-[var(--ois-line-65)] bg-[var(--ois-wash-25)] px-4 py-5 text-center">
       <div className="mx-auto grid h-9 w-9 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-[color:var(--ois-semantic-info)]"><Bell className="h-4 w-4" /></div>
       <div className="mt-2.5 text-[14px] font-semibold text-[color:var(--ois-foreground)]">{title}</div>
       <div className="mt-1 whitespace-pre-line text-[11px] leading-5 text-[color:var(--ois-ink-450)]">{body}</div>
@@ -600,7 +598,7 @@ function CommunityCard({ data, featured, open, comments, commentDraft, onComment
   const attachments = Array.isArray(parsed.attachments) ? parsed.attachments : [];
 
   return (
-    <article className={cn("rounded-[24px] border bg-[var(--ois-wash-35)] p-4 shadow-[0_16px_48px_rgba(0,0,0,0.24)] backdrop-blur-xl", featured || isOfficial ? "border-sky-300/18" : "border-[var(--ois-line-75)]") }>
+    <article className="border-b border-[var(--ois-line-100)] px-1 py-4">
       <div className="flex items-start gap-3">
         {isOfficial ? <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-[color:var(--ois-semantic-info)]"><Icon className="h-4 w-4"/></div> : <OyiUserAvatar name={author} url={authorAvatar} className="h-11 w-11"/>}
         <div className="min-w-0 flex-1">
@@ -621,7 +619,7 @@ function CommunityCard({ data, featured, open, comments, commentDraft, onComment
       {body && body !== title ? <p className="mt-3 whitespace-pre-line text-[13.5px] leading-6 text-[color:var(--ois-ink-680)]">{body}</p> : null}
 
       {attachments.length ? (
-        <div className={cn("mx-[-16px] mt-4 grid overflow-hidden border-y border-[var(--ois-line-80)] bg-black/30", attachments.length === 1 ? "grid-cols-1" : "grid-cols-2 gap-px")}>
+        <div className={cn("mt-3 grid overflow-hidden rounded-lg border border-[var(--ois-line-80)] bg-[var(--ois-wash-25)]", attachments.length === 1 ? "grid-cols-1" : "grid-cols-2 gap-px")}>
           {attachments.slice(0, 4).map((item: PostAttachment, index: number) => item.type === "video" ? (
             <div key={item.id} className="relative">
               <CommunityAttachment postId={id} index={index} type="video" name={item.name} className={cn("w-full bg-black object-cover", attachments.length === 1 ? "max-h-[390px] min-h-[230px]" : "h-40", index === 0 && attachments.length === 3 && "row-span-2 h-full")} />
@@ -645,11 +643,11 @@ function CommunityCard({ data, featured, open, comments, commentDraft, onComment
       </div>
 
       {open ? (
-        <div className="mt-3 rounded-[18px] border border-[var(--ois-line-70)] bg-black/20 p-3">
+        <div className="mt-3 rounded-lg border border-[var(--ois-line-70)] bg-[var(--ois-wash-25)] p-3">
           {comments.length ? <div className="mb-3 max-h-48 space-y-2 overflow-auto pr-1">{comments.map((comment: any) => <div key={String(comment.id)} className="rounded-[15px] bg-[var(--ois-wash-35)] px-3 py-2.5"><div className="text-[11px] font-medium text-[color:var(--ois-ink-760)]">{comment.author_name || "Resident"}</div><div className="mt-1 text-[12px] leading-5 text-[color:var(--ois-ink-600)]">{comment.content}</div></div>)}</div> : <div className="mb-3 text-[12px] text-[color:var(--ois-ink-400)]">No comments yet.</div>}
           <div className="flex items-center gap-2">
             <input disabled={!canWrite} value={commentDraft} onChange={(event) => onCommentDraft(event.target.value)} placeholder="Write a calm reply..." className="h-9 min-w-0 flex-1 rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)] px-3.5 text-[12px] text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-320)]" />
-            <button type="button" onClick={onSendComment} disabled={!canWrite || busy || !commentDraft.trim()} className="grid h-9 w-9 place-items-center rounded-full bg-white text-black disabled:opacity-50"><Send className="h-4 w-4" /></button>
+            <button type="button" onClick={onSendComment} disabled={!canWrite || busy || !commentDraft.trim()} className="grid h-9 w-9 place-items-center rounded-full bg-[var(--ois-module-card-raised)] text-[color:var(--ois-foreground)] disabled:opacity-50"><Send className="h-4 w-4" /></button>
           </div>
         </div>
       ) : null}
