@@ -273,6 +273,10 @@ export function isActiveOyiWorkflow(value: unknown): value is OyiActiveWorkflow 
 }
 
 export const oyiService = {
+  async homeSuggestions(input: {estate_id:string;home_id:string}) {
+    const res=await API.get("/oyi/home/suggestions",{params:{surface:"consumer",...input}});
+    return res.data as {ok:boolean;scope?:{actor_id:string;estate_id:string;home_id:string};status?:"available"|"partial"|"unavailable";suggestions?:Array<{id:string;domain:string;label:string;prompt:string;urgency:string;expires_at:string}>};
+  },
   async awareness(input: { surface?: OyiSurface; estate_id?: string | null; home_id?: string | null; context?: OisContext | null }) {
     const res = await API.get("/oyi/awareness", { params: { surface: input.surface, estate_id: input.context?.estate_id || input.estate_id, home_id: input.context?.home_id || input.home_id } });
     return res.data as OyiAwareness & { ok?: boolean };
