@@ -19,7 +19,6 @@ export const CONSUMER_STARTER_SEEDS: ConsumerSuggestionSeed[] = [
   { label: "Pending visitors", prompt: "Show pending visitors", tone: "green" },
   { label: "Wallet balance", prompt: "Show wallet balance", tone: "violet" },
   { label: "Home summary", prompt: "Generate today’s home summary", tone: "blue" },
-  { label: "Turn off living room light", prompt: "Turn off living room light", tone: "amber" },
   { label: "Scenes", href: "/scenes", tone: "violet" },
 ];
 
