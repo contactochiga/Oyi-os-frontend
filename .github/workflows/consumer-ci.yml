@@ -70,3 +70,6 @@ jobs:
 
       - name: Canonical conversation progress regression
         run: node scripts/conversation-progress-smoke.mjs
+
+      - name: Intelligent Home suggestion acceptance regression
+        run: node scripts/home-suggestion-acceptance-smoke.mjs
