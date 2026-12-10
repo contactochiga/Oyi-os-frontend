@@ -876,6 +876,35 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     voiceEntry: true,
   }), [activeContext.home?.name, context.estate_id, context.home_id, context.operational_object, user]);
 
+  const homeSuggestionScope = !embedded && ["ai","home"].includes(moduleContext) && activeContext.ready && !activeContext.switching && user?.id && activeContext.estate_id && activeContext.home_id
+    ? JSON.stringify([user.id,activeContext.estate_id,activeContext.home_id]) : "";
+  const homeSuggestionScopeRef = useRef(homeSuggestionScope);
+  homeSuggestionScopeRef.current = homeSuggestionScope;
+  const [homeSuggestions,setHomeSuggestions] = useState<{scope:string;items:Array<Suggestion & {id:string;expires_at:string}>}>({scope:"",items:[]});
+  const [suggestionClock,setSuggestionClock] = useState(()=>Date.now());
+  useEffect(()=>{
+    if(!homeSuggestionScope)return;
+    let cancelled=false,loading=false;
+    const [actorId,estateId,homeId]=JSON.parse(homeSuggestionScope) as string[];
+    const refresh=async()=>{
+      if(cancelled||loading||document.visibilityState!=="visible")return;
+      loading=true;
+      try{
+        const result=await oyiService.homeSuggestions({estate_id:estateId,home_id:homeId});
+        if(cancelled||homeSuggestionScopeRef.current!==homeSuggestionScope)return;
+        const valid=result.ok&&result.scope?.actor_id===actorId&&result.scope.estate_id===estateId&&result.scope.home_id===homeId;
+        setHomeSuggestions({scope:homeSuggestionScope,items:valid?(result.suggestions||[]).filter(item=>typeof item.id==="string"&&typeof item.label==="string"&&typeof item.prompt==="string"&&Date.parse(item.expires_at)>Date.now()).slice(0,3).map(item=>({id:item.id,label:item.label,prompt:item.prompt,expires_at:item.expires_at,tone:item.urgency==="urgent"||item.urgency==="act"?"amber":"blue"})):[]});
+      }catch{
+        if(!cancelled&&homeSuggestionScopeRef.current===homeSuggestionScope)setHomeSuggestions({scope:homeSuggestionScope,items:[]});
+      }finally{loading=false;}
+    };
+    void refresh();
+    const timer=window.setInterval(refresh,30_000);
+    const clock=window.setInterval(()=>setSuggestionClock(Date.now()),1_000);
+    window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);
+    return()=>{cancelled=true;window.clearInterval(timer);window.clearInterval(clock);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh)};
+  },[homeSuggestionScope]);
+  const currentHomeSuggestions=homeSuggestionScope&&homeSuggestions.scope===homeSuggestionScope?homeSuggestions.items.filter(item=>Date.parse(item.expires_at)>suggestionClock):[];
   const suggestions = useMemo(() => {
     const seeds = surfaceAdapter.starterSeeds() as Suggestion[];
     const byLabel = new Map(seeds.map((item) => [item.label, item]));
@@ -895,9 +924,10 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       if(/wallet|payment/.test(kinds))activity.push({label:"Review wallet activity",prompt:"Show recent wallet transactions",tone:"violet"});
       if(unread.length)activity.push({label:"Review unread updates",prompt:"What notifications need my attention?",tone:"blue"});
     }
-    const filled = Array.from(new Map([...contextual,...activity,...ranked,...seeds].map(item=>[item.label,item])).values());
+    const candidates = homeSuggestionScope ? [...contextual,...currentHomeSuggestions,...ranked,...seeds] : [...contextual,...activity,...ranked,...seeds];
+    const filled = Array.from(new Map(candidates.slice().reverse().map(item=>[item.label,item])).values()).reverse();
     return filled.slice(0, 5);
-  }, [moduleContext, searchParams, surfaceAdapter, usage, scopedNotifications, activeContext.ready, activeContext.switching, activeContext.home_id, activeContext.estate_id, user?.id]);
+  }, [moduleContext, searchParams, surfaceAdapter, usage, scopedNotifications, activeContext.ready, activeContext.switching, activeContext.home_id, activeContext.estate_id, user?.id, homeSuggestionScope, currentHomeSuggestions]);
 
   const chatMode = messages.length > 0;
   const canonicalActiveThreadId = activeConversation.threadId || backendThreadId || searchParams.get("threadId");
@@ -1196,6 +1226,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   }
 
   function submitSuggestion(item: Suggestion) {
+    const candidate=homeSuggestions.items.find(x=>x.label===item.label&&x.prompt===item.prompt);
+    if(candidate&&(homeSuggestions.scope!==homeSuggestionScopeRef.current||Date.parse(candidate.expires_at)<=Date.now()))return;
     remember(item.label);
     if (item.href) {
       router.push(item.href);
