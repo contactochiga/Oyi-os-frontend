@@ -231,6 +231,7 @@ export default function CommunityPage() {
   const [attachments, setAttachments] = useState<PostAttachment[]>([]);
   const [posting, setPosting] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadFailed,setUploadFailed]=useState(false);
   const [liveComposerOpen, setLiveComposerOpen] = useState(false);
   const [openPost, setOpenPost] = useState<string | null>(null);
   const [comments, setComments] = useState<Record<string, CommunityComment[]>>({});
@@ -281,7 +282,7 @@ export default function CommunityPage() {
     setItems([]);
     setComments({});
     setOpenPost(null);
-    setComposeOpen(false);setDraft("");setAttachments([]);setCommentDrafts({});setLiveComposerOpen(false);setBusyPost({});
+    setComposeOpen(false);setDraft("");setAttachments([]);setUploadFailed(false);setCommentDrafts({});setLiveComposerOpen(false);setBusyPost({});
     setErr(null);
   }, [scopeKey,contextReady]);
 
@@ -306,13 +307,10 @@ export default function CommunityPage() {
   }, [contextReady, activeContext.contextKey]);
 
   const decorated = useMemo(() => items.map((post: any) => ({ post, tab: categoryFor(post), parsed: parseBody(post), author: authorName(post, user), official: officialIdentity(post), id: pickPostId(post) })).sort((a, b) => {
-    const ap = a.post?.is_pinned ? 4 : a.tab === "urgent" ? 3 : a.tab === "announcements" ? 2 : 1;
-    const bp = b.post?.is_pinned ? 4 : b.tab === "urgent" ? 3 : b.tab === "announcements" ? 2 : 1;
-    if (bp !== ap) return bp - ap;
     return new Date(b.post?.created_at || 0).getTime() - new Date(a.post?.created_at || 0).getTime();
   }), [items, user]);
-  const filtered = tab === "all" ? decorated : decorated.filter((item) => item.tab === tab || (tab==="announcements"&&item.tab==="urgent"));
-  const priorityNotices = decorated.filter(isPriorityNotice).slice(0, 4);
+  const filtered = tab === "all" ? decorated : decorated.filter((item) => item.tab === tab || (tab==="announcements"&&item.tab==="urgent") || (tab==="media"&&item.parsed.attachments.length>0));
+  const unreadCounts = TABS.reduce<Partial<Record<TabKey,number>>>((acc,item)=>{if(item.key!=="all"&&item.key!=="neighbours")acc[item.key]=decorated.filter(p=>!isPostRead(p.post)&&(p.tab===item.key||(item.key==="announcements"&&p.tab==="urgent")||(item.key==="media"&&p.parsed.attachments.length>0))).length;return acc;},{});
   const counts = TABS.reduce<Record<TabKey, number>>((acc, item) => {
     acc[item.key] = item.key === "all" ? decorated.length : decorated.filter((post) => post.tab === item.key).length;
     return acc;
@@ -334,6 +332,7 @@ export default function CommunityPage() {
     if (!files?.length || !canPost) return;
     const expectedScope=scopeKey;
     setUploading(true);
+    setUploadFailed(false);
     setErr(null);
     try {
       const next: PostAttachment[] = [];
@@ -345,14 +344,14 @@ export default function CommunityPage() {
       }
       if(scopeRef.current===expectedScope)setAttachments((prev) => [...prev, ...next].slice(0, 4));
     } catch (error: any) {
-      setErr(error?.message || "Media upload failed");
+      if(scopeRef.current===expectedScope){setUploadFailed(true);setErr(error?.message || "Media upload failed");}
     } finally {
       setUploading(false);
     }
   }
 
   async function createPost() {
-    if(!canPost||posting||!contextReady)return;
+    if(!canPost||posting||uploading||uploadFailed||!contextReady)return;
     const expectedScope=scopeKey;
     const content = draft.trim();
     if (!content && !attachments.length) return setErr("Write a short update or attach media.");
@@ -365,6 +364,7 @@ export default function CommunityPage() {
       if (res?.error) throw new Error(res.error);
       if(scopeRef.current!==expectedScope)return;
       if(String(res?.estate_id||"")!==estateId)throw new Error("Post scope could not be verified");
+      if(attachments.some(a=>!mediaFromPost(res).some(m=>m.url===a.url)))throw new Error("Post saved without all attachments. Check the saved post before retrying.");
       setItems((prev) => [res as CommunityPost, ...prev]);
       setComposeOpen(false);
       setDraft("");
@@ -457,11 +457,10 @@ export default function CommunityPage() {
 
   const selectedPost=contextReady&&!err&&decorated.some(item=>item.id===openPost)?openPost:null;
   return (
-    <PhysicalWorkspaceChrome view="Community" switchDisabled={posting||uploading||liveComposerOpen||Boolean(draft.trim()||attachments.length)} sidebar={<nav aria-label="Community sections">{TABS.filter(item=>item.key!=="urgent").map(({key,label,icon:Icon})=><button type="button" className="oyi-security-section-link flex items-center gap-2" key={key} aria-current={tab===key?"page":undefined} onClick={()=>{setTab(key);setOpenPost(null);}}><Icon size={16}/>{label}</button>)}</nav>}>
-    <div className="oyi-security-shell"><ConsumerShell title="Community" subtitle={subtitle} strip={strip} hideStrip>
+    <PhysicalWorkspaceChrome view="Community" switchDisabled={posting||uploading||liveComposerOpen||Boolean(draft.trim()||attachments.length)} sidebar={<nav aria-label="Community sections">{TABS.filter(item=>item.key!=="urgent").map(({key,label,icon:Icon})=><button type="button" className="oyi-security-section-link flex items-center gap-2" key={key} aria-current={tab===key?"page":undefined} onClick={()=>{setTab(key);setOpenPost(null);}}><Icon size={16}/>{label}{Boolean(unreadCounts[key])?<span aria-label={`${unreadCounts[key]} unread`} className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400"/>:null}</button>)}</nav>}>
+    <div className="oyi-security-shell"><ConsumerShell title="Community" subtitle={subtitle} strip={strip} hideStrip onRefresh={()=>load()} refreshDisabled={loading||posting||uploading}>
       <div className="oyi-living-page mx-auto w-full max-w-[760px] space-y-4 pb-8 lg:max-w-[860px]">
       <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{tab==="all"?"Your community":TABS.find(item=>item.key===tab)?.label}</h1><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">Stay connected with {estateName}.</p></div>
-      {tab==="all"&&contextReady?<div className="grid grid-cols-3 gap-2">{(["announcements","discussions","events"] as const).map(key=><button key={key} onClick={()=>{setTab(key);setOpenPost(null);}} className="rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-module-card)] p-3 text-left"><span className="block text-lg">{loading||err?"—":counts[key]+(key==="announcements"?counts.urgent:0)}</span><span className="text-xs text-[color:var(--ois-ink-600)]">{TABS.find(item=>item.key===key)?.label}</span></button>)}</div>:null}
             {canPost && ["all","discussions","questions","media"].includes(tab) && !composeOpen?<button type="button" onClick={()=>setComposeOpen(true)} className="rounded-lg border border-sky-300/30 bg-sky-900/40 px-4 py-2 text-sm">+ Create post</button>:null}
             {tab==="live"&&canBroadcast?<button type="button" onClick={()=>setLiveComposerOpen(true)} className="rounded-lg border border-[var(--ois-line-150)] px-4 py-2 text-sm">Start live broadcast</button>:null}
             {canPost && composeOpen && ["all","discussions","questions","media"].includes(tab) ? (
@@ -473,6 +472,7 @@ export default function CommunityPage() {
                   rows={2}
                   className="w-full resize-none bg-transparent px-0.5 py-1 text-[14px] leading-6 text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-380)]"
                 />
+                {uploadFailed?<div role="alert" className="my-2 text-xs text-[color:var(--ois-semantic-danger)]">Attachment upload failed. Retry the attachment or <button type="button" className="underline" onClick={()=>setUploadFailed(false)}>continue without failed media</button>.</div>:null}
                 {attachments.length ? (
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {attachments.map((item) => (
@@ -493,9 +493,9 @@ export default function CommunityPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     {draft.trim() || attachments.length ? (
-                      <button type="button" onClick={() => { setDraft(""); setAttachments([]); setComposeOpen(false); }} className="rounded-full px-3 py-2 text-[12px] text-[color:var(--ois-ink-500)]">Clear</button>
+                      <button type="button" onClick={() => { setDraft(""); setAttachments([]); setUploadFailed(false); setComposeOpen(false); }} className="rounded-full px-3 py-2 text-[12px] text-[color:var(--ois-ink-500)]">Clear</button>
                     ) : null}
-                    <button type="button" onClick={createPost} disabled={posting || uploading || (!draft.trim() && !attachments.length)} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-black disabled:opacity-50">
+                    <button type="button" onClick={createPost} disabled={posting || uploading || uploadFailed || (!draft.trim() && !attachments.length)} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-black disabled:opacity-50">
                       {posting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                       Post
                     </button>
@@ -504,7 +504,6 @@ export default function CommunityPage() {
               </section>
             ) : null}
 
-            {(tab==="all"||tab==="announcements")&&priorityNotices.length ? <OfficialNoticeLane notices={priorityNotices} onOpen={(id) => void toggleComments(id)} /> : null}
 
             <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {TABS.filter(item=>item.key!=="urgent").map(({ key, label, icon: Icon }) => {
@@ -513,7 +512,7 @@ export default function CommunityPage() {
                   <button key={key} type="button" onClick={() => {setTab(key);setOpenPost(null);}} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition", active ? "border-blue-400/70 bg-blue-500/12 text-[color:var(--ois-semantic-info)] shadow-[0_0_16px_rgba(0,122,255,0.16)]" : "border-[var(--ois-line-75)] bg-[var(--ois-wash-25)] text-[color:var(--ois-ink-640)]") }>
                     <Icon className="h-3.5 w-3.5" />
                     {label}
-                    {counts[key] ? <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]", key === "urgent" ? "bg-red-300/18 text-[color:var(--ois-semantic-danger)]" : "bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-560)]")}>{counts[key] > 9 ? "9+" : counts[key]}</span> : null}
+                    {Boolean(unreadCounts[key])?<span aria-label={`${unreadCounts[key]} unread`} className="h-1.5 w-1.5 rounded-full bg-sky-400"/>:null}
                   </button>
                 );
               })}
@@ -526,7 +525,6 @@ export default function CommunityPage() {
             <section className="space-y-3">
               <div className="flex items-center justify-between px-1">
                 <div className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--ois-ink-420)]">{tab === "all" ? "Latest posts" : TABS.find((item) => item.key === tab)?.label}</div>
-                <button type="button" onClick={() => void load()} className="text-[11px] font-medium text-[color:var(--ois-semantic-info)]">Refresh</button>
               </div>
 
               {contextReady&&(tab==="events"||tab==="neighbours")?<CommunityParticipation key={scopeKey+":"+tab} estateId={estateId} mode={tab}/>:!contextReady ? (
@@ -538,7 +536,7 @@ export default function CommunityPage() {
               ) : (
                 <div className="space-y-3">
                   {filtered.map((data) => (
-                    <CommunityCard key={data.id || `${data.post?.created_at}-${data.post?.title}`} data={data} onAskOyi={()=>{setOpenPost(data.id);}} onToggleComments={toggleComments} onLike={likePost} open={openPost === data.id} comments={comments[data.id] || []} commentDraft={commentDrafts[data.id] || ""} onCommentDraft={(value) => setCommentDrafts((prev) => ({ ...prev, [data.id]: value }))} onSendComment={() => sendComment(data.id)} busy={!!busyPost[data.id]} canWrite={canPost} userId={String((user as any)?.id || "")} />
+                    <CommunityCard key={data.id || `${data.post?.created_at}-${data.post?.title}`} data={data} featured={Boolean(data.post?.is_pinned&&(!data.post?.pinned_until||Date.parse(data.post.pinned_until)>Date.now()))} onToggleComments={toggleComments} onLike={likePost} open={openPost === data.id} comments={comments[data.id] || []} commentDraft={commentDrafts[data.id] || ""} onCommentDraft={(value) => setCommentDrafts((prev) => ({ ...prev, [data.id]: value }))} onSendComment={() => sendComment(data.id)} busy={!!busyPost[data.id]} canWrite={canPost} userId={String((user as any)?.id || "")} />
                   ))}
                 </div>
               )}
@@ -586,7 +584,7 @@ function OfficialNoticeLane({ notices, onOpen }: { notices: Array<{ post: any; t
   );
 }
 
-function CommunityCard({ data, onAskOyi, featured, open, comments, commentDraft, onCommentDraft, onToggleComments, onSendComment, onLike, busy, userId, canWrite }: { data: { post: any; tab: Exclude<TabKey, "all">; parsed: any; author: string; official?: { label: string; Icon: any } | null; id: string }; onAskOyi:()=>void; featured?: boolean; open: boolean; comments: CommunityComment[]; commentDraft: string; onCommentDraft: (value: string) => void; onToggleComments: (postId: string) => void; onSendComment: () => void; onLike: (postId: string) => void; busy: boolean; userId: string; canWrite:boolean }) {
+function CommunityCard({ data, featured, open, comments, commentDraft, onCommentDraft, onToggleComments, onSendComment, onLike, busy, userId, canWrite }: { data: { post: any; tab: Exclude<TabKey, "all">; parsed: any; author: string; official?: { label: string; Icon: any } | null; id: string }; featured?: boolean; open: boolean; comments: CommunityComment[]; commentDraft: string; onCommentDraft: (value: string) => void; onToggleComments: (postId: string) => void; onSendComment: () => void; onLike: (postId: string) => void; busy: boolean; userId: string; canWrite:boolean }) {
   const { post, tab, parsed, author, official, id } = data;
   const tone = toneFor(tab);
   const Icon = official?.Icon || tone.Icon;
@@ -618,7 +616,6 @@ function CommunityCard({ data, onAskOyi, featured, open, comments, commentDraft,
             <span>{when(post?.created_at)}</span>
           </div>
         </div>
-        <button type="button" onClick={onAskOyi} aria-pressed={open} className="shrink-0 rounded-lg border border-sky-300/20 px-2 py-1 text-[11px] text-[color:var(--ois-semantic-info)]">{open?"Selected for Oyi":"Ask Oyi"}</button>
       </div>
 
       {body && body !== title ? <p className="mt-3 whitespace-pre-line text-[13.5px] leading-6 text-[color:var(--ois-ink-680)]">{body}</p> : null}
