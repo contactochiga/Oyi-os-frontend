@@ -10,6 +10,7 @@ import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/li
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import UnreadBadge from "./UnreadBadge";
 import OyiTaskExpression from "./OyiTaskExpression";
+import ConversationCommunityPost from "./community/ConversationCommunityPost";
 import { canonicalProgressLabel } from "../../services/conversationProgress";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
 import { ConsumerDesktopRail } from "./ConsumerDesktopRail";
@@ -425,12 +426,13 @@ function ConversationTable({ card }: { card: Record<string, any> }) {
   );
 }
 
-function StructuredCards({ cards, onTarget }: { cards?: Array<Record<string, any>>; onTarget: (target: OyiTarget | null | undefined) => boolean }) {
+function StructuredCards({ cards, onTarget, estateId }: { cards?: Array<Record<string, any>>; onTarget: (target: OyiTarget | null | undefined) => boolean; estateId: string | null }) {
   const visibleCards = (cards || []).filter((card) => !["capability", "capability_registry"].includes(String(card?.type || "")));
   if (!visibleCards.length) return null;
   return (
     <div className="mt-3 space-y-2">
       {visibleCards.slice(0, 3).map((card, index) => {
+        if(card.type === "community_post") return <ConversationCommunityPost key={`${estateId}:${card.post_id}:${index}`} card={card} estateId={estateId}/>;
         const items = Array.isArray(card.items) ? card.items : [];
         const isTable = String(card.type || "") === "table";
         return (
@@ -1554,7 +1556,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                       {!message.pending && message.role === "assistant" ? (
                         <>
                           {shouldRenderSupport(message.display_mode) ? <>
-                            <StructuredCards cards={message.cards} onTarget={openTarget} />
+                            <StructuredCards cards={message.cards} onTarget={openTarget} estateId={activeContext.estate_id || null} />
                             <OperatingStatus execution={message.execution} />
                             {!message.confirmations?.length ? <ReviewCard workflow={message.execution?.workflow as Record<string, any> | undefined} /> : null}
                             <ActionLifecycleCard execution={message.execution} hasConfirmationPrompt={Boolean(message.confirmations?.length)} />
