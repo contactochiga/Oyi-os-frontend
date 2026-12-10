@@ -413,6 +413,11 @@ export default function CommunityPage() {
     if (matchingNotificationIds.length) markNotificationsRead(matchingNotificationIds);
     markBucketViewed("community");
     void communityService.markPostRead(postId);
+    const expectedScope=scopeKey;
+    void communityService.trackView(postId).then(result=>{
+      if(scopeRef.current!==expectedScope||result?.error||result?.fallback||result?.ok!==true||result?.viewed_by_me!==true||typeof result?.view_count!=="number")return;
+      setItems(prev=>prev.map(post=>pickPostId(post)===postId?{...post,view_count:result.view_count,views:result.view_count,viewed_by_me:true}:post));
+    }).catch(()=>{ /* Read state remains independent of view telemetry. */ });
   }
 
   async function toggleComments(postId: string) {

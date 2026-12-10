@@ -67,6 +67,23 @@ export default function ConversationCommunityPost({card,estateId}:{card:Record<s
   window.addEventListener("oyi:community-interaction",onChange);
   return()=>{cancelled=true;window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);window.removeEventListener("oyi:community-interaction",onChange);};
  },[scope,Boolean(current),expanded,postId,estateId]);
+ // Count a verified, visible post once per resident; the server deduplicates
+ // repeated mounts, tabs and native Community views using its unique key.
+ useEffect(()=>{
+  if(!scope||!current||current.viewed_by_me)return;
+  let cancelled=false,inFlight=false;
+  const track=async()=>{
+   if(cancelled||inFlight||document.visibilityState!=="visible"||scopeRef.current!==scope)return;
+   inFlight=true;
+   try{
+    const result=await communityService.trackView(postId);
+    if(cancelled||scopeRef.current!==scope||result?.error||result?.fallback||result?.ok!==true||result?.viewed_by_me!==true||typeof result?.view_count!=="number")return;
+    setVerified(old=>old?.scope===scope?{scope,post:{...old.post,view_count:result.view_count,views:result.view_count,viewed_by_me:true}}:old);
+   }finally{inFlight=false}
+  };
+  void track();document.addEventListener("visibilitychange",track);window.addEventListener("focus",track);
+  return()=>{cancelled=true;document.removeEventListener("visibilitychange",track);window.removeEventListener("focus",track)};
+ },[scope,Boolean(current),current?.viewed_by_me,postId]);
  const canWrite=Boolean(allowed&&current&&canUseCommunityWrite(user));
  async function refreshPost(expected:string){
   const p=await communityService.getPost(postId);
