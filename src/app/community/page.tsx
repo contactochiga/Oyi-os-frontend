@@ -301,8 +301,22 @@ export default function CommunityPage() {
   }, [readStorageKey]);
   useEffect(() => {
     if (!contextReady || !estateId) return;
-    const timer = window.setInterval(() => void load(true), 20000);
-    return () => window.clearInterval(timer);
+    let cancelled = false;
+    const refresh = () => {
+      if (cancelled || document.visibilityState !== "visible") return;
+      void load(true);
+    };
+    const timer = window.setInterval(refresh, 20000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("oyi:community-interaction", refresh);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("oyi:community-interaction", refresh);
+    };
   }, [contextReady, activeContext.contextKey]);
 
   const decorated = useMemo(() => items.map((post: any) => ({ post, tab: categoryFor(post), parsed: parseBody(post), author: authorName(post, user), official: officialIdentity(post), id: pickPostId(post) })).sort((a, b) => {
