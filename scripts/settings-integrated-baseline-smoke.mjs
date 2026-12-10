@@ -18,5 +18,11 @@ assert.match(nav, /label:"Home",href:href\("intelligence"\)/);
 const workspace=read("components/OyiConversationWorkspace.tsx");
 assert.match(workspace,/card\.type === "community_post"/);
 assert.match(workspace,/estateId=\{activeContext\.estate_id \|\| null\}/);
-assert.match(read("components/community/ConversationCommunityPost.tsx"),/communityService\.getMediaAccess/);
+assert.match(read("components/community/ConversationCommunityPost.tsx"),/<CommunityAttachment/);
 console.log("Conversational Home and Community multimedia baseline gates passed");
+
+const community=read("community/page.tsx");
+assert.doesNotMatch(community,/onAskOyi|priorityNotices|grid grid-cols-3 gap-2/);
+assert.match(community,/unreadCounts\[key\]/);
+assert.match(community,/onRefresh=\{\(\)=>load\(\)\}/);
+assert.match(community,/uploadFailed/);
