@@ -610,7 +610,7 @@ function SourceLabels({ sources }: { sources?: Array<Record<string, any>> }) {
     <div className="mt-2 flex flex-wrap gap-1.5">
       {visibleSources.slice(0, 3).map((source, index) => (
         <span key={`${source.label || "source"}-${index}`} className="rounded-full border border-[var(--ois-line-60)] bg-[var(--ois-wash-35)] px-2 py-1 text-[10px] text-[color:var(--ois-ink-380)]">
-          {source.label || "Source"}
+          {/^community evidence$/i.test(String(source.label || "").trim()) ? "Community" : source.label || "Source"}
         </span>
       ))}
     </div>
@@ -1559,7 +1559,14 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const renderMessage = (message: AiMessage) => {
     const structuredReview=message.role==="assistant"&&message.confirmations?.some(c=>c.command==="automation.create"&&c.review?.kind==="scheduled_automation"&&Array.isArray(c.review.actions)&&c.review.actions.length>0);
                   const channelChoices=message.role==="assistant"&&message.suggested_actions?.some(a=>a.selection_mode==="multiple"&&(a.action_type||a.type)==="clarification_choice");
-                  const displayContent = structuredReview ? "Review your automation before activating it." : channelChoices ? "Which channels control your lights? Your schedule is retained." : message.role === "assistant" && desktop && /^I understand the request, but Oyi does not have an enabled governed capability for it on this surface yet\.?$/i.test(message.content.trim()) ? "I can’t help with that request just yet." : message.content;
+                  const communityCards = (message.cards || []).filter(card => card.type === "community_post");
+                  const communityPresentation = message.role === "assistant" && shouldRenderSupport(message.display_mode) && communityCards.length > 0;
+                  const communityIntro = communityPresentation && /^(?:Community post:|Official update:|Here are \d+ (?:official updates|community posts))/i.test(message.content.trim())
+                    ? communityCards.length === 1
+                      ? (communityCards[0].official ? "Here is the official announcement." : "Here is the community post.")
+                      : (communityCards.every(card => card.official) ? "Here are the official announcements." : "Here are the community posts.")
+                    : null;
+                  const displayContent = communityIntro ?? (structuredReview ? "Review your automation before activating it." : channelChoices ? "Which channels control your lights? Your schedule is retained." : message.role === "assistant" && desktop && /^I understand the request, but Oyi does not have an enabled governed capability for it on this surface yet\.?$/i.test(message.content.trim()) ? "I can’t help with that request just yet." : message.content);
                   return (
                   <article key={message.id} className="oyi-reference-message" data-role={message.role}>
                     <div className="oyi-reference-message-body">
