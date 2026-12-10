@@ -233,6 +233,8 @@ export default function CommunityPage() {
   const [uploadFailed,setUploadFailed]=useState(false);
   const [liveComposerOpen, setLiveComposerOpen] = useState(false);
   const [openPost, setOpenPost] = useState<string | null>(null);
+  const openPostRef = useRef(openPost);
+  openPostRef.current = openPost;
   const [comments, setComments] = useState<Record<string, CommunityComment[]>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [busyPost, setBusyPost] = useState<Record<string, boolean>>({});
@@ -305,6 +307,11 @@ export default function CommunityPage() {
     const refresh = () => {
       if (cancelled || document.visibilityState !== "visible") return;
       void load(true);
+      const postId = openPostRef.current;
+      const expectedScope = scopeRef.current;
+      if (postId) void communityService.listComments(postId).then(rows => {
+        if (!cancelled && scopeRef.current === expectedScope && openPostRef.current === postId) setComments(prev => ({ ...prev, [postId]: rows }));
+      }).catch(() => {});
     };
     const timer = window.setInterval(refresh, 20000);
     window.addEventListener("focus", refresh);
@@ -414,7 +421,7 @@ export default function CommunityPage() {
     const next = openPost === postId ? null : postId;
     setOpenPost(next);
     if (next) void markPostReadLocal(next);
-    if (!next || comments[next]) return;
+    if (!next) return;
     setBusyPost((prev) => ({ ...prev, [next]: true }));
     try {
       const rows = await communityService.listComments(next);
@@ -441,15 +448,17 @@ export default function CommunityPage() {
 
   async function sendComment(postId: string) {
     const content = String(commentDrafts[postId] || "").trim();
-    if (!canPost || !postId || !content || !decorated.some(item=>item.id===postId)) return;
+    if (!canPost || !postId || !content || busyPost[postId] || !decorated.some(item=>item.id===postId)) return;
     const expectedScope=scopeKey;
     setBusyPost((prev) => ({ ...prev, [postId]: true }));
     try {
       const res: any = await communityService.createComment(postId, { content });
-      if (res?.error) throw new Error(res.error);
+      if (!res || res.error || res.fallback) throw new Error(res?.error || "Comment could not be confirmed");
       if(scopeRef.current!==expectedScope)return;
-      setComments((prev) => ({ ...prev, [postId]: [...(prev[postId] || []), res] }));
       setCommentDrafts((prev) => ({ ...prev, [postId]: "" }));
+      const rows = await communityService.listComments(postId);
+      if(scopeRef.current!==expectedScope)return;
+      setComments((prev) => ({ ...prev, [postId]: rows }));
       await load(true);
     } catch (error: any) {
       setErr(error?.message || "Failed to send comment");
