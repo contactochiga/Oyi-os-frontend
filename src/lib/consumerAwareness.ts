@@ -240,8 +240,31 @@ export function awarenessFromRuntimeSignal(rawSignal: Record<string, any> | null
     title = "Service issue reported";
     summary = "One of your home services requires attention.";
   } else if (/scene|automation/.test(eventType)) {
-    title = `${titleize(text(entity.name, metadata.scene_name, "Automation"), "Automation")} ran successfully`;
-    summary = "Your automation completed normally.";
+    const label = text(entity.name, metadata.automation_name, metadata.scene_name, /scene/.test(eventType) ? "Scene" : "Automation");
+    const payload = record(metadata.payload);
+    const evidence = [eventType, raw.severity, raw.status, metadata.status, metadata.outcome, metadata.execution_status, payload.status, payload.outcome, context.status].map(value => text(value).toLowerCase()).join(" ");
+    if (/partial|mixed/.test(evidence)) {
+      title = `${label} partially completed`;
+      summary = "Some actions did not complete; review the execution.";
+    } else if (/fail|error|reject|denied|timeout|cancel/.test(evidence)) {
+      title = `${label} did not complete`;
+      summary = "Review the execution outcome.";
+    } else if (/critical|high|warning|attention/.test(evidence)) {
+      title = `${label} needs attention`;
+      summary = "The execution requires review; success is not confirmed.";
+    } else if (/pending|queued|requested|scheduled|running|started|accepted/.test(evidence)) {
+      title = `${label} pending`;
+      summary = "Completion has not been confirmed.";
+    } else if (/unverified|unknown|unconfirmed/.test(evidence)) {
+      title = `${label} outcome unverified`;
+      summary = "Oyi has not confirmed the execution outcome.";
+    } else if (/(?:^|[. _])(?:success|successful|succeeded|completed|executed)(?:$|[. _])/.test(evidence)) {
+      title = `${label} ran successfully`;
+      summary = "The execution reported completion.";
+    } else {
+      title = `${label} outcome unverified`;
+      summary = "Oyi has not confirmed the execution outcome.";
+    }
   } else if (/maintenance/.test(eventType)) {
     title = "Maintenance update available";
     summary = cleanRuntimeText(text(raw.summary, metadata.summary), "A maintenance update is available.");
@@ -264,7 +287,7 @@ export function awarenessFromRuntimeSignal(rawSignal: Record<string, any> | null
   }
 
   const icon = iconFor(eventType, title, summary);
-  const urgency = urgencyFrom(text(raw.severity, metadata.severity, raw.status, eventType));
+  const urgency = urgencyFrom([raw.severity, metadata.severity, raw.status, metadata.status, metadata.outcome, eventType].map(value => text(value)).join(" "));
   return {
     id: text(raw.id, eventType, title),
     title,

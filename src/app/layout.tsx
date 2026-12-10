@@ -8,6 +8,7 @@ import NotificationsBridge from "@/app/components/NotificationsBridge";
 import PresenceBridge from "@/app/components/PresenceBridge";
 import GeoFenceBridge from "@/app/components/GeoFenceBridge";
 import ContextIsolationBridge from "@/app/components/ContextIsolationBridge";
+import AppearanceBridge from "@/app/components/AppearanceBridge";
 import RscNavigationGuard from "@/app/components/RscNavigationGuard";
 import type { Metadata, Viewport } from "next";
 
@@ -37,12 +38,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-black text-white">
+      <body className="min-h-screen bg-black text-[color:var(--ois-foreground)]">
         <ViewportKeyboardFix />
         <RscNavigationGuard />
         <CapacitorBoot />
         <ReactQueryProvider>
           <AuthProvider>
+            <AppearanceBridge />
             <PushNotificationsBridge />
             <NotificationsBridge />
             <ContextIsolationBridge />

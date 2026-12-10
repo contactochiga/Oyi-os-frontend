@@ -11,7 +11,7 @@ body {
   margin: 0;
   padding: 0;
   height: 100%;
-  background: #06080e;
+  background: var(--ois-app-canvas);
   color-scheme: dark;
 
   /* ✅ Keep body locked so footer doesn't shake */
@@ -119,7 +119,7 @@ svg {
 
   pointer-events: none;
 
-  background-color: #06080e;
+  background-color: var(--ois-app-canvas);
 
   background-image:
     radial-gradient(circle at 18% 12%, rgba(255,255,255,0.04) 0%, transparent 60%),
@@ -349,3 +349,208 @@ svg {
   from { opacity: 0; transform: translate3d(10px, -8px, 0) scale(0.98); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
+
+/* Light workspace contrast; preserve explicit inverse foregrounds on media and action buttons. */
+:root[data-oyi-appearance="light"] body { color:var(--ois-foreground); background:var(--ois-app-canvas); }
+:root[data-oyi-appearance="light"] .oyi-physical-sidebar h2,
+:root[data-oyi-appearance="light"] .oyi-physical-chrome .oyi-desktop-nav-link:hover { color:var(--ois-foreground); }
+:root[data-oyi-appearance="light"] .oyi-reference { color-scheme:light; --oyi-text:#172b42; --oyi-text-muted:#52677d; --oyi-border:#c5d2e1; --oyi-surface-hover:#e3eaf3; --oyi-accent-strong:#245a96; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-composer { color:#172b42; border-color:#b8c8dc; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-composer-input { color:#172b42; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-composer-input::placeholder { color:#52677d; }
+:root[data-oyi-appearance="light"] select { color-scheme:light; }
+:root[data-oyi-appearance="light"] button[role="switch"] { color:#172b42; border-color:#9bafc7; }
+:root[data-oyi-appearance="light"] button[role="switch"][aria-checked="true"] { background:#dbeafe; color:#174579; border-color:#8baedb; }
+
+/* One light workspace palette, including the previously independent interaction shell.
+   Media and the Oyi orb deliberately retain their native rendering. */
+:root[data-oyi-appearance="light"] { color-scheme:light; }
+:root[data-oyi-appearance="light"] .oyi-ambient-bg {
+  background:radial-gradient(ellipse at 50% 0%,#e2edfc 0%,transparent 48%),linear-gradient(180deg,#f4f7fb,#edf3f9);
+}
+:root[data-oyi-appearance="light"] .oyi-ambient-bg::before { opacity:.02; }
+:root[data-oyi-appearance="light"] .oyi-glass,
+:root[data-oyi-appearance="light"] .oyi-soft-card,
+:root[data-oyi-appearance="light"] .oyi-environment-hero,
+:root[data-oyi-appearance="light"] .oyi-presence-row { background:#fff; border-color:#d1dce9; box-shadow:0 5px 18px rgba(23,43,66,.06); }
+:root[data-oyi-appearance="light"] .oyi-living-page { --oyi-surface:#fff; --oyi-surface-strong:#e9eff7; --oyi-line:#d1dce9; color:var(--ois-foreground); }
+:root[data-oyi-appearance="light"] .oyi-physical-main,
+:root[data-oyi-appearance="light"] .oyi-physical-scroll { color:var(--ois-foreground); }
+:root[data-oyi-appearance="light"] .oyi-device-list[data-device-view="grid"] > .oyi-device-row { background:#fff; border-color:#cdd9e8; color:var(--ois-foreground); }
+:root[data-oyi-appearance="light"] .oyi-device-list[data-device-view="grid"] .oyi-device-state { color:#52677d; }
+:root[data-oyi-appearance="light"] .oyi-device-attention { background:#fff8e9; border-color:#d9bb79; }
+:root[data-oyi-appearance="light"] .oyi-device-attention h2,
+:root[data-oyi-appearance="light"] .oyi-attention-toggle { color:#795016; }
+:root[data-oyi-appearance="light"] .oyi-device-view-toggle { border-color:#bacbdf; }
+:root[data-oyi-appearance="light"] .oyi-device-view-toggle button[aria-pressed="true"] { color:#174579; }
+:root[data-oyi-appearance="light"] .oyi-device-detail-composer { background:var(--ois-workspace-canvas); }
+:root[data-oyi-appearance="light"] .oyi-device-conversation-turn[data-role="user"] { background:#e1ebf7; color:var(--ois-foreground); }
+:root[data-oyi-appearance="light"] .oyi-reference,
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-shell {
+  --oyi-bg:#f4f7fb; --oyi-bg-raised:#e9eff7; --oyi-text:#172b42; --oyi-text-muted:#52677d;
+  --oyi-border:#c5d2e1; --oyi-surface:#e8eef6; --oyi-surface-hover:#dbe7f5;
+  --oyi-accent-soft:#dbeafe; --oyi-accent-strong:#245a96;
+  background:#f4f7fb; color:#172b42; color-scheme:light;
+}
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-shell-stage { background:radial-gradient(ellipse at 50% 35%,#e0ebfa,transparent 65%); }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-shell-sidebar { background:#e9eff7; color:#172b42; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-home-switcher-menu { background:#fff; color:#172b42; }
+/* Status foregrounds on pale operational surfaces, scoped away from media and brand artwork. */
+:root[data-oyi-appearance="light"] :is(.oyi-physical-main,.oyi-physical-scroll,.oyi-living-page) :is(.text-sky-100,.text-sky-200,.text-sky-300,.text-blue-200,.text-blue-300) { color:#245a96; }
+:root[data-oyi-appearance="light"] :is(.oyi-physical-main,.oyi-physical-scroll,.oyi-living-page) :is(.text-amber-100,.text-amber-200,.text-amber-300,.text-yellow-200) { color:#795016; }
+:root[data-oyi-appearance="light"] :is(.oyi-physical-main,.oyi-physical-scroll,.oyi-living-page) :is(.text-emerald-200,.text-emerald-300,.text-green-200,.text-green-300) { color:#17633d; }
+:root[data-oyi-appearance="light"] :is(.oyi-physical-main,.oyi-physical-scroll,.oyi-living-page) :is(.text-red-200,.text-red-300,.text-rose-200,.text-rose-300) { color:#a12738; }
+
+/* Light-mode acceptance refinements: dark atmospheric overlays are decorative
+   only and must never obscure the light workspace. */
+:root[data-oyi-appearance="light"] .oyi-workspace-atmosphere { background:none; }
+:root[data-oyi-appearance="light"] .oyi-ambient-bg { background:linear-gradient(180deg,#f4f7fb,#edf3f9); }
+:root[data-oyi-appearance="light"] .oyi-device-categories button { border-color:#bdccde; color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-device-categories button[aria-pressed="true"] { background:#dbeafe; color:#174579; border-color:#8baedb; }
+:root[data-oyi-appearance="light"] .oyi-device-search { background:#fff; border-color:#bdccde; box-shadow:none; color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-device-search input::placeholder { color:#52677d; }
+:root[data-oyi-appearance="light"] .oyi-device-attention :is(.text-amber-100\\/66,.text-amber-200,.text-amber-300) { color:#795016; }
+:root[data-oyi-appearance="light"] .oyi-reference,
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-shell {
+  --oyi-text-muted:#40566f; --oyi-text:#172b42; --oyi-border:#b7c7da;
+}
+:root[data-oyi-appearance="light"] .oyi-reference :is(.oyi-suggestion,.oyi-caption,.oyi-reference-search,.oyi-reference-hint) { color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-reference :is(.oyi-composer,.oyi-composer-input) { color:#172b42; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-composer button:not(:disabled) { color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-composer-input::placeholder { color:#40566f; }
+:root[data-oyi-appearance="light"] :is(.oyi-desktop-rail,.oyi-physical-sidebar) { color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-desktop-nav-link[aria-current="page"] { background:#d3e5fc; color:#174579; }
+:root[data-oyi-appearance="light"] .oyi-physical-global-actions > .oyi-physical-global { color:#40566f; border-color:#b7c7da; }
+
+/* Oyi's illuminated identity is not a workspace theme token.
+   Preserve the pinned interaction renderer's original dark palette in light mode,
+   without changing its sizes, rings, animation or state handling. */
+:root[data-oyi-appearance="light"] .oyi-orb {
+  --oyi-bg: #04070d;
+  --oyi-text: #f5f8fc;
+  --oyi-text-faint: #8a98aa;
+  --oyi-accent: #2f8bff;
+  --oyi-accent-strong: #5fa8ff;
+  --oyi-accent-glow: rgba(47,139,255,.32);
+  --oyi-attention: #a8cfff;
+  --oyi-success: #5fd39b;
+  --oyi-warning: #f08a78;
+  --oyi-neutral: #a8b6c8;
+  color: #f5f8fc;
+}
+:root[data-oyi-appearance="light"] .oyi-orb .oyi-orb-wordmark { color:#f5f8fc; }
+/* Physical navigation previously inherited a distinct dark canvas from its shell. */
+:root[data-oyi-appearance="light"] .oyi-physical-chrome .oyi-orb { --oyi-bg:#0b1420; --oyi-text:#e0eaf6; color:#e0eaf6; }
+:root[data-oyi-appearance="light"] .oyi-physical-chrome .oyi-orb .oyi-orb-wordmark { color:#e0eaf6; }
+
+/* Theme-safe semantic device icon roles. The original Oyi orb is excluded. */
+:root[data-oyi-appearance="light"] .oyi-device-icon-unavailable { color:#52677d; background:#edf1f5; border-color:#b9c6d4; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-stale { color:#795016; background:#fff4d8; border-color:#d9bb79; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-critical { color:#a12738; background:#fce8ec; border-color:#dca1ad; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-climate { color:#175b93; background:#e2effb; border-color:#9fc2e1; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-security { color:#17633d; background:#e2f3e9; border-color:#9acbb1; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-entertainment { color:#6543a0; background:#eee8fb; border-color:#c6b2e4; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-curtain { color:#743d91; background:#f3e8f7; border-color:#d5b4e1; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-sensor { color:#146374; background:#e0f3f6; border-color:#9acbd2; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-heater { color:#93451c; background:#fff0e4; border-color:#e2b494; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-icon-power { color:#795016; background:#fff4dc; border-color:#dfc28a; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-device-row .oyi-device-state { color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-device-row .oyi-device-power-button { color:#245a96; background:#e8f0fa; border-color:#a9bfd8; }
+:root[data-oyi-appearance="light"] .oyi-device-row .oyi-device-power-button:disabled { opacity:.55; }
+:root[data-oyi-appearance="light"] .oyi-reference, 
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-shell { --oyi-text-faint:#52677d; --oyi-on-accent:#ffffff; --oyi-accent:#245a96; --oyi-border-strong:#a9bfd8; }
+/* Scope the palette to interaction controls, never the identity orb. */
+:root[data-oyi-appearance="light"] .oyi-composer .oyi-icon-button:not(:disabled) { color:#344b64; border-color:#b7c7da; background:#f0f5fb; }
+:root[data-oyi-appearance="light"] .oyi-composer .oyi-icon-button.is-active:not(:disabled) { color:#174579; background:#dbeafe; border-color:#8baedb; }
+:root[data-oyi-appearance="light"] .oyi-composer .oyi-send-button:not(:disabled) { color:#fff; background:#245a96; }
+:root[data-oyi-appearance="light"] .oyi-composer .oyi-send-button:disabled { color:#52677d; background:#e9eff7; opacity:.65; }
+:root[data-oyi-appearance="light"] .oyi-reference :is(.oyi-suggestion-icon,.oyi-suggestion-arrow) { color:#245a96; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-history-new { color:#344b64; border-color:#b7c7da; }
+:root[data-oyi-appearance="light"] .oyi-reference .oyi-history-item { color:#172b42; }
+:root[data-oyi-appearance="light"] :is(.oyi-desktop-global,.oyi-physical-global,.oyi-icon-button):not(:disabled):focus-visible { outline:2px solid #245a96; outline-offset:2px; }
+
+/* A single portal-based desktop menu, outside all workspace overflow contexts. */
+.oyi-shared-more-panel { position:fixed; z-index:200; width:208px; max-height:calc(100dvh - 16px); overflow:auto; padding:6px; background:var(--ois-workspace-menu); color:var(--ois-workspace-text); border:1px solid var(--ois-workspace-border); border-radius:12px; box-shadow:0 12px 36px rgba(0,0,0,.2); }
+.oyi-shared-more-panel a,.oyi-reference-navigation .oyi-module-menu-link { display:flex; align-items:center; gap:10px; min-height:40px; padding:8px 12px; border-radius:7px; font-size:13px; color:inherit; text-decoration:none; }
+.oyi-shared-more-panel a:hover,.oyi-shared-more-panel a:focus-visible { background:var(--ois-workspace-hover); }
+.oyi-shared-more-panel a[aria-current="page"] { background:var(--ois-workspace-selection); color:var(--ois-workspace-selection-text); }
+.oyi-shared-more-panel p { padding:10px; font-size:12px; color:var(--ois-workspace-muted); }
+.oyi-shared-more-panel svg,.oyi-module-menu-link svg { flex-shrink:0; }
+.oyi-desktop-rail .oyi-desktop-nav-link[aria-expanded="true"] { background:var(--ois-workspace-selection); color:var(--ois-workspace-selection-text); }
+.oyi-desktop-unread,.oyi-physical-global-actions .oyi-physical-unread { top:-4px; right:-4px; min-width:19px; height:19px; padding:0 4px; display:grid; place-items:center; border:2px solid var(--ois-workspace-canvas); background:#2464ad; color:#fff; line-height:15px; font-size:10px; font-weight:700; }
+
+/* Shared header controls: actual unread counts, never theme-derived badge text. */
+.oyi-header-message-button { color:var(--ois-workspace-text); }
+.oyi-header-message-button:hover { background:var(--ois-workspace-hover); color:var(--ois-foreground); }
+.oyi-header-unread { position:absolute; z-index:2; top:-4px; right:-4px; min-width:19px; height:19px; padding:0 4px; display:grid; place-items:center; box-sizing:border-box; border:2px solid var(--ois-workspace-canvas); border-radius:999px; background:#2464ad; color:#ffffff; font-size:10px; font-weight:700; line-height:15px; font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none; }
+:root[data-oyi-appearance="light"] .oyi-header-message-button, :root[data-oyi-appearance="light"] .oyi-desktop-global, :root[data-oyi-appearance="light"] .oyi-physical-global-actions > .oyi-physical-global { color:#344b64; }
+:root[data-oyi-appearance="light"] .oyi-desktop-global { border-color:#b7c7da; }
+
+/* Approved Oyi identity: a single blue sphere, independent of appearance.
+   The dark outer disc is removed; only the live voice hub may express a ring.
+   Keep state semantics, accessibility and reduced-motion handling in the
+   pinned interaction renderer. */
+:root .oyi-orb[data-oyi-orb="true"] {
+  --oyi-orb-identity-blue:#2f8bff;
+  background:radial-gradient(ellipse at 43% 30%,rgba(115,184,255,.20),transparent 48%),radial-gradient(circle at 50% 44%,#1765b6 0%,#124f99 32%,#0d3874 65%,#092b5b 100%);
+  border:1px solid #235891;
+  box-shadow:inset 0 0 12px rgba(75,150,238,.16),inset 0 2px 6px rgba(158,206,255,.11),0 0 15px rgba(47,139,255,.20);
+  color:#f5f8fc;
+}
+:root .oyi-orb[data-oyi-orb="true"] .oyi-orb-wordmark { color:#f5f8fc; }
+:root .oyi-orb[data-oyi-orb="true"] .oyi-orb-core { background:radial-gradient(circle at 48% 44%,rgba(68,155,255,.26),transparent 73%); }
+:root .oyi-orb[data-oyi-orb="true"] .oyi-orb-halo { display:none; }
+:root .oyi-orb[data-oyi-orb="true"]::after { content:none; }
+:root .oyi-live-voice-hub[data-phase="listening"] .oyi-orb[data-oyi-orb="true"] .oyi-orb-halo,
+:root .oyi-live-voice-hub[data-phase="speaking"] .oyi-orb[data-oyi-orb="true"] .oyi-orb-halo {
+  display:block; inset:-14%; background:none; border:2px solid #5fa8ff;
+  box-shadow:0 0 12px rgba(47,139,255,.55); opacity:.85;
+}
+:root .oyi-live-voice-hub[data-phase="speaking"] .oyi-orb[data-oyi-orb="true"] .oyi-orb-halo { animation:oyi-orb-breathe var(--oyi-motion-slow,2600ms) ease-in-out infinite; }
+:root .oyi-orb[data-oyi-orb="true"][data-motion="none"] .oyi-orb-halo,
+:root .oyi-orb[data-oyi-orb="true"][data-paused="true"] .oyi-orb-halo { animation:none; }
+@media (prefers-reduced-motion:reduce) {
+  :root .oyi-orb[data-oyi-orb="true"],:root .oyi-orb[data-oyi-orb="true"] .oyi-orb-halo { animation:none; }
+}
+
+:root[data-oyi-appearance="light"] .oyi-community-control { background:#ffffff; color:#172b42; border-color:#b7c7da; }
+:root[data-oyi-appearance="light"] .oyi-community-control::placeholder { color:#52677d; }
+:root[data-oyi-appearance="light"] .oyi-community-control[aria-pressed="true"] { background:#dbeafe; border-color:#245a96; color:#174579; }
+:root[data-oyi-appearance="light"] .oyi-community-participation .text-amber-200 { color:#795016; }
+:root[data-oyi-appearance="light"] .oyi-community-avatar { background:#dbeafe; color:#174579; }
+
+/* Shared semantic foregrounds: preserve action/status meaning in either appearance. */
+:root { --ois-semantic-info:#bae6fd; --ois-semantic-danger:#fecaca; --ois-semantic-warning:#fde68a; --ois-semantic-success:#a7f3d0; }
+:root[data-oyi-appearance="light"] { --ois-semantic-info:#245a96; --ois-semantic-danger:#a12738; --ois-semantic-warning:#795016; --ois-semantic-success:#176342; }
+
+.oyi-sidebar-toggle { display:grid; place-items:center; width:34px; height:34px; border:0; border-radius:8px; background:transparent; color:var(--ois-ink-650); }
+.oyi-sidebar-toggle:hover { background:var(--ois-wash-100); }
+.oyi-sidebar-toggle:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:2px; }
+.oyi-user-avatar { background:#203b5d; color:#e0efff; border:1px solid var(--ois-line-100); }
+:root[data-oyi-appearance="light"] .oyi-user-avatar { background:#dbeafe; color:#174579; }
+:root[data-oyi-appearance="light"] .oyi-visitor-selected { background:#245a96; color:#fff; }
+.oyi-turn-progress { display:inline-flex; align-items:center; gap:9px; font-size:.875rem; color:var(--ois-ink-650); }
+.oyi-turn-progress-dot { width:8px; height:8px; border-radius:50%; background:var(--ois-semantic-info); animation:oyi-turn-pulse 1.35s ease-in-out infinite; }
+@keyframes oyi-turn-pulse { 0%,100% { opacity:.45; transform:scale(.8); } 50% { opacity:1; transform:scale(1.15); } }
+@media (prefers-reduced-motion:reduce) { .oyi-turn-progress-dot { animation:none; } }
+
+.oyi-task-expression { margin-bottom:6px; }
+.oyi-task-expression[data-tone="success"] { color:var(--ois-semantic-success); }
+.oyi-task-expression[data-tone="warning"] { color:var(--ois-semantic-warning); }
+.oyi-task-expression[data-tone="danger"] { color:var(--ois-semantic-danger); }
+
+/* Compact activity timeline: shared appearance palette, no elevated cards. */
+.oyi-activity-filter { border-color:transparent; color:var(--ois-ink-650); background:transparent; }
+.oyi-activity-filter:hover { background:var(--ois-wash-50); }
+.oyi-activity-filter[aria-pressed="true"] { border-color:color-mix(in srgb,var(--ois-semantic-info) 24%,transparent); background:color-mix(in srgb,var(--ois-semantic-info) 8%,transparent); color:var(--ois-semantic-info); }
+.oyi-activity-entry { --activity-accent:var(--ois-semantic-info); }
+.oyi-activity-entry[data-tone="success"] { --activity-accent:var(--ois-semantic-success); }
+.oyi-activity-entry[data-tone="warning"] { --activity-accent:var(--ois-semantic-warning); }
+.oyi-activity-entry[data-tone="danger"] { --activity-accent:var(--ois-semantic-danger); }
+.oyi-activity-marker { background:var(--activity-accent); }
+.oyi-activity-event-icon { color:var(--activity-accent); background:color-mix(in srgb,var(--activity-accent) 9%,transparent); }
+.oyi-activity-row { border:0; border-bottom:1px solid var(--ois-line-75); border-radius:0; padding:8px 6px; min-height:44px; background:transparent; box-shadow:none; }
+.oyi-activity-entry:last-child .oyi-activity-row { border-bottom-color:transparent; }
+.oyi-activity-entry[data-tone="warning"] .oyi-activity-row, .oyi-activity-entry[data-tone="danger"] .oyi-activity-row { background:color-mix(in srgb,var(--activity-accent) 5%,transparent); border-radius:6px; }
+button.oyi-activity-row:hover { background:var(--ois-wash-50); }
+button.oyi-activity-row:focus-visible,.oyi-activity-filter:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:2px; }

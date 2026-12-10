@@ -40,3 +40,33 @@ jobs:
 
       - name: Validate release gate
         run: npm run validate:release
+
+      - name: Automation suggestion expiry regression
+        run: node scripts/automation-suggestion-review-regression.mjs
+
+      - name: Security workspace authority regression
+        run: node scripts/security-workspace-authority-smoke.mjs
+
+      - name: Consolidated Consumer UI baseline regression
+        run: node scripts/settings-integrated-baseline-smoke.mjs
+
+      - name: Exclusive Settings authority regression
+        run: node scripts/settings-exclusive-authority-smoke.mjs
+
+      - name: Temperature preference regression
+        run: node scripts/temperature-preference-smoke.mjs
+
+      - name: Measurement preference regression
+        run: node scripts/measurement-preference-smoke.mjs
+
+      - name: Appearance palette regression
+        run: node scripts/appearance-foundation-smoke.mjs
+
+      - name: Appearance activation regression
+        run: node scripts/appearance-activation-smoke.mjs
+
+      - name: Activity automation outcome regression
+        run: node scripts/activity-outcome-smoke.mjs
+
+      - name: Canonical conversation progress regression
+        run: node scripts/conversation-progress-smoke.mjs

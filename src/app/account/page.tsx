@@ -1,5 +1,2 @@
 import { redirect } from "next/navigation";
-
-export default function AccountPage() {
-  redirect("/profile");
-}
+export default function LegacyPage(){redirect("/settings");}

@@ -2,8 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "@/app/components/ConsumerShell";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
+import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
+import { Inbox, SquarePen, MessageCircle } from "lucide-react";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
+import OyiUserAvatar from "@/app/components/OyiUserAvatar";
 import messagesService, {
   ChatMessage,
   ChatResident,
@@ -56,6 +60,12 @@ function wasReadByPeer(message: ChatMessage, peerLastReadAt?: string | null) {
 
 export default function MessagesPage() {
   const { user } = useAuth();
+  const context = useActiveContext();
+  return <MessagesWorkspace key={String(user?.id || "") + ":" + context.contextKey + ":" + String(context.ready)} />;
+}
+
+function MessagesWorkspace() {
+  const { user } = useAuth();
   const activeContext = useActiveContext();
   const contextReady = activeContext.ready;
   const activeContextKeyRef = useRef(activeContext.contextKey);
@@ -89,11 +99,24 @@ export default function MessagesPage() {
   const [chatViewportHeight, setChatViewportHeight] = useState<number | null>(null);
   const latestAwareness = useRuntimeIntelligenceStore((state) => state.latestAwareness);
 
+  const threadRef = useRef<string | null>(null);
+  const sendLock = useRef(false);
+  const uploadLock = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  function selectThread(thread: InboxThread | null) {
+    if (thread && threadRef.current === thread.id) return;
+    threadRef.current = thread?.id || null;
+    if (thread) setActiveThread(thread);
+    else setActiveThread(null);
+    setMessages([]); setPeerLastReadAt(null); setCompose(""); setPendingAttachment(null); setErr(null);
+  }
+
   async function loadInbox() {
     if (!contextReady) return;
     const contextKey = activeContext.contextKey;
     const list = await messagesService.listInbox(scope);
-    if (contextKey !== activeContextKeyRef.current) return;
+    if (!alive.current || contextKey !== activeContextKeyRef.current) return;
     if ((list as any)?.error) {
       setErr(String((list as any).error));
       return;
@@ -105,7 +128,7 @@ export default function MessagesPage() {
     if (!contextReady) return;
     const contextKey = activeContext.contextKey;
     const list = await messagesService.listResidents(q, scope);
-    if (contextKey !== activeContextKeyRef.current) return;
+    if (!alive.current || contextKey !== activeContextKeyRef.current) return;
     if ((list as any)?.error) {
       setErr(String((list as any).error));
       return;
@@ -114,6 +137,7 @@ export default function MessagesPage() {
   }
 
   async function loadThreadMessages(thread: InboxThread | null) {
+    if (!contextReady || !alive.current) return;
     if (!thread?.id) {
       setMessages([]);
       setPeerLastReadAt(null);
@@ -121,7 +145,8 @@ export default function MessagesPage() {
     }
     const contextKey = activeContext.contextKey;
     const res = await messagesService.listMessages(thread.id, undefined, 80, scope);
-    if (contextKey !== activeContextKeyRef.current) return;
+    if (!alive.current || contextKey !== activeContextKeyRef.current) return;
+    if (threadRef.current !== thread.id) return;
     if ((res as any)?.error) {
       setErr(String((res as any).error));
       return;
@@ -133,22 +158,22 @@ export default function MessagesPage() {
   }
 
   async function openThreadFromResident(peerId: string) {
-    if (!peerId) return;
+    if (!contextReady || !alive.current || !peerId) return;
     setErr(null);
     const contextKey = activeContext.contextKey;
     const res: any = await messagesService.createOrGetDirectThread(peerId, scope);
-    if (contextKey !== activeContextKeyRef.current) return;
+    if (!alive.current || contextKey !== activeContextKeyRef.current) return;
     if (res?.error) {
       setErr(String(res.error));
       return;
     }
     await loadInbox();
     const inbox = await messagesService.listInbox(scope);
-    if (contextKey !== activeContextKeyRef.current) return;
+    if (!alive.current || contextKey !== activeContextKeyRef.current) return;
     setThreads(Array.isArray(inbox) ? inbox : []);
     const found = (inbox || []).find((t) => String(t.id) === String(res?.thread?.id));
     if (found) {
-      setActiveThread(found);
+      selectThread(found);
       setView("chat");
     }
     setShowPeople(false);
@@ -158,7 +183,7 @@ export default function MessagesPage() {
     if (!contextReady) {
       setThreads([]);
       setResidents([]);
-      setActiveThread(null);
+      selectThread(null);
       setMessages([]);
       setPeerLastReadAt(null);
       setLoading(activeContext.loading || activeContext.switching);
@@ -179,7 +204,7 @@ export default function MessagesPage() {
     activeContextKeyRef.current = activeContext.contextKey;
     setThreads([]);
     setResidents([]);
-    setActiveThread(null);
+    selectThread(null);
     setMessages([]);
     setPeerLastReadAt(null);
     setErr(null);
@@ -219,7 +244,7 @@ export default function MessagesPage() {
     if (!threadId || !threads.length) return;
     const found = threads.find((thread) => String(thread.id) === threadId);
     if (found) {
-      setActiveThread(found);
+      selectThread(found);
       setView("chat");
     }
   }, [threads]);
@@ -235,9 +260,9 @@ export default function MessagesPage() {
     if (!socket || !contextReady) return;
 
     const onDm = (message: ChatMessage) => {
-      if (!message?.thread_id) return;
+      if (!alive.current || !message?.thread_id) return;
       const threadId = String(message.thread_id);
-      if (threadId === String(activeThread?.id || "")) {
+      if (threadId === threadRef.current && threadId === String(activeThread?.id || "")) {
         setMessages((prev) => {
           if (prev.some((item) => String(item.id) === String(message.id))) return prev;
           return [...prev, message];
@@ -324,12 +349,16 @@ export default function MessagesPage() {
       : undefined;
 
   async function send() {
-    if (!activeThread?.id) return;
+    if (!contextReady || !alive.current || !activeThread?.id || threadRef.current !== activeThread.id || sendLock.current || uploadLock.current) return;
+    const threadId = activeThread.id;
     const text = compose.trim();
     if (!text && !pendingAttachment) return;
+    sendLock.current = true;
     setSending(true);
     setErr(null);
-    const res: any = pendingAttachment
+    let res: any;
+    try {
+      res = pendingAttachment
       ? await messagesService.sendMediaMessage(activeThread.id, {
           body: text,
           message_type: pendingAttachment.type,
@@ -341,9 +370,17 @@ export default function MessagesPage() {
           ...scope,
         })
       : await messagesService.sendMessage(activeThread.id, text, scope);
-    setSending(false);
-    if (res?.error) {
-      setErr(String(res.error));
+    } catch {
+      if (alive.current && threadRef.current === threadId) setErr("Message delivery could not be confirmed. Check the conversation before retrying.");
+      return;
+    } finally {
+      sendLock.current = false;
+      if (alive.current) setSending(false);
+    }
+    if (!alive.current) return;
+    if (threadRef.current !== threadId) return;
+    if (res?.error || !res?.message?.id || res.message.thread_id !== threadId) {
+      setErr(String(res?.error || "Message delivery could not be confirmed."));
       return;
     }
     setCompose("");
@@ -365,26 +402,33 @@ export default function MessagesPage() {
 
   async function onPickMedia(files: FileList | null) {
     const file = files?.[0];
-    if (!file) return;
+    if (!file || !contextReady || !alive.current || !activeThread?.id || threadRef.current !== activeThread.id || uploadLock.current || sendLock.current) return;
+    if (!/^image\/(jpeg|png|webp|gif|heic|heif)$|^video\/(mp4|quicktime|webm)$/i.test(file.type)) { setErr("Choose a supported image or video."); if (fileInputRef.current) fileInputRef.current.value = ""; return; }
+    const threadId = activeThread.id;
+    uploadLock.current = true;
     setUploadingMedia(true);
     setErr(null);
     try {
       const mediaType = file.type.startsWith("video/") ? "video" : "image";
+      const base64 = await toBase64(file);
+      if (!alive.current || threadRef.current !== threadId) return;
       const uploaded: any = await messagesService.uploadMedia({
-        base64: await toBase64(file),
+        base64,
         mime: file.type || (mediaType === "video" ? "video/mp4" : "image/jpeg"),
         filename: file.name,
         mediaType,
       });
+      if (!alive.current || threadRef.current !== threadId) return;
       if (uploaded?.error || !uploaded?.url) {
         setErr(String(uploaded?.error || "Failed to upload media"));
         return;
       }
       setPendingAttachment({ url: uploaded.url, type: mediaType, name: file.name });
     } catch (e: any) {
-      setErr(e?.message || "Failed to upload media");
+      if (alive.current && threadRef.current === threadId) setErr(e?.message || "Failed to upload media");
     } finally {
-      setUploadingMedia(false);
+      uploadLock.current = false;
+      if (alive.current) setUploadingMedia(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
@@ -392,10 +436,10 @@ export default function MessagesPage() {
   const composerDock = view === "chat" ? (
     <div className="shrink-0 pt-2">
         {pendingAttachment ? (
-          <div className="mb-2 rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div className="mb-2 rounded-2xl border border-[var(--ois-line-100)] bg-black/20 p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="text-xs text-white/70">Attachment ready</div>
-              <button type="button" onClick={() => setPendingAttachment(null)} className="text-xs text-white/45">
+              <div className="text-xs text-[color:var(--ois-ink-700)]">Attachment ready</div>
+              <button type="button" onClick={() => setPendingAttachment(null)} className="text-xs text-[color:var(--ois-ink-450)]">
                 Remove
               </button>
             </div>
@@ -408,7 +452,7 @@ export default function MessagesPage() {
         ) : null}
 
         <div
-          className="flex items-end gap-2 rounded-[24px] border border-white/10 bg-white/[0.035] px-2.5 py-2 backdrop-blur-xl"
+          className="flex items-end gap-2 rounded-[24px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] px-2.5 py-2 backdrop-blur-xl"
           style={{ paddingBottom: "max(8px, env(safe-area-inset-bottom))" }}
         >
           <input
@@ -421,8 +465,8 @@ export default function MessagesPage() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            disabled={uploadingMedia}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/72 transition hover:bg-white/10"
+            disabled={uploadingMedia || sending || !contextReady}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[color:var(--ois-ink-720)] transition hover:bg-[var(--ois-wash-100)]"
             title="Attach image or video"
           >
             {uploadingMedia ? <FiRefreshCw className="animate-spin" /> : <FiPaperclip />}
@@ -435,21 +479,21 @@ export default function MessagesPage() {
               e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 128)}px`;
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void send();
               }
             }}
             rows={1}
             placeholder="Type a message"
-            className="min-h-[40px] max-h-32 flex-1 resize-none bg-transparent px-1 py-2 text-sm text-white outline-none placeholder:text-white/35"
+            className="min-h-[40px] max-h-32 flex-1 resize-none bg-transparent px-1 py-2 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-350)]"
           />
           <button
             type="button"
             onClick={() => void send()}
-            disabled={sending || (!compose.trim() && !pendingAttachment)}
+            disabled={sending || uploadingMedia || !contextReady || (!compose.trim() && !pendingAttachment)}
             className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition ${
-              sending || (!compose.trim() && !pendingAttachment) ? "bg-white/[0.05] text-white/35" : "bg-white text-black"
+              sending || (!compose.trim() && !pendingAttachment) ? "bg-[var(--ois-wash-50)] text-[color:var(--ois-ink-350)]" : "bg-white text-black"
             }`}
           >
             <FiSend className="h-4 w-4" />
@@ -459,7 +503,10 @@ export default function MessagesPage() {
   ) : null;
 
   return (
-    <ConsumerShell title="Messages" subtitle={subtitle} strip={strip} hideStrip disableContentScroll={view === "chat"} wide backHref="/home">
+    <PhysicalWorkspaceChrome view="Messages" switchDisabled={sending||uploadingMedia||Boolean(compose.trim()||pendingAttachment)} sidebar={<nav aria-label="Messages sections"><button type="button" aria-current={view==="list"&&!showPeople?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>{selectThread(null);setView("list");setShowPeople(false);}}><Inbox size={16}/>Inbox</button><button type="button" aria-current={showPeople&&view==="list"?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>{selectThread(null);setView("list");setShowPeople(true);}}><SquarePen size={16}/>New message</button>{activeThread?<button type="button" aria-current={view==="chat"?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>setView("chat")}><MessageCircle size={16}/>{displayName(activeThread.peer)}</button>:null}</nav>}>
+    <div className="oyi-security-shell"><ConsumerShell title="Messages" subtitle={subtitle} strip={strip} hideStrip disableContentScroll={view === "chat"}>
+    <div className="oyi-living-page mx-auto w-full max-w-[760px] lg:max-w-[860px]">
+    {view==="list"?<div className="mb-4 hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">Your messages</h1><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">Stay connected with your household.</p></div>:null}
 
       {err ? (
         <div className="mb-3 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
@@ -469,18 +516,18 @@ export default function MessagesPage() {
 
       {view === "list" ? (
         <div className="space-y-1">
-          <div className="flex items-center gap-2 border-b border-white/[0.07] pb-3">
-            <FiSearch className="text-white/40" />
+          <div className="flex items-center gap-2 border-b border-[var(--ois-line-70)] pb-3">
+            <FiSearch className="text-[color:var(--ois-ink-400)]" />
             <input
               value={listQuery}
               onChange={(e) => setListQuery(e.target.value)}
               placeholder="Search messages"
-              className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/35"
+              className="flex-1 bg-transparent text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-350)]"
             />
             <button
               type="button"
               onClick={() => setShowPeople((v) => !v)}
-              className="grid h-9 w-9 place-items-center rounded-full text-white/72 transition hover:bg-white/[0.06]"
+              className="grid h-9 w-9 place-items-center rounded-full text-[color:var(--ois-ink-720)] transition hover:bg-[var(--ois-wash-60)]"
               title="New message"
             >
               <FiEdit2 />
@@ -488,7 +535,7 @@ export default function MessagesPage() {
             <button
               type="button"
               onClick={() => void boot()}
-              className="grid h-9 w-9 place-items-center rounded-full text-white/72 transition hover:bg-white/[0.06]"
+              className="grid h-9 w-9 place-items-center rounded-full text-[color:var(--ois-ink-720)] transition hover:bg-[var(--ois-wash-60)]"
               title="Refresh"
             >
               <FiRefreshCw />
@@ -496,9 +543,9 @@ export default function MessagesPage() {
           </div>
 
           {showPeople ? (
-            <div className="rounded-2xl border border-white/10 bg-black/20 p-2">
+            <div className="rounded-2xl border border-[var(--ois-line-100)] bg-black/20 p-2">
               <div className="flex items-center gap-2 px-2">
-                <FiSearch className="text-white/45" />
+                <FiSearch className="text-[color:var(--ois-ink-450)]" />
                 <input
                   value={peopleQuery}
                   onChange={(e) => {
@@ -506,7 +553,7 @@ export default function MessagesPage() {
                     void loadResidents(e.target.value);
                   }}
                   placeholder="Find resident"
-                  className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/35"
+                  className="flex-1 bg-transparent text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-350)]"
                 />
               </div>
               <div className="mt-2 max-h-44 overflow-auto space-y-1">
@@ -515,47 +562,45 @@ export default function MessagesPage() {
                     key={r.id}
                     type="button"
                     onClick={() => void openThreadFromResident(r.id)}
-                    className="w-full rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2 text-left"
+                    className="w-full rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] hover:bg-[var(--ois-wash-100)] px-3 py-2 text-left"
                   >
-                    <div className="text-sm text-white">{displayName(r)}</div>
-                    <div className="mt-0.5 text-[11px] text-white/45">{presenceLabel(r)}</div>
+                    <div className="text-sm text-[color:var(--ois-foreground)]">{displayName(r)}</div>
+                    <div className="mt-0.5 text-[11px] text-[color:var(--ois-ink-450)]">{presenceLabel(r)}</div>
                   </button>
                 ))}
                 {filteredResidents.length === 0 ? (
-                  <div className="px-3 py-2 text-xs text-white/50">No residents found.</div>
+                  <div className="px-3 py-2 text-xs text-[color:var(--ois-ink-500)]">No residents found.</div>
                 ) : null}
               </div>
             </div>
           ) : null}
 
-          {loading ? <div className="py-4 text-xs text-white/50">Loading...</div> : null}
+          {loading ? <div className="py-4 text-xs text-[color:var(--ois-ink-500)]">Loading...</div> : null}
           {!loading && filteredThreads.length === 0 ? (
-            <div className="py-6 text-center text-xs text-white/45">No messages yet.</div>
+            <div className="rounded-[20px] border border-[var(--ois-line-75)] bg-[var(--ois-wash-30)] px-4 py-8 text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><MessageCircle size={20}/></div><h2 className="mt-3 text-sm font-semibold">No messages yet</h2><p className="mt-1 text-xs text-[color:var(--ois-ink-500)]">Start a conversation with a household member.</p><button type="button" onClick={()=>setShowPeople(true)} className="mt-4 rounded-lg border border-sky-300/30 bg-sky-900/40 px-4 py-2 text-sm">New message</button></div>
           ) : null}
 
-          <div className="divide-y divide-white/[0.06]">
+          <div className="divide-y divide-[var(--ois-line-60)]">
             {filteredThreads.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => {
-                  setActiveThread(t);
+                  selectThread(t);
                   setView("chat");
                 }}
-                className="flex w-full items-center gap-3 py-3 text-left transition hover:bg-white/[0.03]"
+                className="flex w-full items-center gap-3 py-3 text-left transition hover:bg-[var(--ois-wash-30)]"
               >
-                <div className="h-9 w-9 shrink-0 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-white/90 text-sm">
-                  {initials(t.peer)}
-                </div>
+                <OyiUserAvatar name={displayName(t.peer)} url={t.peer?.avatar_url} className="h-9 w-9"/>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-sm text-white font-medium truncate">{displayName(t.peer)}</div>
-                      <div className="text-[11px] text-white/40">{presenceLabel(t.peer)}</div>
+                      <div className="text-sm text-[color:var(--ois-foreground)] font-medium truncate">{displayName(t.peer)}</div>
+                      <div className="text-[11px] text-[color:var(--ois-ink-400)]">{presenceLabel(t.peer)}</div>
                     </div>
-                    <div className="text-[10px] text-white/45 shrink-0">{shortTime(t.last_message_at)}</div>
+                    <div className="text-[10px] text-[color:var(--ois-ink-450)] shrink-0">{shortTime(t.last_message_at)}</div>
                   </div>
-                  <div className="mt-0.5 text-xs text-white/55 truncate">
+                  <div className="mt-0.5 text-xs text-[color:var(--ois-ink-550)] truncate">
                     {t.last_message?.body || "Start conversation"}
                   </div>
                 </div>
@@ -579,21 +624,19 @@ export default function MessagesPage() {
                 : "calc(100dvh - 240px - var(--sat) - var(--sab) - 112px)",
           }}
         >
-          <div className="flex items-center gap-3 border-b border-white/[0.07] pb-3">
+          <div className="flex items-center gap-3 border-b border-[var(--ois-line-70)] pb-3">
             <button
               type="button"
-              onClick={() => setView("list")}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/72 transition hover:bg-white/[0.06]"
+              onClick={() => { selectThread(null); setView("list"); }}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[color:var(--ois-ink-720)] transition hover:bg-[var(--ois-wash-60)]"
               aria-label="Back"
             >
               <FiChevronLeft />
             </button>
-            <div className="h-8 w-8 shrink-0 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-white/90 text-sm">
-              {initials(activeThread?.peer)}
-            </div>
+            <OyiUserAvatar name={displayName(activeThread?.peer)} url={activeThread?.peer?.avatar_url} className="h-8 w-8"/>
             <div className="min-w-0">
-              <div className="text-sm text-white font-semibold truncate">{displayName(activeThread?.peer)}</div>
-              <div className="text-[11px] text-white/45">{presenceLabel(activeThread?.peer)}</div>
+              <div className="text-sm text-[color:var(--ois-foreground)] font-semibold truncate">{displayName(activeThread?.peer)}</div>
+              <div className="text-[11px] text-[color:var(--ois-ink-450)]">{presenceLabel(activeThread?.peer)}</div>
             </div>
           </div>
 
@@ -603,7 +646,7 @@ export default function MessagesPage() {
             style={{ minHeight: 0, paddingBottom: "28px", WebkitOverflowScrolling: "touch" }}
           >
             {messages.length === 0 ? (
-              <div className="py-8 text-center text-xs text-white/45">No messages yet.</div>
+              <div className="py-8 text-center text-xs text-[color:var(--ois-ink-450)]">No messages yet.</div>
             ) : (
               messages.map((m) => {
                 const mine = String(m.sender_id || "") === myId;
@@ -612,19 +655,17 @@ export default function MessagesPage() {
                 return (
                   <div key={m.id} className={`flex items-end gap-2 ${mine ? "justify-end" : "justify-start"}`}>
                     {!mine ? (
-                      <div className="mb-1 h-8 w-8 shrink-0 rounded-full border border-white/10 bg-white/10 text-[11px] font-semibold text-white/80 flex items-center justify-center">
-                        {initials(activeThread?.peer)}
-                      </div>
+                      <OyiUserAvatar name={displayName(activeThread?.peer)} url={activeThread?.peer?.avatar_url} className="h-8 w-8"/>
                     ) : null}
                     <div
                       className={`max-w-[82%] rounded-[24px] px-3.5 py-2.5 shadow-[0_12px_28px_rgba(0,0,0,0.18)] ${
                         mine
-                          ? "bg-emerald-500/20 text-emerald-50 border border-emerald-400/20 rounded-br-[8px]"
-                          : "bg-black/30 text-white border border-white/10 rounded-bl-[8px]"
+                          ? "bg-sky-500/15 text-sky-50 border border-sky-400/20 rounded-br-[8px]"
+                          : "bg-black/30 text-white border border-[var(--ois-line-100)] rounded-bl-[8px]"
                       }`}
                     >
                       {media ? (
-                        <div className="mb-2 overflow-hidden rounded-2xl border border-white/10 bg-black/30">
+                        <div className="mb-2 overflow-hidden rounded-2xl border border-[var(--ois-line-100)] bg-black/30">
                           {media.type === "video" ? (
                             <video src={media.url} controls className="max-h-72 w-full bg-black object-cover" />
                           ) : (
@@ -633,7 +674,7 @@ export default function MessagesPage() {
                         </div>
                       ) : null}
                       {m.body ? <div className="text-sm whitespace-pre-wrap break-words">{m.body}</div> : null}
-                      <div className={`mt-1.5 flex items-center gap-1 text-[10px] ${mine ? "justify-end text-emerald-100/65" : "justify-end text-white/45"}`}>
+                      <div className={`mt-1.5 flex items-center gap-1 text-[10px] ${mine ? "justify-end text-sky-100/65" : "justify-end text-[color:var(--ois-ink-450)]"}`}>
                         <span>{shortTime(m.created_at)}</span>
                         {mine ? (
                           readByPeer ? (
@@ -642,7 +683,7 @@ export default function MessagesPage() {
                               <FiCheck className="h-3 w-3 -ml-1" />
                             </span>
                           ) : (
-                            <FiCheck className="h-3 w-3 text-white/55" />
+                            <FiCheck className="h-3 w-3 text-[color:var(--ois-ink-550)]" />
                           )
                         ) : null}
                       </div>
@@ -656,6 +697,8 @@ export default function MessagesPage() {
           {composerDock}
         </div>
       )}
-    </ConsumerShell>
+    </div></ConsumerShell>
+    {contextReady&&view==="list"?<OyiConversationWorkspace key={activeContext.contextKey+":messages"} embedded embeddedModule="messages"/>:null}</div>
+    </PhysicalWorkspaceChrome>
   );
 }

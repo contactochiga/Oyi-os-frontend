@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import ts from "typescript";
+const source=fs.readFileSync("src/lib/measurementPresentation.ts","utf8");
+const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2020}}).outputText;
+const {formatDistanceMeters}=await import("data:text/javascript;base64,"+Buffer.from(compiled).toString("base64"));
+assert.equal(formatDistanceMeters(1000,"metric"),"1 km");
+assert.equal(formatDistanceMeters(20,"imperial"),"66 ft");
+assert.equal(formatDistanceMeters(1000,"imperial"),"3281 ft");
+assert.equal(formatDistanceMeters(1609.344,"imperial"),"1 mi");
+assert.equal(formatDistanceMeters(null,"metric"),"—");
+assert.equal(formatDistanceMeters(-1,"imperial"),"—");
+const page=fs.readFileSync("src/app/settings/proximity/page.tsx","utf8");
+assert.ok(page.includes("update({ radius_meters: radius }"));
+assert.ok(page.includes("formatDistanceMeters(radius,unit)"));
+console.log("Measurement presentation and canonical radius regression passed");

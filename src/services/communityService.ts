@@ -102,6 +102,7 @@ export type CommunityComment = {
 };
 
 export type CommunityUploadPayload = {
+  estateId?: string;
   base64: string;
   mime: string;
   filename?: string;
@@ -154,6 +155,12 @@ function throwCommunityError(err: any, fallback: string): never {
 }
 
 export const communityService = {
+  async getMediaAccess(postId: string, index: number): Promise<{url: string; expires_in: number}> {
+    const res=await API.get(`/community/post/${encodeURIComponent(postId)}/media/${index}`);
+    const url=String(res.data?.url || "");
+    if(!url.startsWith("https://")) throw new Error("Attachment unavailable");
+    return {url,expires_in:Number(res.data?.expires_in)||300};
+  },
   // ✅ GET /community/posts/estate/:estateId
   async listByEstate(estateId: string): Promise<CommunityPost[]> {
     try {

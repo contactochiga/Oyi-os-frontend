@@ -83,8 +83,18 @@ reject(
 );
 expect(
   "src/app/home/page.tsx",
+  /redirect\("\/ai"\)/,
+  "Legacy Home must redirect to canonical conversational Home",
+);
+expect(
+  "src/app/components/remotes/HomeSummaryPanel.tsx",
+  /deviceService\.getRuntimeDevices\(activeContext\.home_id\)/,
+  "Canonical Home summary must source assigned devices from active-home Runtime V2",
+);
+expect(
+  "src/app/devices/DevicesClient.tsx",
   /deviceService\.getRuntimeDevicesWithPreferences\(estateId, homeId\)/,
-  "Home quick devices must use Runtime V2 for assigned/current devices",
+  "Canonical Devices favorites must use Runtime V2 for assigned/current devices",
 );
 expect(
   "src/services/deviceService.ts",
@@ -92,9 +102,9 @@ expect(
   "getRuntimeDevicesWithPreferences must still source its device truth from Runtime V2, only merging in the stored favorite preference",
 );
 reject(
-  "src/app/home/page.tsx",
+  "src/app/components/remotes/HomeSummaryPanel.tsx",
   /getRegistryDevices\(estateId/,
-  "Home quick devices must not fetch broad estate registry inventory",
+  "Home Summary must not fetch broad estate registry inventory",
 );
 expect(
   "src/services/deviceService.ts",
@@ -112,7 +122,7 @@ expect(
   "Security devices must be scoped through Runtime V2",
 );
 reject(
-  "src/app/utilities/page.tsx",
+  "src/app/wallet/WalletServiceWorkflows.tsx",
   /deviceService\.getRuntimeDevices\(active\.home_id/,
   "Utilities must not trigger full Runtime V2 inventory in the background",
 );

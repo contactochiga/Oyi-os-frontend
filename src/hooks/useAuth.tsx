@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from "
 import { useRouter } from "next/navigation";
 import { deleteCookie } from "@/lib/auth";
 import { useSessionStore, type SessionUser } from "@/store/useSessionStore";
+import { useSystemPreferences } from "@/store/useSystemPreferences";
 import API, { setApiAuthToken } from "@/services/api";
 import { clearOyiWatchSession, syncOyiWatchSession } from "@/services/watchSyncService";
 import { clearOnboardingTourTemporaryState } from "@/services/onboardingTour";
@@ -56,6 +57,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Watch sync is opportunistic; login/session restore must never fail because a watch is absent.
     });
   }, [token, user]);
+
+  useEffect(() => {
+    const owner = ready && token && user?.id ? String(user.id) : null;
+    void useSystemPreferences.getState().load(owner);
+    return () => { void useSystemPreferences.getState().load(null); };
+  }, [ready, token, user?.id]);
 
   // ✅ refresh context on boot (fix iOS “no estate linked / no home selected”)
   useEffect(() => {

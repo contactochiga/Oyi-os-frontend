@@ -11,6 +11,7 @@ type Props = {
   busy?: boolean;
   onToggleGang?: (gangIndex: number, next: boolean) => void;
   size?: number; // px
+  showLabels?: boolean;
 };
 
 function ringClass({
@@ -46,6 +47,7 @@ export default function GangRingSwitch({
   busy,
   onToggleGang,
   size = 56,
+  showLabels = false,
 }: Props) {
   const gangs = useMemo(() => {
     const arr = [0, 1, 2].slice(0, gangCount);
@@ -53,7 +55,7 @@ export default function GangRingSwitch({
   }, [gangCount]);
 
   return (
-    <div className="flex items-center gap-3">
+    <div className={`flex items-center gap-3 ${showLabels ? "oyi-labelled-gangs" : ""}`}>
       {gangs.map((i) => {
         const confirmed = values?.[i] ?? null;
         const pending = Boolean(pendingKeys?.[i]);
@@ -61,22 +63,26 @@ export default function GangRingSwitch({
         const cls = ringClass({ online, value: v, busy: busy || pending });
         const disabled = online === false || typeof onToggleGang !== "function";
 
+        const status = pending ? "Changing…" : online === false ? "Offline" : confirmed === null ? "Unknown" : confirmed ? "On" : "Off";
         return (
+          <div key={i} className={showLabels ? "oyi-gang-item" : "contents"}>
           <button
-            key={i}
             type="button"
             disabled={disabled}
             onClick={() => onToggleGang?.(i, !(v === true))}
             className={`relative rounded-full border border-white/10 bg-black/20 hover:bg-white/5 transition disabled:opacity-50 ${cls}`}
             style={{ width: size, height: size }}
-            aria-label={`Gang ${i + 1} ${pending ? "confirming" : "confirmed"} ${v === true ? "On" : "Off"}`}
+            aria-label={`Channel ${i + 1}: ${status}`}
           >
             {/* inner glass */}
             <span className="absolute inset-[10px] rounded-full bg-black/40" />
 
             {/* ring */}
             <span className="absolute inset-[6px] rounded-full ring-2 ring-inset" />
+            {showLabels ? <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="oyi-gang-power" aria-hidden="true"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/></svg> : null}
           </button>
+          {showLabels ? <><span className="oyi-gang-label">Channel {i + 1}</span><span className="oyi-gang-state">{status}</span></> : null}
+          </div>
         );
       })}
 

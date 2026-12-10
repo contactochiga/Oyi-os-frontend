@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import ts from "typescript";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const source = fs.readFileSync("src/lib/automationSuggestionReview.ts","utf8");
+const compiled = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+const mod = {exports:{}};
+new Function("module","exports","require",compiled)(mod,mod.exports,require);
+const {suggestionExpiry,isSuggestionCurrent,isSuggestionInScope}=mod.exports;
+const now=Date.parse("2026-12-04T15:00:00Z");
+const deadline=now+600000;
+assert.equal(suggestionExpiry(new Date(deadline).toISOString()),deadline);
+assert.equal(suggestionExpiry(deadline),deadline);
+for(const invalid of [null,undefined,"","invalid",NaN,Infinity,{},true]) {
+  assert.equal(suggestionExpiry(invalid),null);
+  assert.equal(isSuggestionCurrent(invalid,now),false);
+}
+assert.equal(isSuggestionCurrent(deadline,now),true);
+assert.equal(isSuggestionCurrent(deadline,deadline-1),true);
+assert.equal(isSuggestionCurrent(deadline,deadline),false);
+assert.equal(isSuggestionCurrent(deadline,deadline+1),false);
+const draft={actor_id:"actor",home_id:"home",estate_id:"estate",expires_at:deadline};
+assert.equal(isSuggestionInScope(draft,"actor","home","estate"),true);
+for(const scope of [["other","home","estate"],["actor","other","estate"],["actor","home","other"],[null,"home","estate"],["actor",null,"estate"],["actor","home",null]]) assert.equal(isSuggestionInScope(draft,...scope),false);
+assert.equal(isSuggestionInScope(null,"actor","home","estate"),false);
+const conversation=fs.readFileSync("src/app/components/OyiConversationWorkspace.tsx","utf8");
+const editor=fs.readFileSync("src/app/scenes/page.tsx","utf8");
+assert.match(conversation,/expires_at:expiry,proposal:draft\.proposal/);
+assert.doesNotMatch(conversation,/expires_at:Date\.now\(\)\+600000/);
+assert.match(editor,/reviewExpiresAt:draft\.expires_at/);
+assert.match(editor,/!isSuggestionCurrent\(current\.reviewExpiresAt\)/);
+assert.match(editor,/reviewExpiresAt: current\.reviewExpiresAt/);
+console.log("PASS suggestion expiry boundary, actor and household scope, original deadline and editor save guards");

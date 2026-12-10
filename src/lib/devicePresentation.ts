@@ -157,22 +157,22 @@ export function getDeviceIconTone(device: Record<string, any> = {}, runtime?: Pa
   const availability = runtime?.canonical_presentation?.availability || runtime?.presentation?.availability || runtime?.canonical_state?.availability || runtime?.canonicalState?.availability;
   const batteryLevel = runtime?.canonical_presentation?.batteryLevel || runtime?.presentation?.batteryLevel || runtime?.canonical_state?.batteryLevel || runtime?.canonicalState?.batteryLevel;
   if (availability === "offline" || availability === "provider_disconnected" || availability === "setup_incomplete") {
-    return "text-white/36 bg-white/[0.035] border-white/[0.08]";
+    return "oyi-device-icon-unavailable text-white/36 bg-white/[0.035] border-white/[0.08]";
   }
   if (availability === "stale") {
-    return "text-amber-100 bg-amber-400/[0.07] border-amber-300/12 shadow-[0_0_18px_rgba(251,191,36,0.10)]";
+    return "oyi-device-icon-stale text-amber-100 bg-amber-400/[0.07] border-amber-300/12 shadow-[0_0_18px_rgba(251,191,36,0.10)]";
   }
   if (batteryLevel === "critical") {
-    return "text-rose-100 bg-rose-400/[0.10] border-rose-300/16 shadow-[0_0_18px_rgba(251,113,133,0.14)]";
+    return "oyi-device-icon-critical text-rose-100 bg-rose-400/[0.10] border-rose-300/16 shadow-[0_0_18px_rgba(251,113,133,0.14)]";
   }
   const family = getDeviceFamily(device);
-  if (["climate", "thermostat", "fan", "purifier"].includes(family)) return "text-sky-200 bg-sky-400/10 border-sky-300/15 shadow-[0_0_20px_rgba(56,189,248,0.14)]";
-  if (["lock", "camera", "security"].includes(family)) return "text-emerald-200 bg-emerald-400/10 border-emerald-300/15 shadow-[0_0_20px_rgba(52,211,153,0.14)]";
-  if (["tv", "remote", "speaker"].includes(family)) return "text-violet-200 bg-violet-400/10 border-violet-300/15 shadow-[0_0_20px_rgba(167,139,250,0.14)]";
-  if (family === "curtain") return "text-purple-200 bg-purple-400/10 border-purple-300/15 shadow-[0_0_20px_rgba(192,132,252,0.14)]";
-  if (family === "sensor") return "text-cyan-200 bg-cyan-400/10 border-cyan-300/15 shadow-[0_0_20px_rgba(34,211,238,0.14)]";
-  if (family === "heater") return "text-orange-200 bg-orange-400/10 border-orange-300/15 shadow-[0_0_20px_rgba(251,146,60,0.14)]";
-  return "text-amber-200 bg-amber-400/10 border-amber-300/15 shadow-[0_0_20px_rgba(251,191,36,0.14)]";
+  if (["climate", "thermostat", "fan", "purifier"].includes(family)) return "oyi-device-icon-climate text-sky-200 bg-sky-400/10 border-sky-300/15 shadow-[0_0_20px_rgba(56,189,248,0.14)]";
+  if (["lock", "camera", "security"].includes(family)) return "oyi-device-icon-security text-emerald-200 bg-emerald-400/10 border-emerald-300/15 shadow-[0_0_20px_rgba(52,211,153,0.14)]";
+  if (["tv", "remote", "speaker"].includes(family)) return "oyi-device-icon-entertainment text-violet-200 bg-violet-400/10 border-violet-300/15 shadow-[0_0_20px_rgba(167,139,250,0.14)]";
+  if (family === "curtain") return "oyi-device-icon-curtain text-purple-200 bg-purple-400/10 border-purple-300/15 shadow-[0_0_20px_rgba(192,132,252,0.14)]";
+  if (family === "sensor") return "oyi-device-icon-sensor text-cyan-200 bg-cyan-400/10 border-cyan-300/15 shadow-[0_0_20px_rgba(34,211,238,0.14)]";
+  if (family === "heater") return "oyi-device-icon-heater text-orange-200 bg-orange-400/10 border-orange-300/15 shadow-[0_0_20px_rgba(251,146,60,0.14)]";
+  return "oyi-device-icon-power text-amber-200 bg-amber-400/10 border-amber-300/15 shadow-[0_0_20px_rgba(251,191,36,0.14)]";
 }
 
 export function getDeviceIconFromText(text: string) {

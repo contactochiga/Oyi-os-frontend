@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "smoke:oyi-reference": "node scripts/oyi-reference-surface-smoke.mjs",
+    "smoke:oyi-composer-voice": "node scripts/oyi-composer-voice-smoke.mjs",
+    "test:oyi-reference-browser": "node scripts/oyi-reference-browser.mjs",
     "smoke:camera-runtime-canonicalization": "node scripts/camera-runtime-canonicalization-smoke.mjs",
     "smoke:cameras-experience": "node scripts/cameras-experience-smoke.mjs",
     "smoke:consumer-p2-experience-foundation": "node scripts/consumer-p2-experience-foundation-smoke.mjs",
@@ -12,6 +15,10 @@
     "build:native-web": "next build",
     "start": "next start",
     "lint": "eslint . --ext .ts,.tsx",
+    "smoke:oyi-action-truth-contract": "node scripts/oyi-interaction-contract-smoke.mjs",
+    "smoke:oyi-interaction-contract": "node scripts/oyi-interaction-contract-smoke.mjs",
+    "smoke:oyi-interaction-surface": "node scripts/oyi-action-truth-surface-smoke.mjs",
+    "smoke:oyi-action-truth-surface": "node scripts/oyi-action-truth-surface-smoke.mjs",
     "cap:init": "npx cap init Ochiga com.ochiga.app",
     "cap:add:android": "npx cap add android",
     "cap:add:ios": "npx cap add ios",
@@ -175,7 +182,7 @@
     "@tanstack/react-query": "^5.0.0",
     "@tanstack/react-query-devtools": "^5.0.0",
     "@types/google.maps": "^3.58.0",
-    "axios": "^1.4.0",
+    "axios": "1.20.0",
     "firebase": "^10.7.0",
     "framer-motion": "^11.0.8",
     "hls.js": "^1.7.1",
@@ -184,6 +191,7 @@
     "mqtt": "^4.3.7",
     "next": "^15.1.7",
     "next-auth": "^4.24.7",
+    "oyi-interaction": "git+https://github.com/contactochiga/oyi-interaction.git#7862d2a4a403a8461d0106cebe32fc34993ffa09",
     "qrcode": "^1.5.3",
     "react": "19.1.0",
     "react-dom": "19.1.0",
@@ -209,5 +217,8 @@
     "eslint-config-next": "^15.1.7",
     "tailwindcss": "^4.1.12",
     "typescript": "^5.6.3"
+  },
+  "overrides": {
+    "follow-redirects": "1.16.2"
   }
 }

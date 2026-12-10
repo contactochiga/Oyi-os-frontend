@@ -1,4 +1,6 @@
 "use client";
+import { formatTemperature, formatTemperatureLabel } from "@/lib/temperaturePresentation";
+import { useTemperatureUnit } from "@/hooks/useTemperatureUnit";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -25,6 +27,7 @@ import {
 } from "lucide-react";
 
 import LayoutWrapper from "@/app/components/LayoutWrapper";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import BottomNav from "@/app/components/BottomNav";
 import useActiveContext from "@/hooks/useActiveContext";
@@ -136,11 +139,11 @@ function readOnState(device: AnyDevice, state: any) {
   if (channelValues.length) return false;
   return cleanBool(state?.switch) ?? cleanBool(state?.power) ?? cleanBool(state?.on) ?? cleanBool(state?.switch_1) ?? cleanBool(device?.switch) ?? cleanBool(device?.power) ?? cleanBool(device?.on);
 }
-function deviceSubtitle(device: AnyDevice, state: any, runtime?: Partial<DeviceRuntimeSummary> | null) {
-  if (runtime?.primary_state) return String(runtime.primary_state).replace(/_/g, " ");
+function deviceSubtitle(device: AnyDevice, state: any, runtime: Partial<DeviceRuntimeSummary> | null | undefined, unit: ReturnType<typeof useTemperatureUnit>) {
+  if (runtime?.primary_state) return formatTemperatureLabel(String(runtime.primary_state).replace(/_/g, " "),unit);
   if (["climate", "thermostat", "fan", "purifier", "heater"].includes(deviceFamily(device, runtime))) {
     const temp = state?.temp_current ?? state?.temperature ?? device?.temperature;
-    return temp ? `${temp}°` : "Climate";
+    return temp != null ? formatTemperature(temp,unit) : "Climate";
   }
   if (deviceFamily(device, runtime) === "curtain") return readOnState(device, state) ? "Open" : "Closed";
   return isOnline(device, runtime) === false ? "Offline" : "Ready";
@@ -156,6 +159,7 @@ function when(value?: string | null) {
 }
 
 export default function RoomsClient() {
+  const unit=useTemperatureUnit();
 	  const router = useRouter();
 	  const activeContext = useActiveContext();
 	  const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -166,6 +170,7 @@ export default function RoomsClient() {
 
   const [rooms, setRooms] = useState<RoomDTO[]>([]);
   const [selectedId, setSelectedId] = useState("all");
+  const consumedRoomLink=useRef("");
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -187,7 +192,14 @@ export default function RoomsClient() {
 	      if (loadContextKey !== activeContextKeyRef.current) return;
 	      const next = Array.isArray(list) ? list : [];
       setRooms(next);
-      setSelectedId((current) => (current !== "all" && !next.some((room) => String(room.id) === current) ? "all" : current));
+      const requested=new URLSearchParams(window.location.search).get("roomId");
+      const linkKey=loadContextKey+":"+String(requested||"");
+      if(requested&&consumedRoomLink.current!==linkKey){
+        consumedRoomLink.current=linkKey;
+        const match=next.find(room=>String(room.id)===requested);
+        setSelectedId(match?String(match.id):"all");
+        if(!match)setErr("The requested space is not available in this home.");
+      }else setSelectedId((current) => (current !== "all" && !next.some((room) => String(room.id) === current) ? "all" : current));
     } catch (e: any) {
       setErr(e?.response?.data?.error || e?.message || "Failed to load spaces");
     } finally {
@@ -249,8 +261,8 @@ export default function RoomsClient() {
       if (candidate && (!lastSync || new Date(candidate).getTime() > new Date(lastSync).getTime())) lastSync = candidate;
     }
     const temp = selectedRoom?.ai_profile?.temperature ?? selectedRoom?.ai_profile?.temp ?? null;
-    const occupancy = selectedRoom ? (devices.length ? "Responsive" : "No devices") : rooms.length ? `${rooms.length} spaces` : "Not mapped";
-    const ambience = active ? "Active" : devices.length ? "Calm" : "Unavailable";
+    const occupancy = "Unavailable";
+    const ambience = "Unavailable";
     return { total: devices.length, online, knownOffline, active, temp, occupancy, ambience, lastSync };
 	  }, [onMap, rooms.length, runtimeMap, selectedDevices, selectedRoom, stateMap]);
 
@@ -362,28 +374,29 @@ export default function RoomsClient() {
 
   return (
     <LayoutWrapper>
-      <main className="fixed inset-0 overflow-hidden bg-[#02060b] text-white md:left-[108px]">
+      <PhysicalWorkspaceChrome view="Spaces" switchDisabled={Boolean(busyId || detailsOpen || createOpen)} sidebar={<div className="oyi-physical-room-list"><h3>Rooms</h3>{chips.map(({id,label,Icon}) => <button type="button" key={id} aria-pressed={selectedId === id} onClick={() => focusSpace(id)}><Icon size={15}/>{label}</button>)}</div>}>
+      <main className="oyi-physical-main fixed inset-0 overflow-hidden bg-[var(--ois-module-canvas)] text-[color:var(--ois-foreground)] md:left-[108px]">
         <div className="oyi-ambient-bg" />
-        <div className="fixed inset-x-0 z-[80] px-4 md:left-[108px]" style={{ top: "calc(8px + var(--sat))" }}>
+        <div className="oyi-physical-legacy-header fixed inset-x-0 z-[80] px-4 md:left-[108px]" style={{ top: "calc(8px + var(--sat))" }}>
           <div className="mx-auto flex w-full max-w-[860px] items-center justify-between gap-3 lg:max-w-[1180px] xl:max-w-[1400px]">
             <div className="flex min-w-0 items-center gap-2.5">
-              <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-white">Spaces</h1>
+              <h1 className="truncate text-[24px] font-semibold leading-none tracking-[-0.055em] text-[color:var(--ois-foreground)]">Spaces</h1>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <div className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.028] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl"><MessagesInboxButton /></div>
+              <div className="grid h-10 w-10 place-items-center rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-28)] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl"><MessagesInboxButton /></div>
               <button type="button" onClick={() => router.push("/ai?module=rooms")} className="hidden h-10 w-10 place-items-center rounded-full border border-sky-300/25 bg-sky-400/10 text-sky-200 shadow-[0_0_22px_rgba(56,189,248,0.16)] sm:grid" aria-label="Open Oyi AI">
                 <Waves className="h-5 w-5" />
               </button>
             </div>
           </div>
         </div>
-        <div className="relative z-10 h-full overflow-y-auto px-4 pb-[calc(118px+var(--sab))]" style={{ paddingTop: "calc(68px + var(--sat))" }}>
+        <div className="oyi-spaces-scroll oyi-physical-scroll relative z-10 h-full overflow-y-auto px-4 pb-[calc(118px+var(--sab))]" style={{ paddingTop: "calc(68px + var(--sat))" }}>
           <div className="mx-auto w-full max-w-[860px] space-y-3.5 lg:max-w-[1180px] xl:max-w-[1400px]">
-            <div className="flex gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="oyi-spaces-chips flex gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {chips.map(({ id, label, Icon }) => {
                 const active = selectedId === id;
                 return (
-                  <button key={id} ref={(node) => { chipRefs.current[id] = node; }} type="button" onClick={() => focusSpace(id)} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-all duration-300", active ? "border-blue-400/70 bg-blue-500/12 text-sky-200 shadow-[0_0_16px_rgba(0,122,255,0.18)]" : "border-white/[0.075] bg-white/[0.025] text-white/62")}>
+                  <button key={id} ref={(node) => { chipRefs.current[id] = node; }} type="button" onClick={() => focusSpace(id)} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-all duration-300", active ? "border-blue-400/70 bg-blue-500/12 text-sky-200 shadow-[0_0_16px_rgba(0,122,255,0.18)]" : "border-[var(--ois-line-75)] bg-[var(--ois-wash-25)] text-[color:var(--ois-ink-620)]")}>
                     <Icon className="h-3.5 w-3.5" />
                     <span>{label}</span>
                   </button>
@@ -391,19 +404,20 @@ export default function RoomsClient() {
               })}
             </div>
 
+            <div className="oyi-spaces-heading"><div><h1>{selectedLabel}</h1><p>{summary.total} assigned devices · {summary.online} confirmed online</p></div><button type="button" disabled={loading || !homeId} onClick={() => setCreateOpen(true)}>+ Add space</button></div>
             {err ? <div className="rounded-[16px] border border-red-300/15 bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-100">{err}</div> : null}
-            {!homeId ? <div className="rounded-[18px] border border-white/[0.07] bg-white/[0.03] p-4 text-[12px] text-white/58">No home selected yet. Join or choose a home to view spaces.</div> : null}
+            {!homeId ? <div className="rounded-[18px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-30)] p-4 text-[12px] text-[color:var(--ois-ink-580)]">No home selected yet. Join or choose a home to view spaces.</div> : null}
 
-            <section className="relative overflow-hidden rounded-[32px] border border-white/[0.075] bg-[#030914]/90 p-3 shadow-[0_24px_86px_rgba(0,0,0,0.50)] backdrop-blur-xl">
+            <section className="oyi-spaces-map relative overflow-hidden rounded-[32px] border border-[var(--ois-line-75)] bg-[var(--ois-space-canvas)]/90 p-3 shadow-[0_24px_86px_rgba(0,0,0,0.50)] backdrop-blur-xl">
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_58%_43%,rgba(0,122,255,0.24),transparent_39%),radial-gradient(circle_at_22%_24%,rgba(14,165,233,0.12),transparent_30%),linear-gradient(135deg,rgba(255,255,255,0.055),transparent)]" />
-              <div className="absolute inset-3 rounded-[26px] border border-white/[0.045] bg-[#020812]/58" />
+              <div className="absolute inset-3 rounded-[26px] border border-[var(--ois-line-45)] bg-[var(--ois-space-raised)]/58" />
               <div className="absolute inset-3 opacity-[0.14] [background-image:linear-gradient(rgba(59,130,246,.45)_1px,transparent_1px),linear-gradient(90deg,rgba(59,130,246,.45)_1px,transparent_1px)] [background-size:30px_30px]" />
 
-              <div className="relative z-10 grid gap-3 md:min-h-[536px] md:grid-cols-[minmax(162px,30%)_minmax(0,1fr)_42px] lg:grid-cols-[minmax(200px,280px)_minmax(0,1fr)_42px]">
+              <div className="oyi-spaces-map-layout relative z-10 grid gap-3 md:min-h-[536px] md:grid-cols-[minmax(162px,30%)_minmax(0,1fr)_42px] lg:grid-cols-[minmax(200px,280px)_minmax(0,1fr)_42px]">
                 <RoomSummaryPanel selectedLabel={selectedLabel} selectedRoom={selectedRoom} summary={summary} onDetails={() => setDetailsOpen(true)} />
 
-                <div className="relative h-[390px] min-w-0 overflow-hidden rounded-[26px] border border-white/[0.035] bg-black/10 md:h-auto">
-                {loading ? <div className="absolute inset-0 z-20 grid place-items-center bg-black/20 text-[12px] text-white/58"><LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" /> Syncing spaces...</div> : null}
+                <div className="oyi-spaces-diagram relative h-[390px] min-w-0 overflow-hidden rounded-[26px] border border-[var(--ois-line-35)] bg-black/10 md:h-auto">
+                {loading ? <div className="absolute inset-0 z-20 grid place-items-center bg-black/20 text-[12px] text-[color:var(--ois-ink-580)]"><LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" /> Syncing spaces...</div> : null}
                 {twinRooms.length ? (
                   <div className="absolute inset-3 transition-transform duration-500 ease-out">
                     <div className="pointer-events-none absolute left-[36%] top-[38%] h-[22%] w-[28%] rounded-[20px] border border-sky-300/10 bg-sky-400/[0.025]" />
@@ -416,12 +430,12 @@ export default function RoomsClient() {
                       const active = selectedId === "all" || selectedId === space.id;
                       const RoomIcon = space.Icon;
                       return (
-                        <button key={space.id} type="button" onClick={() => router.push(`/room?roomId=${encodeURIComponent(space.id)}&roomName=${encodeURIComponent(space.name)}`)} className={cn("absolute rounded-[16px] border text-left transition-all duration-500 ease-out", active ? "z-10 scale-[1.035] border-sky-300/85 bg-sky-400/[0.13] shadow-[0_0_38px_rgba(0,122,255,0.58),inset_0_0_32px_rgba(0,122,255,0.22)]" : "scale-[0.985] border-slate-400/18 bg-white/[0.03] opacity-56 hover:scale-[1.01] hover:opacity-90")} style={{ left: `${space.x}%`, top: `${space.y}%`, width: `${space.w}%`, height: `${space.h}%` }}>
+                        <button key={space.id} type="button" onClick={() => focusSpace(String(space.id))} className={cn("absolute rounded-[16px] border text-left transition-all duration-500 ease-out", active ? "z-10 scale-[1.035] border-sky-300/85 bg-sky-400/[0.13] shadow-[0_0_38px_rgba(0,122,255,0.58),inset_0_0_32px_rgba(0,122,255,0.22)]" : "scale-[0.985] border-slate-400/18 bg-[var(--ois-wash-30)] opacity-56 hover:scale-[1.01] hover:opacity-90")} style={{ left: `${space.x}%`, top: `${space.y}%`, width: `${space.w}%`, height: `${space.h}%` }}>
                           <div className="relative flex h-full flex-col items-center justify-center gap-1.5 px-1 text-center">
                             {active ? <span className="pointer-events-none absolute inset-1 rounded-[14px] border border-sky-200/30 animate-pulse" /> : null}
                             {active && selectedId !== "all" ? <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-emerald-300/12 px-2 py-0.5 text-[9px] font-semibold text-emerald-200">{summary.occupancy}</span> : null}
-                            <span className={cn("grid h-10 w-10 place-items-center rounded-full border transition-all duration-500", active ? "border-sky-300/30 bg-sky-400/18 text-sky-100 shadow-[0_0_24px_rgba(56,189,248,0.32)]" : "border-white/10 bg-white/[0.04] text-white/42")}><RoomIcon className="h-4 w-4" /></span>
-                            <span className="max-w-full truncate text-[11px] font-semibold text-white/88">{shortRoomName(space.name)}</span>
+                            <span className={cn("grid h-10 w-10 place-items-center rounded-full border transition-all duration-500", active ? "border-sky-300/30 bg-sky-400/18 text-sky-100 shadow-[0_0_24px_rgba(56,189,248,0.32)]" : "border-[var(--ois-line-100)] bg-[var(--ois-wash-40)] text-[color:var(--ois-ink-420)]")}><RoomIcon className="h-4 w-4" /></span>
+                            <span className="max-w-full truncate text-[11px] font-semibold text-[color:var(--ois-ink-880)]">{shortRoomName(space.name)}</span>
                           </div>
                         </button>
                       );
@@ -431,25 +445,26 @@ export default function RoomsClient() {
                   <div className="absolute inset-0 grid place-items-center p-6 text-center">
                     <div>
                       <div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><Home className="h-5 w-5" /></div>
-                      <div className="mt-3 text-sm font-semibold text-white">No spaces mapped yet.</div>
-                      <div className="mt-1 text-xs text-white/45">Add your first room to build the living environment map.</div>
+                      <div className="mt-3 text-sm font-semibold text-[color:var(--ois-foreground)]">No spaces mapped yet.</div>
+                      <div className="mt-1 text-xs text-[color:var(--ois-ink-450)]">Add your first room to build the living environment map.</div>
                       <button type="button" onClick={() => setCreateOpen(true)} disabled={loading || !homeId} className="mt-4 rounded-full bg-white px-4 py-2 text-[12px] font-semibold text-black disabled:opacity-50">Add Space</button>
                     </div>
                   </div>
                 )}
                 </div>
 
-                <div className="relative z-20 flex flex-row gap-2 md:flex-col">
+                <div className="oyi-spaces-map-tools relative z-20 flex flex-row gap-2 md:flex-col">
                   <TwinControl label="2D" active Icon={Grid2X2} />
                   <TwinControl label="Layers" Icon={Layers3} />
                   <TwinControl label="Expand" Icon={Expand} />
                 </div>
               </div>
             </section>
+            <p className="oyi-spaces-map-caption">Room diagram · schematic arrangement, not a measured floor plan.</p>
 
             <section className="space-y-2">
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-white">Favorite Controls</h2>
+                <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">Room controls</h2>
                 <button type="button" onClick={loadRooms} disabled={loading || !homeId} className="text-[11px] font-medium text-sky-300/76">Refresh</button>
               </div>
               {favoriteControls.length ? (
@@ -463,16 +478,16 @@ export default function RoomsClient() {
 	                    const Icon = iconForDevice(device, runtime);
 	                    const online = isOnline(device, runtime);
 	                    return (
-	                      <button key={sid || pickName(device)} type="button" disabled={!sid || online === false || busyId === sid} onClick={() => void toggleDevice(device, !(on === true))} className="min-h-[78px] w-[142px] shrink-0 snap-start rounded-[18px] border border-white/[0.065] bg-white/[0.03] p-2.5 text-left transition hover:bg-white/[0.052] disabled:opacity-45">
+	                      <button key={sid || pickName(device)} type="button" disabled={!sid || online === false || busyId === sid} onClick={() => void toggleDevice(device, !(on === true))} className="min-h-[78px] w-[142px] shrink-0 snap-start rounded-[18px] border border-[var(--ois-line-65)] bg-[var(--ois-wash-30)] p-2.5 text-left transition hover:bg-[var(--ois-wash-52)] disabled:opacity-45">
                         <div className="flex h-full flex-col justify-between">
                           <div>
                             <span className="grid h-7 w-7 place-items-center rounded-full border border-sky-300/12 bg-sky-400/10 text-sky-200"><Icon className="h-3.5 w-3.5" /></span>
-                            <div className="mt-2 line-clamp-1 text-[12px] font-semibold leading-4 text-white">{pickName(device)}</div>
-                            <div className="mt-0.5 text-[10px] text-white/42">{device.__roomName || selectedLabel}</div>
+                            <div className="mt-2 line-clamp-1 text-[12px] font-semibold leading-4 text-[color:var(--ois-foreground)]">{pickName(device)}</div>
+                            <div className="mt-0.5 text-[10px] text-[color:var(--ois-ink-420)]">{device.__roomName || selectedLabel}</div>
                           </div>
                           <div className="mt-2 flex items-end justify-between gap-2">
-	                            <div className={cn("text-[10px] font-semibold", on === true ? "text-emerald-300" : "text-white/52")}>{on === true ? "ON" : deviceSubtitle(device, state, runtime)}</div>
-                            <span className={cn("h-4 w-8 rounded-full p-0.5 transition", on === true ? "bg-blue-500" : "bg-white/18")}><span className={cn("block h-3 w-3 rounded-full bg-white transition", on === true && "translate-x-4")} /></span>
+	                            <div className={cn("text-[10px] font-semibold", on === true ? "text-emerald-300" : "text-[color:var(--ois-ink-520)]")}>{on === true ? "ON" : deviceSubtitle(device, state, runtime, unit)}</div>
+                            <span className={cn("h-4 w-8 rounded-full p-0.5 transition", on === true ? "bg-blue-500" : "bg-[var(--ois-wash-180)]")}><span className={cn("block h-3 w-3 rounded-full bg-white transition", on === true && "translate-x-4")} /></span>
                           </div>
                         </div>
                       </button>
@@ -484,7 +499,7 @@ export default function RoomsClient() {
 
             <section className="space-y-2">
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-white">Active Scenes</h2>
+                <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">Active Scenes</h2>
                 <button type="button" onClick={() => router.push("/scenes")} className="text-[11px] font-medium text-sky-300/76">Manage</button>
               </div>
               {scenes.length ? (
@@ -494,7 +509,7 @@ export default function RoomsClient() {
                     return (
                       <button key={scene.id} type="button" onClick={() => router.push("/scenes")} className="w-[112px] shrink-0 snap-start rounded-[18px] border border-sky-300/24 bg-sky-400/[0.04] p-3 text-center shadow-[0_0_16px_rgba(0,122,255,0.12)]">
                         <span className="mx-auto grid h-8 w-8 place-items-center rounded-full border border-sky-300/12 bg-sky-400/10 text-sky-200"><Icon className="h-3.5 w-3.5" /></span>
-                        <div className="mt-2 truncate text-[12px] font-semibold text-white">{scene.name}</div>
+                        <div className="mt-2 truncate text-[12px] font-semibold text-[color:var(--ois-foreground)]">{scene.name}</div>
                         <div className="mt-1 text-[10px] text-emerald-300">Configured</div>
                       </button>
                     );
@@ -504,7 +519,7 @@ export default function RoomsClient() {
             </section>
           </div>
         </div>
-        <BottomNav />
+        <div className="oyi-physical-legacy-nav"><BottomNav /></div>
         {detailsOpen ? <RoomDetailsSheet roomName={selectedLabel} summary={summary} onClose={() => setDetailsOpen(false)} /> : null}
         {createOpen ? (
           <CreateSpaceSheet
@@ -516,6 +531,7 @@ export default function RoomsClient() {
           />
         ) : null}
       </main>
+      </PhysicalWorkspaceChrome>
     </LayoutWrapper>
   );
 }
@@ -525,16 +541,16 @@ function CreateSpaceSheet({ value, loading, onChange, onClose, onCreate }: { val
     <div className="fixed inset-0 z-[130] flex items-end justify-center bg-black/50 px-4 pb-[calc(18px+var(--sab))] backdrop-blur-md sm:items-center sm:pb-4">
       <button type="button" className="absolute inset-0" aria-label="Close create space" onClick={onClose} />
       <form
-        className="relative w-full max-w-[380px] rounded-[30px] border border-white/[0.09] bg-[#050a12]/94 p-4 shadow-[0_28px_90px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
+        className="relative w-full max-w-[380px] rounded-[30px] border border-[var(--ois-line-90)] bg-[var(--ois-module-dialog)]/94 p-4 shadow-[0_28px_90px_rgba(0,0,0,0.62)] backdrop-blur-2xl"
         onSubmit={(event) => { event.preventDefault(); onCreate(); }}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/48">Living environment</div>
-            <h2 className="mt-1 text-[18px] font-semibold tracking-[-0.04em] text-white">Add a space</h2>
-            <p className="mt-1 text-xs text-white/45">Name the room exactly as residents should see it.</p>
+            <h2 className="mt-1 text-[18px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">Add a space</h2>
+            <p className="mt-1 text-xs text-[color:var(--ois-ink-450)]">Name the room exactly as residents should see it.</p>
           </div>
-          <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] text-white/50 transition hover:bg-white/[0.1]" aria-label="Close">
+          <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-500)] transition hover:bg-[var(--ois-wash-100)]" aria-label="Close">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -543,10 +559,10 @@ function CreateSpaceSheet({ value, loading, onChange, onClose, onCreate }: { val
           onChange={(event) => onChange(event.target.value)}
           autoFocus
           placeholder="Living Room"
-          className="mt-4 w-full rounded-[18px] border border-white/[0.08] bg-black/24 px-4 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-sky-300/30"
+          className="mt-4 w-full rounded-[18px] border border-[var(--ois-line-80)] bg-black/24 px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-300)] focus:border-sky-300/30"
         />
         <div className="mt-3 flex gap-2">
-          <button type="button" onClick={onClose} className="flex-1 rounded-[16px] border border-white/10 bg-white/[0.045] px-4 py-3 text-sm text-white/68">Cancel</button>
+          <button type="button" onClick={onClose} className="flex-1 rounded-[16px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-45)] px-4 py-3 text-sm text-[color:var(--ois-ink-680)]">Cancel</button>
           <button type="submit" disabled={loading || !value.trim()} className="flex-1 rounded-[16px] bg-white px-4 py-3 text-sm font-semibold text-black disabled:opacity-45">{loading ? "Creating..." : "Create"}</button>
         </div>
       </form>
@@ -555,16 +571,17 @@ function CreateSpaceSheet({ value, loading, onChange, onClose, onCreate }: { val
 }
 
 function TwinControl({ label, Icon, active }: { label: string; Icon: any; active?: boolean }) {
-  return <button type="button" aria-label={label} className={cn("grid h-10 w-10 place-items-center rounded-[15px] border text-[11px] transition", active ? "border-sky-300/55 bg-sky-400/14 text-sky-200 shadow-[0_0_18px_rgba(56,189,248,0.20)]" : "border-white/[0.07] bg-black/25 text-white/48 backdrop-blur-xl")}><Icon className="h-4 w-4" /></button>;
+  return <button type="button" aria-label={label} disabled={!active} aria-disabled={!active} className={cn("grid h-10 w-10 place-items-center rounded-[15px] border text-[11px] transition", active ? "border-sky-300/55 bg-sky-400/14 text-sky-200 shadow-[0_0_18px_rgba(56,189,248,0.20)]" : "border-[var(--ois-line-70)] bg-black/25 text-[color:var(--ois-ink-480)] backdrop-blur-xl")}><Icon className="h-4 w-4" /></button>;
 }
 
 function RoomSummaryPanel({ selectedLabel, selectedRoom, summary, onDetails }: { selectedLabel: string; selectedRoom: RoomDTO | null; summary: any; onDetails: () => void }) {
+  const unit=useTemperatureUnit();
   return (
-    <div className="relative z-20 rounded-[22px] border border-white/[0.055] bg-[#050b14]/82 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_18px_50px_rgba(0,0,0,0.30)] backdrop-blur-xl">
-      <h2 className="line-clamp-2 text-[21px] font-semibold leading-6 tracking-[-0.05em] text-white">{selectedLabel}</h2>
+    <div className="relative z-20 rounded-[22px] border border-[var(--ois-line-55)] bg-[var(--ois-space-dialog)]/82 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_18px_50px_rgba(0,0,0,0.30)] backdrop-blur-xl">
+      <h2 className="line-clamp-2 text-[21px] font-semibold leading-6 tracking-[-0.05em] text-[color:var(--ois-foreground)]">{selectedLabel}</h2>
       <div className="mt-3 grid grid-cols-2 gap-3 md:mt-4 md:block md:space-y-3.5">
         <MiniMetric Icon={Waves} label="Occupancy" value={summary.occupancy} tone="text-emerald-300" />
-        <MiniMetric Icon={Thermometer} label="Environment" value={summary.temp ? `${summary.temp}°C` : "Unavailable"} tone="text-cyan-300" />
+        <MiniMetric Icon={Thermometer} label="Environment" value={summary.temp != null ? formatTemperature(summary.temp,unit) : "Unavailable"} tone="text-cyan-300" />
         <MiniMetric Icon={Leaf} label="Ambience" value={summary.ambience} tone="text-amber-300" />
         <MiniMetric Icon={Layers3} label="Active Scene" value={selectedRoom?.ai_profile?.active_scene || "Not configured"} tone="text-violet-300" />
       </div>
@@ -574,15 +591,16 @@ function RoomSummaryPanel({ selectedLabel, selectedRoom, summary, onDetails }: {
 }
 
 function MiniMetric({ Icon, label, value, tone }: { Icon: any; label: string; value: string; tone: string }) {
-  return <div className="flex items-start gap-2.5"><Icon className={cn("mt-0.5 h-4 w-4", tone)} /><div><div className="text-[10px] text-white/38">{label}</div><div className="mt-0.5 text-[13px] font-semibold text-white/86">{value}</div></div></div>;
+  return <div className="flex items-start gap-2.5"><Icon className={cn("mt-0.5 h-4 w-4", tone)} /><div><div className="text-[10px] text-[color:var(--ois-ink-380)]">{label}</div><div className="mt-0.5 text-[13px] font-semibold text-[color:var(--ois-ink-860)]">{value}</div></div></div>;
 }
 function EmptyPanel({ title, body }: { title: string; body: string }) {
-  return <div className="rounded-[18px] border border-white/[0.065] bg-white/[0.03] px-4 py-4 text-center"><div className="text-[13px] font-semibold text-white/82">{title}</div><div className="mt-1 text-[11px] leading-5 text-white/42">{body}</div></div>;
+  return <div className="rounded-[18px] border border-[var(--ois-line-65)] bg-[var(--ois-wash-30)] px-4 py-4 text-center"><div className="text-[13px] font-semibold text-[color:var(--ois-ink-820)]">{title}</div><div className="mt-1 text-[11px] leading-5 text-[color:var(--ois-ink-420)]">{body}</div></div>;
 }
 function RoomDetailsSheet({ roomName, summary, onClose }: { roomName: string; summary: any; onClose: () => void }) {
+  const unit=useTemperatureUnit();
   const items = [
     { label: "Occupancy", value: summary.occupancy, detail: summary.total ? `${summary.total} assigned devices` : "No mapped devices", Icon: Waves, tone: "text-emerald-300" },
-    { label: "Environment", value: summary.temp ? `${summary.temp}°C` : "Unavailable", detail: "Source not configured", Icon: Thermometer, tone: "text-cyan-300" },
+    { label: "Environment", value: summary.temp != null ? formatTemperature(summary.temp,unit) : "Unavailable", detail: "Source not configured", Icon: Thermometer, tone: "text-cyan-300" },
     { label: "Air Quality", value: "Unavailable", detail: "Sensor not configured", Icon: Fan, tone: "text-emerald-300" },
     { label: "Energy Usage", value: "Unavailable", detail: "Meter not configured", Icon: Lightbulb, tone: "text-amber-300" },
     { label: "Devices Online", value: `${summary.online}/${summary.total}`, detail: summary.knownOffline ? `${summary.knownOffline} offline` : "Known devices responsive", Icon: Layers3, tone: "text-sky-300" },
@@ -592,19 +610,19 @@ function RoomDetailsSheet({ roomName, summary, onClose }: { roomName: string; su
   ];
   return (
     <div className="fixed inset-x-0 bottom-0 z-[110] px-4 pb-[calc(10px+var(--sab))]">
-      <div className="mx-auto max-w-[820px] rounded-[28px] border border-white/[0.075] bg-[#050b14]/96 p-4 shadow-[0_-24px_80px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
-        <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-white/35" />
+      <div className="mx-auto max-w-[820px] rounded-[28px] border border-[var(--ois-line-75)] bg-[var(--ois-space-dialog)]/96 p-4 shadow-[0_-24px_80px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
+        <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-[var(--ois-wash-350)]" />
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-[20px] font-semibold tracking-[-0.045em] text-white">{roomName} Details</h2>
-          <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] text-white/66"><X className="h-4 w-4" /></button>
+          <h2 className="text-[20px] font-semibold tracking-[-0.045em] text-[color:var(--ois-foreground)]">{roomName} Details</h2>
+          <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-[var(--ois-wash-60)] text-[color:var(--ois-ink-660)]"><X className="h-4 w-4" /></button>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {items.map(({ label, value, detail, Icon, tone }) => (
-            <div key={label} className="rounded-[18px] border border-white/[0.055] bg-white/[0.026] p-3">
+            <div key={label} className="rounded-[18px] border border-[var(--ois-line-55)] bg-[var(--ois-wash-26)] p-3">
               <Icon className={cn("h-4 w-4", tone)} />
-              <div className="mt-2 text-[11px] text-white/42">{label}</div>
-              <div className="mt-1 text-[13px] font-semibold text-white/88">{value}</div>
-              <div className="mt-1 text-[10px] leading-4 text-white/34">{detail}</div>
+              <div className="mt-2 text-[11px] text-[color:var(--ois-ink-420)]">{label}</div>
+              <div className="mt-1 text-[13px] font-semibold text-[color:var(--ois-ink-880)]">{value}</div>
+              <div className="mt-1 text-[10px] leading-4 text-[color:var(--ois-ink-340)]">{detail}</div>
             </div>
           ))}
         </div>

@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import ts from "typescript";
+const source=fs.readFileSync("src/lib/temperaturePresentation.ts","utf8");
+const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2020}}).outputText;
+const {formatTemperature,formatTemperatureLabel}=await import("data:text/javascript;base64,"+Buffer.from(compiled).toString("base64"));
+assert.equal(formatTemperature(24,"fahrenheit"),"75.2°F");
+assert.equal(formatTemperature(0,"fahrenheit"),"32°F");
+assert.equal(formatTemperature(-40,"fahrenheit"),"-40°F");
+assert.equal(formatTemperature(null,"fahrenheit"),"—");
+assert.equal(formatTemperatureLabel("24°C · stale","fahrenheit"),"75.2°F · stale");
+assert.equal(formatTemperatureLabel("75°F","fahrenheit"),"75°F");
+assert.equal(formatTemperatureLabel("Offline","fahrenheit"),"Offline");
+const device=fs.readFileSync("src/app/devices/DevicesClient.tsx","utf8");
+assert.ok(device.includes("temperature: Math.max(16, currentTemp - 1)"));
+assert.ok(device.includes("temperature: Math.min(30, currentTemp + 1)"));
+console.log("Temperature presentation and canonical command regression passed");

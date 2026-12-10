@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import OyiUserAvatar from "@/app/components/OyiUserAvatar";
 import {
   Bell,
   ChevronRight,
@@ -23,6 +24,10 @@ import {
 } from "lucide-react";
 
 import ConsumerShell from "@/app/components/ConsumerShell";
+import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
+import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
+import CommunityParticipation from "@/app/components/community/CommunityParticipation";
+import CommunityCard from "@/app/components/community/CommunityCard";
 import LiveBroadcastComposer from "@/app/components/community/LiveBroadcastComposer";
 import LiveSessionPlayer from "@/app/components/community/LiveSessionPlayer";
 import useAuth from "@/hooks/useAuth";
@@ -32,16 +37,19 @@ import { useNotificationStore } from "@/store/useNotificationStore";
 import { useRuntimeIntelligenceStore } from "@/store/useRuntimeIntelligenceStore";
 
 const BODY_META_PREFIX = "__OYI_POST_V1__:";
-type TabKey = "all" | "announcements" | "urgent" | "discussions" | "media" | "questions";
-type PostAttachment = { id: string; type: "image" | "video"; url: string; name?: string | null };
+type TabKey = "all" | "announcements" | "urgent" | "discussions" | "media" | "questions" | "events" | "live" | "neighbours";
+type PostAttachment = { id: string; type: "image" | "video"; url: string; previewUrl?: string; name?: string | null };
 
 const TABS: Array<{ key: TabKey; label: string; icon: any }> = [
-  { key: "all", label: "All", icon: Users },
+  { key: "all", label: "Overview", icon: Users },
   { key: "announcements", label: "Announcements", icon: Megaphone },
   { key: "urgent", label: "Urgent", icon: AlertTriangle },
   { key: "discussions", label: "Discussions", icon: Users },
   { key: "media", label: "Media", icon: ImageIcon },
   { key: "questions", label: "Questions", icon: HelpCircle },
+  { key: "events", label: "Events", icon: Bell },
+  { key: "live", label: "Live", icon: RadioTower },
+  { key: "neighbours", label: "Neighbours", icon: Users },
 ];
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -97,24 +105,22 @@ function mediaFromPost(post: any): PostAttachment[] {
 }
 
 function categoryFor(post: any): Exclude<TabKey, "all"> {
-  const raw = String(post?.category || post?.post_type || "").toLowerCase();
-  const title = String(post?.title || "").toLowerCase();
-  const body = String(post?.body || post?.content || "").toLowerCase();
-  const text = `${raw} ${title} ${body} ${String(post?.priority || "")}`.toLowerCase();
-  if (post?.is_urgent === true) return "urgent";
-  if (/urgent|critical|emergency|alert|incident|security|gate|water|power|outage/.test(text)) return "urgent";
-  if (Array.isArray(post?.media) && post.media.length) return "media";
-  if (/question|ask|help|recommend|where|how do|anyone/.test(text)) return "questions";
-  if (/notice|announcement|policy|service_notice|maintenance|facility|operations/.test(text)) return "announcements";
+  const category=String(post?.category||"").toLowerCase();
+  if(category==="live"||post?.live_session)return "live";
+  if(category==="event"&&post?.is_official===true)return "events";
+  if(post?.is_official===true&&post?.is_urgent===true)return "urgent";
+  if(post?.is_official===true)return "announcements";
+  if(category==="question")return "questions";
+  if(category==="media"||mediaFromPost(post).length)return "media";
   return "discussions";
 }
 
 function toneFor(tab: TabKey) {
-  if (tab === "urgent") return { Icon: AlertTriangle, ring: "text-red-100 border-red-300/18 bg-red-500/12 shadow-[0_0_16px_rgba(248,113,113,0.16)]", chip: "text-red-100 bg-red-500/12 border-red-300/18" };
-  if (tab === "announcements") return { Icon: Megaphone, ring: "text-emerald-200 border-emerald-300/15 bg-emerald-400/10 shadow-[0_0_14px_rgba(52,211,153,0.12)]", chip: "text-emerald-200 bg-emerald-400/10 border-emerald-300/15" };
-  if (tab === "media") return { Icon: ImageIcon, ring: "text-cyan-200 border-cyan-300/15 bg-cyan-400/10 shadow-[0_0_14px_rgba(34,211,238,0.12)]", chip: "text-cyan-200 bg-cyan-400/10 border-cyan-300/15" };
-  if (tab === "questions") return { Icon: HelpCircle, ring: "text-amber-200 border-amber-300/15 bg-amber-400/10 shadow-[0_0_14px_rgba(251,191,36,0.12)]", chip: "text-amber-200 bg-amber-400/10 border-amber-300/15" };
-  return { Icon: Users, ring: "text-violet-200 border-violet-300/15 bg-violet-400/10 shadow-[0_0_14px_rgba(167,139,250,0.12)]", chip: "text-violet-200 bg-violet-400/10 border-violet-300/15" };
+  if (tab === "urgent") return { Icon: AlertTriangle, ring: "text-[color:var(--ois-semantic-danger)] border-red-300/18 bg-red-500/12 shadow-[0_0_16px_rgba(248,113,113,0.16)]", chip: "text-[color:var(--ois-semantic-danger)] bg-red-500/12 border-red-300/18" };
+  if (tab === "announcements") return { Icon: Megaphone, ring: "text-[color:var(--ois-semantic-success)] border-emerald-300/15 bg-emerald-400/10 shadow-[0_0_14px_rgba(52,211,153,0.12)]", chip: "text-[color:var(--ois-semantic-success)] bg-emerald-400/10 border-emerald-300/15" };
+  if (tab === "media") return { Icon: ImageIcon, ring: "text-[color:var(--ois-semantic-info)] border-cyan-300/15 bg-cyan-400/10 shadow-[0_0_14px_rgba(34,211,238,0.12)]", chip: "text-[color:var(--ois-semantic-info)] bg-cyan-400/10 border-cyan-300/15" };
+  if (tab === "questions") return { Icon: HelpCircle, ring: "text-[color:var(--ois-semantic-warning)] border-amber-300/15 bg-amber-400/10 shadow-[0_0_14px_rgba(251,191,36,0.12)]", chip: "text-[color:var(--ois-semantic-warning)] bg-amber-400/10 border-amber-300/15" };
+  return { Icon: Users, ring: "text-[color:var(--ois-semantic-info)] border-violet-300/15 bg-violet-400/10 shadow-[0_0_14px_rgba(167,139,250,0.12)]", chip: "text-[color:var(--ois-semantic-info)] bg-violet-400/10 border-violet-300/15" };
 }
 
 function categoryLabelFor(post: any, tab: TabKey) {
@@ -136,6 +142,7 @@ function authorName(post: any, me: any) {
 }
 
 function officialIdentity(post: any) {
+  if(post?.is_official!==true||post?.source_type!=="facility")return null;
   const sourceLabel = normalizeText(post?.source_label);
   const sourceType = String(post?.source_type || post?.author_type || post?.created_by_type || "").toLowerCase();
   const hasResidentIdentity = Boolean(post?.resident_id || post?.author?.resident_id || post?.author_resident_id) || sourceType === "resident";
@@ -210,9 +217,12 @@ export default function CommunityPage() {
   const markBucketViewed = useNotificationStore((state) => state.markBucketViewed);
   const markNotificationsRead = useNotificationStore((state) => state.markNotificationsRead);
   const estateId = useMemo(() => String(activeContext.estate_id || ""), [activeContext.estate_id]);
-  const contextReady = activeContext.ready;
+  const contextReady = Boolean(user?.id && activeContext.ready && !activeContext.switching && estateId);
+  const scopeKey=JSON.stringify([user?.id,estateId,activeContext.home_id,activeContext.contextKey]);
 
   const [tab, setTab] = useState<TabKey>("all");
+  const scopeRef=useRef(scopeKey);
+  scopeRef.current=scopeKey;
   const [items, setItems] = useState<CommunityPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -220,6 +230,7 @@ export default function CommunityPage() {
   const [attachments, setAttachments] = useState<PostAttachment[]>([]);
   const [posting, setPosting] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadFailed,setUploadFailed]=useState(false);
   const [liveComposerOpen, setLiveComposerOpen] = useState(false);
   const [openPost, setOpenPost] = useState<string | null>(null);
   const [comments, setComments] = useState<Record<string, CommunityComment[]>>({});
@@ -230,8 +241,8 @@ export default function CommunityPage() {
   const videoInputRef = useRef<HTMLInputElement>(null);
   const loadRequestRef = useRef(0);
 
-  const canPost = canUseCommunityWrite(user);
-  const canBroadcast = canUseCommunityBroadcast(user);
+  const canPost = contextReady && canUseCommunityWrite(user);
+  const canBroadcast = contextReady && canUseCommunityBroadcast(user);
   const readStorageKey = useMemo(() => `oyi:community:read:${String((user as any)?.id || "user")}:${estateId || "estate"}:${String(activeContext.home_id || "home")}`, [user, estateId, activeContext.home_id]);
   const latestInsights = useRuntimeIntelligenceStore((state) => state.latestInsights);
   const unread = useMemo(() => notificationItems.filter((item: any) => {
@@ -255,7 +266,7 @@ export default function CommunityPage() {
     try {
       const rows = await communityService.listByEstate(estateId);
       if (requestId !== loadRequestRef.current) return;
-      setItems(Array.isArray(rows) ? applyLocalReadState(rows) : []);
+      setItems(Array.isArray(rows) ? applyLocalReadState(rows.filter(row=>String(row.estate_id||"")===estateId)) : []);
     } catch (error: any) {
       if (requestId !== loadRequestRef.current) return;
       setErr(error?.message || "Failed to load community updates");
@@ -270,8 +281,9 @@ export default function CommunityPage() {
     setItems([]);
     setComments({});
     setOpenPost(null);
+    setDraft("");setAttachments([]);setUploadFailed(false);setCommentDrafts({});setLiveComposerOpen(false);setBusyPost({});
     setErr(null);
-  }, [activeContext.contextKey]);
+  }, [scopeKey,contextReady]);
 
   useEffect(() => { void load(); }, [contextReady, activeContext.contextKey]);
   useEffect(() => { markBucketViewed("community"); }, [markBucketViewed]);
@@ -294,17 +306,14 @@ export default function CommunityPage() {
   }, [contextReady, activeContext.contextKey]);
 
   const decorated = useMemo(() => items.map((post: any) => ({ post, tab: categoryFor(post), parsed: parseBody(post), author: authorName(post, user), official: officialIdentity(post), id: pickPostId(post) })).sort((a, b) => {
-    const ap = a.post?.is_pinned ? 4 : a.tab === "urgent" ? 3 : a.tab === "announcements" ? 2 : 1;
-    const bp = b.post?.is_pinned ? 4 : b.tab === "urgent" ? 3 : b.tab === "announcements" ? 2 : 1;
-    if (bp !== ap) return bp - ap;
-    return new Date(b.post?.created_at || 0).getTime() - new Date(a.post?.created_at || 0).getTime();
+    return new Date(b.post?.scheduled_at || b.post?.created_at || 0).getTime() - new Date(a.post?.scheduled_at || a.post?.created_at || 0).getTime();
   }), [items, user]);
-  const filtered = tab === "all" ? decorated : decorated.filter((item) => item.tab === tab);
-  const priorityNotices = decorated.filter(isPriorityNotice).slice(0, 4);
+  const filtered = tab === "all" ? decorated : decorated.filter((item) => item.tab === tab || (tab==="announcements"&&item.tab==="urgent") || (tab==="media"&&item.parsed.attachments.length>0));
+  const unreadCounts = TABS.reduce<Partial<Record<TabKey,number>>>((acc,item)=>{if(item.key!=="all"&&item.key!=="neighbours")acc[item.key]=decorated.filter(p=>!isPostRead(p.post)&&(p.tab===item.key||(item.key==="announcements"&&p.tab==="urgent")||(item.key==="media"&&p.parsed.attachments.length>0))).length;return acc;},{});
   const counts = TABS.reduce<Record<TabKey, number>>((acc, item) => {
     acc[item.key] = item.key === "all" ? decorated.length : decorated.filter((post) => post.tab === item.key).length;
     return acc;
-  }, { all: 0, announcements: 0, urgent: 0, discussions: 0, media: 0, questions: 0 });
+  }, { all: 0, announcements: 0, urgent: 0, discussions: 0, media: 0, questions: 0, events: 0, live: 0, neighbours: 0 });
 
   useEffect(() => {
     if (typeof window === "undefined" || !decorated.length) return;
@@ -319,26 +328,30 @@ export default function CommunityPage() {
   }, [decorated.length]);
 
   async function pickMedia(kind: "image" | "video", files: FileList | null) {
-    if (!files?.length) return;
+    if (!files?.length || !canPost) return;
+    const expectedScope=scopeKey;
     setUploading(true);
+    setUploadFailed(false);
     setErr(null);
     try {
       const next: PostAttachment[] = [];
       for (const file of Array.from(files).slice(0, 3)) {
         const dataUrl = await toDataUrl(file);
-        const res: any = await communityService.uploadMedia({ base64: dataUrl, mime: file.type, filename: file.name, mediaType: kind });
+        const res: any = await communityService.uploadMedia({ base64: dataUrl, mime: file.type, filename: file.name, mediaType: kind, estateId });
         if (res?.error || !res?.url) throw new Error(res?.error || "Media upload failed");
-        next.push({ id: `${Date.now()}-${file.name}`, type: kind, url: String(res.url), name: file.name });
+        next.push({ id: `${Date.now()}-${file.name}`, type: kind, url: String(res.url), previewUrl: String(res.preview_url || res.url), name: file.name });
       }
-      setAttachments((prev) => [...prev, ...next].slice(0, 4));
+      if(scopeRef.current===expectedScope)setAttachments((prev) => [...prev, ...next].slice(0, 4));
     } catch (error: any) {
-      setErr(error?.message || "Media upload failed");
+      if(scopeRef.current===expectedScope){setUploadFailed(true);setErr(error?.message || "Media upload failed");}
     } finally {
       setUploading(false);
     }
   }
 
   async function createPost() {
+    if(!canPost||posting||uploading||uploadFailed||!contextReady)return;
+    const expectedScope=scopeKey;
     const content = draft.trim();
     if (!content && !attachments.length) return setErr("Write a short update or attach media.");
     if (!estateId) return setErr("Join an estate to receive updates, alerts and community notices.");
@@ -346,9 +359,13 @@ export default function CommunityPage() {
     setErr(null);
     try {
       const title = content ? content.slice(0, 72) : "Community media update";
-      const res: any = await communityService.createPost({ estateId, title, content, media: attachments, category: createCategoryForTab(tab) });
+      const res: any = await communityService.createPost({ estateId, title, content, media: attachments.map(({previewUrl,...item})=>item), category: createCategoryForTab(tab) });
       if (res?.error) throw new Error(res.error);
+      if(scopeRef.current!==expectedScope)return;
+      if(String(res?.estate_id||"")!==estateId)throw new Error("Post scope could not be verified");
+      if(attachments.some(a=>!mediaFromPost(res).some(m=>m.url===a.url)))throw new Error("Post saved without all attachments. Check the saved post before retrying.");
       setItems((prev) => [res as CommunityPost, ...prev]);
+      
       setDraft("");
       setAttachments([]);
       await load(true);
@@ -378,6 +395,8 @@ export default function CommunityPage() {
   }
 
   async function toggleComments(postId: string) {
+    if(!contextReady||!decorated.some(item=>item.id===postId))return;
+    const expectedScope=scopeKey;
     const next = openPost === postId ? null : postId;
     setOpenPost(next);
     if (next) void markPostReadLocal(next);
@@ -385,7 +404,7 @@ export default function CommunityPage() {
     setBusyPost((prev) => ({ ...prev, [next]: true }));
     try {
       const rows = await communityService.listComments(next);
-      setComments((prev) => ({ ...prev, [next]: Array.isArray(rows) ? rows : [] }));
+      if(scopeRef.current===expectedScope)setComments((prev) => ({ ...prev, [next]: Array.isArray(rows) ? rows : [] }));
     } catch (error: any) {
       setErr(error?.message || "Failed to load comments");
     } finally {
@@ -394,23 +413,27 @@ export default function CommunityPage() {
   }
 
   async function likePost(postId: string) {
-    if (!postId || busyPost[postId]) return;
+    if (!canPost || !postId || busyPost[postId] || !decorated.some(item=>item.id===postId)) return;
+    const expectedScope=scopeKey;
     setBusyPost((prev) => ({ ...prev, [postId]: true }));
     try {
-      await communityService.reactToPost(postId, "like");
-      await load(true);
-    } finally {
+      const result=await communityService.reactToPost(postId, "like");
+      if(result?.error||result?.fallback)throw new Error(result?.error||"Reaction could not be confirmed");
+      if(scopeRef.current===expectedScope)await load(true);
+    } catch(error:any){if(scopeRef.current===expectedScope)setErr(error?.message||"Reaction failed");} finally {
       setBusyPost((prev) => ({ ...prev, [postId]: false }));
     }
   }
 
   async function sendComment(postId: string) {
     const content = String(commentDrafts[postId] || "").trim();
-    if (!postId || !content) return;
+    if (!canPost || !postId || !content || !decorated.some(item=>item.id===postId)) return;
+    const expectedScope=scopeKey;
     setBusyPost((prev) => ({ ...prev, [postId]: true }));
     try {
       const res: any = await communityService.createComment(postId, { content });
       if (res?.error) throw new Error(res.error);
+      if(scopeRef.current!==expectedScope)return;
       setComments((prev) => ({ ...prev, [postId]: [...(prev[postId] || []), res] }));
       setCommentDrafts((prev) => ({ ...prev, [postId]: "" }));
       await load(true);
@@ -431,41 +454,46 @@ export default function CommunityPage() {
   ];
   const subtitle = latestInsights[0]?.summary ? String(latestInsights[0].summary) : undefined;
 
+  const selectedPost=contextReady&&!err&&decorated.some(item=>item.id===openPost)?openPost:null;
   return (
-    <ConsumerShell title="Community" subtitle={subtitle} strip={strip} hideStrip>
+    <PhysicalWorkspaceChrome view="Community" switchDisabled={posting||uploading||liveComposerOpen||Boolean(draft.trim()||attachments.length)} sidebar={<nav aria-label="Community sections">{TABS.filter(item=>item.key!=="urgent").map(({key,label,icon:Icon})=><button type="button" className="oyi-security-section-link flex items-center gap-2" key={key} aria-current={tab===key?"page":undefined} onClick={()=>{setTab(key);setOpenPost(null);}}><Icon size={16}/>{label}{Boolean(unreadCounts[key])?<span aria-label={`${unreadCounts[key]} unread`} className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400"/>:null}</button>)}</nav>}>
+    <div className="oyi-security-shell"><ConsumerShell title="Community" subtitle={subtitle} strip={strip} hideStrip onRefresh={()=>load()} refreshDisabled={loading||posting||uploading}>
       <div className="oyi-living-page mx-auto w-full max-w-[760px] space-y-4 pb-8 lg:max-w-[860px]">
-            {canPost ? (
-              <section className="rounded-[21px] border border-white/[0.075] bg-white/[0.03] p-3 shadow-[0_14px_42px_rgba(0,0,0,0.22)] backdrop-blur-xl">
+      <div className="hidden lg:block"><h1 className="text-[25px] font-semibold tracking-tight">{tab==="all"?"Your community":TABS.find(item=>item.key===tab)?.label}</h1><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">Stay connected with {estateName}.</p></div>
+            {tab==="live"&&canBroadcast?<button type="button" onClick={()=>setLiveComposerOpen(true)} className="rounded-lg border border-[var(--ois-line-150)] px-4 py-2 text-sm">Start live broadcast</button>:null}
+            {canPost && ["all","discussions","questions","media"].includes(tab) ? (
+              <section className="rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-25)] p-3">
                 <textarea
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
-                  placeholder={`Share a quiet update with ${estateName}...`}
+                  placeholder={`Share an update with ${estateName}...`}
                   rows={2}
-                  className="w-full resize-none bg-transparent px-0.5 py-1 text-[14px] leading-6 text-white outline-none placeholder:text-white/38"
+                  className="w-full resize-none bg-transparent px-0.5 py-1 text-[14px] leading-6 text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-380)]"
                 />
+                {uploadFailed?<div role="alert" className="my-2 text-xs text-[color:var(--ois-semantic-danger)]">Attachment upload failed. Retry the attachment or <button type="button" className="underline" onClick={()=>setUploadFailed(false)}>continue without failed media</button>.</div>:null}
                 {attachments.length ? (
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {attachments.map((item) => (
-                      <div key={item.id} className="relative overflow-hidden rounded-[16px] border border-white/[0.08] bg-black/30">
-                        {item.type === "video" ? <video src={item.url} className="h-20 w-full object-cover" muted playsInline /> : <img src={item.url} alt={item.name || "community media"} className="h-20 w-full object-cover" />}
-                        <button type="button" onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== item.id))} className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[9px] text-white/80">Remove</button>
+                      <div key={item.id} className="relative overflow-hidden rounded-[16px] border border-[var(--ois-line-80)] bg-black/30">
+                        {item.type === "video" ? <video src={item.previewUrl||item.url} className="h-20 w-full object-cover" muted playsInline /> : <img src={item.previewUrl||item.url} alt={item.name || "community media"} className="h-20 w-full object-cover" />}
+                        <button type="button" onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== item.id))} className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[9px] text-[color:var(--ois-ink-800)]">Remove</button>
                       </div>
                     ))}
                   </div>
                 ) : null}
                 <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(event) => void pickMedia("image", event.target.files)} />
                 <input ref={videoInputRef} type="file" accept="video/*" multiple className="hidden" onChange={(event) => void pickMedia("video", event.target.files)} />
-                <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/[0.055] pt-2">
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--ois-line-55)] pt-2">
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => imageInputRef.current?.click()} disabled={uploading} className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.08] bg-white/[0.045] text-white/72"><ImagePlus className="h-4 w-4" /></button>
-                    <button type="button" onClick={() => videoInputRef.current?.click()} disabled={uploading} className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.08] bg-white/[0.045] text-white/72"><Video className="h-4 w-4" /></button>
-                    {canBroadcast ? <button type="button" onClick={() => setLiveComposerOpen(true)} className="grid h-9 w-9 place-items-center rounded-full border border-red-300/12 bg-red-400/10 text-red-100" aria-label="Start live broadcast"><RadioTower className="h-4 w-4" /></button> : null}
+                    <button type="button" onClick={() => imageInputRef.current?.click()} disabled={uploading} className="grid h-9 w-9 place-items-center rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] text-[color:var(--ois-ink-720)]"><ImagePlus className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => videoInputRef.current?.click()} disabled={uploading} className="grid h-9 w-9 place-items-center rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] text-[color:var(--ois-ink-720)]"><Video className="h-4 w-4" /></button>
+                    {canBroadcast ? <button type="button" onClick={() => setLiveComposerOpen(true)} className="grid h-9 w-9 place-items-center rounded-full border border-red-300/12 bg-red-400/10 text-[color:var(--ois-semantic-danger)]" aria-label="Start live broadcast"><RadioTower className="h-4 w-4" /></button> : null}
                   </div>
                   <div className="flex items-center gap-2">
                     {draft.trim() || attachments.length ? (
-                      <button type="button" onClick={() => { setDraft(""); setAttachments([]); }} className="rounded-full px-3 py-2 text-[12px] text-white/50">Clear</button>
+                      <button type="button" onClick={() => { setDraft(""); setAttachments([]); setUploadFailed(false);  }} className="rounded-full px-3 py-2 text-[12px] text-[color:var(--ois-ink-500)]">Clear</button>
                     ) : null}
-                    <button type="button" onClick={createPost} disabled={posting || uploading || (!draft.trim() && !attachments.length)} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-black disabled:opacity-50">
+                    <button type="button" onClick={createPost} disabled={posting || uploading || uploadFailed || (!draft.trim() && !attachments.length)} className="inline-flex items-center gap-2 rounded-full bg-[var(--ois-module-card-raised)] border border-[var(--ois-line-150)] px-4 py-2 text-[13px] font-semibold text-[color:var(--ois-foreground)] disabled:opacity-50">
                       {posting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                       Post
                     </button>
@@ -474,16 +502,15 @@ export default function CommunityPage() {
               </section>
             ) : null}
 
-            {priorityNotices.length ? <OfficialNoticeLane notices={priorityNotices} onOpen={(id) => void toggleComments(id)} /> : null}
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {TABS.map(({ key, label, icon: Icon }) => {
+            <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {TABS.filter(item=>item.key!=="urgent").map(({ key, label, icon: Icon }) => {
                 const active = tab === key;
                 return (
-                  <button key={key} type="button" onClick={() => setTab(key)} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition", active ? "border-blue-400/70 bg-blue-500/12 text-sky-200 shadow-[0_0_16px_rgba(0,122,255,0.16)]" : "border-white/[0.075] bg-white/[0.025] text-white/64") }>
+                  <button key={key} type="button" onClick={() => {setTab(key);setOpenPost(null);}} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition", active ? "border-blue-400/70 bg-blue-500/12 text-[color:var(--ois-semantic-info)] shadow-[0_0_16px_rgba(0,122,255,0.16)]" : "border-[var(--ois-line-75)] bg-[var(--ois-wash-25)] text-[color:var(--ois-ink-640)]") }>
                     <Icon className="h-3.5 w-3.5" />
                     {label}
-                    {counts[key] ? <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]", key === "urgent" ? "bg-red-300/18 text-red-100" : "bg-white/[0.06] text-white/56")}>{counts[key] > 9 ? "9+" : counts[key]}</span> : null}
+                    {Boolean(unreadCounts[key])?<span aria-label={`${unreadCounts[key]} unread`} className="h-1.5 w-1.5 rounded-full bg-sky-400"/>:null}
                   </button>
                 );
               })}
@@ -491,39 +518,40 @@ export default function CommunityPage() {
 
             <LiveBroadcastComposer open={liveComposerOpen} estateId={estateId || null} draft={draft} onClose={() => setLiveComposerOpen(false)} onStarted={(post) => { setItems((prev) => [post, ...prev]); setLiveComposerOpen(false); void load(true); }} onStopped={() => void load(true)} />
 
-            {err ? <div className="rounded-[16px] border border-red-300/15 bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-100">{err}</div> : null}
+            {err ? <div className="rounded-[16px] border border-red-300/15 bg-red-500/10 px-3.5 py-2.5 text-[12px] text-[color:var(--ois-semantic-danger)]">{err}</div> : null}
 
             <section className="space-y-3">
               <div className="flex items-center justify-between px-1">
-                <div className="text-[10px] uppercase tracking-[0.24em] text-white/42">{tab === "all" ? "Latest posts" : TABS.find((item) => item.key === tab)?.label}</div>
-                <button type="button" onClick={() => void load()} className="text-[11px] font-medium text-sky-300/76">Refresh</button>
+                <div className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--ois-ink-420)]">{tab === "all" ? "Latest posts" : TABS.find((item) => item.key === tab)?.label}</div>
               </div>
 
-              {!estateId ? (
+              {contextReady&&(tab==="events"||tab==="neighbours")?<CommunityParticipation key={scopeKey+":"+tab} estateId={estateId} mode={tab}/>:!contextReady ? (
                 <EmptyState title="Community unavailable" body="Join an estate to receive updates, alerts and community notices." />
               ) : loading ? (
-                <div className="rounded-[20px] border border-white/[0.065] bg-white/[0.03] p-4 text-[12px] text-white/54">Loading community updates...</div>
+                <div className="rounded-[20px] border border-[var(--ois-line-65)] bg-[var(--ois-wash-30)] p-4 text-[12px] text-[color:var(--ois-ink-540)]">Loading community updates...</div>
               ) : filtered.length === 0 ? (
-                <EmptyState title="No community updates yet." body="Estate notices will appear here." />
+                <EmptyState title={tab==="events"?"No published events":tab==="live"?"No broadcasts reported":"No community updates yet."} body="Authorized community updates will appear here." />
               ) : (
                 <div className="space-y-3">
                   {filtered.map((data) => (
-                    <CommunityCard key={data.id || `${data.post?.created_at}-${data.post?.title}`} data={data} onToggleComments={toggleComments} onLike={likePost} open={openPost === data.id} comments={comments[data.id] || []} commentDraft={commentDrafts[data.id] || ""} onCommentDraft={(value) => setCommentDrafts((prev) => ({ ...prev, [data.id]: value }))} onSendComment={() => sendComment(data.id)} busy={!!busyPost[data.id]} userId={String((user as any)?.id || "")} />
+                    <CommunityCard key={data.id || `${data.post?.created_at}-${data.post?.title}`} data={data} featured={Boolean(data.post?.is_pinned&&(!data.post?.pinned_until||Date.parse(data.post.pinned_until)>Date.now()))} onToggleComments={toggleComments} onLike={likePost} open={openPost === data.id} comments={comments[data.id] || []} commentDraft={commentDrafts[data.id] || ""} onCommentDraft={(value) => setCommentDrafts((prev) => ({ ...prev, [data.id]: value }))} onSendComment={() => sendComment(data.id)} busy={!!busyPost[data.id]} canWrite={canPost} userId={String((user as any)?.id || "")} />
                   ))}
                 </div>
               )}
             </section>
       </div>
     </ConsumerShell>
+    {contextReady?<OyiConversationWorkspace key={scopeKey+":"+tab+":"+(selectedPost||"all")} embedded embeddedModule="community" selectedPostId={selectedPost}/>:null}</div>
+    </PhysicalWorkspaceChrome>
   );
 }
 
 function EmptyState({ title, body }: { title: string; body: string }) {
   return (
-    <div className="rounded-[20px] border border-white/[0.065] bg-white/[0.03] px-4 py-5 text-center shadow-[0_18px_60px_rgba(0,0,0,0.25)] backdrop-blur-xl">
-      <div className="mx-auto grid h-9 w-9 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><Bell className="h-4 w-4" /></div>
-      <div className="mt-2.5 text-[14px] font-semibold text-white">{title}</div>
-      <div className="mt-1 whitespace-pre-line text-[11px] leading-5 text-white/45">{body}</div>
+    <div className="rounded-lg border border-[var(--ois-line-65)] bg-[var(--ois-wash-25)] px-4 py-5 text-center">
+      <div className="mx-auto grid h-9 w-9 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-[color:var(--ois-semantic-info)]"><Bell className="h-4 w-4" /></div>
+      <div className="mt-2.5 text-[14px] font-semibold text-[color:var(--ois-foreground)]">{title}</div>
+      <div className="mt-1 whitespace-pre-line text-[11px] leading-5 text-[color:var(--ois-ink-450)]">{body}</div>
     </div>
   );
 }
@@ -532,20 +560,20 @@ function OfficialNoticeLane({ notices, onOpen }: { notices: Array<{ post: any; t
   return (
     <section className="rounded-[24px] border border-sky-300/14 bg-sky-400/[0.045] p-3 shadow-[0_18px_52px_rgba(0,0,0,0.28)] backdrop-blur-xl">
       <div className="mb-2 flex items-center justify-between">
-        <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-100/72"><ShieldCheck className="h-3.5 w-3.5" />Official notices</div>
-        <span className="rounded-full border border-white/[0.08] bg-white/[0.035] px-2 py-0.5 text-[10px] text-white/48">{notices.length}</span>
+        <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[color:var(--ois-semantic-info)]"><ShieldCheck className="h-3.5 w-3.5" />Official notices</div>
+        <span className="rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-35)] px-2 py-0.5 text-[10px] text-[color:var(--ois-ink-480)]">{notices.length}</span>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {notices.map((notice) => {
           const label = categoryLabelFor(notice.post, notice.tab);
           return (
-            <button key={notice.id || notice.post?.title} type="button" onClick={() => onOpen(notice.id)} className="min-w-[235px] rounded-[19px] border border-white/[0.08] bg-black/20 p-3 text-left transition active:scale-[0.99]">
+            <button key={notice.id || notice.post?.title} type="button" onClick={() => onOpen(notice.id)} className="min-w-[235px] rounded-[19px] border border-[var(--ois-line-80)] bg-black/20 p-3 text-left transition active:scale-[0.99]">
               <div className="flex items-center gap-2">
                 <span className={cn("h-2 w-2 rounded-full", notice.tab === "urgent" ? "bg-red-300 shadow-[0_0_12px_rgba(248,113,113,0.75)]" : "bg-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.65)]")} />
-                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/42">{label}</span>
+                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--ois-ink-420)]">{label}</span>
               </div>
-              <div className="mt-2 line-clamp-1 text-[13px] font-semibold text-white">{normalizeText(notice.post?.title || notice.parsed?.text || "Estate notice")}</div>
-              <div className="mt-1 line-clamp-2 text-[11px] leading-5 text-white/50">{normalizeText(notice.parsed?.text || notice.post?.body || notice.post?.content || "Tap to view details.")}</div>
+              <div className="mt-2 line-clamp-1 text-[13px] font-semibold text-[color:var(--ois-foreground)]">{normalizeText(notice.post?.title || notice.parsed?.text || "Estate notice")}</div>
+              <div className="mt-1 line-clamp-2 text-[11px] leading-5 text-[color:var(--ois-ink-500)]">{normalizeText(notice.parsed?.text || notice.post?.body || notice.post?.content || "Tap to view details.")}</div>
             </button>
           );
         })}
@@ -554,78 +582,3 @@ function OfficialNoticeLane({ notices, onOpen }: { notices: Array<{ post: any; t
   );
 }
 
-function CommunityCard({ data, featured, open, comments, commentDraft, onCommentDraft, onToggleComments, onSendComment, onLike, busy, userId }: { data: { post: any; tab: Exclude<TabKey, "all">; parsed: any; author: string; official?: { label: string; Icon: any } | null; id: string }; featured?: boolean; open: boolean; comments: CommunityComment[]; commentDraft: string; onCommentDraft: (value: string) => void; onToggleComments: (postId: string) => void; onSendComment: () => void; onLike: (postId: string) => void; busy: boolean; userId: string }) {
-  const { post, tab, parsed, author, official, id } = data;
-  const tone = toneFor(tab);
-  const Icon = official?.Icon || tone.Icon;
-  const title = normalizeText(post?.title || parsed.text || "Community update");
-  const body = normalizeText(parsed.text || post?.body || post?.content || "");
-  const likeCount = Number(post?.like_count ?? post?.likes ?? post?.reactions_count ?? 0);
-  const commentCount = Number(post?.comment_count ?? post?.comments ?? post?.reply_count ?? comments.length ?? 0);
-  const isInternalLive = String(parsed.liveLink || post?.live_link || "").startsWith("oyi-live://");
-  const liveSession = post?.live_session || null;
-  const isLive = isInternalLive && String(liveSession?.status || "").toLowerCase() !== "ended";
-  const authorAvatar = normalizeText(post?.author_avatar_url || post?.profile_image_url || post?.avatar_url || post?.author?.profile_image_url || post?.author?.avatar_url);
-  const isOfficial = Boolean(official);
-  const attachments = Array.isArray(parsed.attachments) ? parsed.attachments : [];
-
-  return (
-    <article className={cn("rounded-[24px] border bg-white/[0.035] p-4 shadow-[0_16px_48px_rgba(0,0,0,0.24)] backdrop-blur-xl", featured || isOfficial ? "border-sky-300/18" : "border-white/[0.075]") }>
-      <div className="flex items-start gap-3">
-        <div className={cn("grid h-11 w-11 shrink-0 place-items-center overflow-hidden border", isOfficial ? "rounded-[16px] border-sky-300/18 bg-sky-400/12 text-sky-100 shadow-[0_0_22px_rgba(56,189,248,0.16)]" : `rounded-full ${tone.ring}`)}>
-          {!isOfficial && authorAvatar ? <img src={authorAvatar} alt={author} className="h-full w-full object-cover" /> : isOfficial ? <Icon className="h-4 w-4" /> : <span className="text-[12px] font-semibold">{initialsFor(author)}</span>}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.025em] text-white">{title}</h2>
-            {featured ? <span className="rounded-full border border-sky-300/16 bg-sky-400/10 px-1.5 py-0.5 text-[9px] text-sky-200">Pinned</span> : null}
-            {tab === "urgent" ? <span className="rounded-full border border-red-300/18 bg-red-500/12 px-1.5 py-0.5 text-[9px] text-red-100">Urgent</span> : null}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-white/42">
-            <span className={cn(isOfficial && "font-semibold text-sky-100/84")}>{official?.label || author}</span>
-            {!isOfficial && <span>Resident</span>}
-            <span>•</span>
-            <span>{when(post?.created_at)}</span>
-          </div>
-        </div>
-        <MoreHorizontal className="mt-2 h-4 w-4 shrink-0 text-white/32" />
-      </div>
-
-      {body && body !== title ? <p className="mt-3 whitespace-pre-line text-[13.5px] leading-6 text-white/68">{body}</p> : null}
-
-      {attachments.length ? (
-        <div className={cn("mx-[-16px] mt-4 grid overflow-hidden border-y border-white/[0.08] bg-black/30", attachments.length === 1 ? "grid-cols-1" : "grid-cols-2 gap-px")}>
-          {attachments.slice(0, 4).map((item: PostAttachment, index: number) => item.type === "video" ? (
-            <div key={item.id} className="relative">
-              <video src={item.url} controls className={cn("w-full bg-black object-cover", attachments.length === 1 ? "max-h-[390px] min-h-[230px]" : "h-40", index === 0 && attachments.length === 3 && "row-span-2 h-full")} />
-              <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-2 py-1 text-[10px] font-medium text-white/80 backdrop-blur"><Video className="h-3 w-3" /> Video</span>
-            </div>
-          ) : (
-            <img key={item.id} src={item.url} alt={item.name || "community media"} className={cn("w-full object-cover", attachments.length === 1 ? "max-h-[390px] min-h-[230px]" : "h-40", index === 0 && attachments.length === 3 && "row-span-2 h-full")} />
-          ))}
-        </div>
-      ) : null}
-
-      {isInternalLive ? <div className="mt-3"><LiveSessionPlayer postId={id} userId={userId || null} userName={author} isLive={isLive} initialViewerCount={Number(liveSession?.viewer_count || 0)} hasGuest={Boolean(liveSession?.has_guest)} /></div> : null}
-
-      <div className="mt-3 flex items-center justify-between border-t border-white/[0.055] pt-3">
-        <span className={cn("rounded-full border px-2 py-0.5 text-[9.5px] capitalize", tone.chip)}>{categoryLabelFor(post, tab)}</span>
-        <div className="flex items-center gap-1.5 text-[11px] text-white/52">
-          <button type="button" onClick={() => onLike(id)} disabled={busy || !id} className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition hover:bg-white/[0.055]"><ThumbsUp className="h-3.5 w-3.5" />{likeCount}</button>
-          <button type="button" onClick={() => onToggleComments(id)} disabled={!id} className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition hover:bg-white/[0.055]"><MessageCircle className="h-3.5 w-3.5" />{commentCount}</button>
-          <ChevronRight className={cn("h-4 w-4 transition", open && "rotate-90")} />
-        </div>
-      </div>
-
-      {open ? (
-        <div className="mt-3 rounded-[18px] border border-white/[0.07] bg-black/20 p-3">
-          {comments.length ? <div className="mb-3 max-h-48 space-y-2 overflow-auto pr-1">{comments.map((comment: any) => <div key={String(comment.id)} className="rounded-[15px] bg-white/[0.035] px-3 py-2.5"><div className="text-[11px] font-medium text-white/76">{comment.author_name || "Resident"}</div><div className="mt-1 text-[12px] leading-5 text-white/60">{comment.content}</div></div>)}</div> : <div className="mb-3 text-[12px] text-white/40">No comments yet.</div>}
-          <div className="flex items-center gap-2">
-            <input value={commentDraft} onChange={(event) => onCommentDraft(event.target.value)} placeholder="Write a calm reply..." className="h-9 min-w-0 flex-1 rounded-full border border-white/[0.08] bg-white/[0.035] px-3.5 text-[12px] text-white outline-none placeholder:text-white/32" />
-            <button type="button" onClick={onSendComment} disabled={busy || !commentDraft.trim()} className="grid h-9 w-9 place-items-center rounded-full bg-white text-black disabled:opacity-50"><Send className="h-4 w-4" /></button>
-          </div>
-        </div>
-      ) : null}
-    </article>
-  );
-}

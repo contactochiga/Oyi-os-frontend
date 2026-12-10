@@ -1,5 +1,6 @@
 // src/services/aiService.ts
 import API from "./api";
+import type { ConversationProgressEvent } from "./conversationProgress";
 import { oyiService, type OyiActiveWorkflow, type OyiAwareness } from "./oyiService";
 
 export type AiAction =
@@ -61,13 +62,14 @@ export type AiChatResponse = {
   initiatorType?: string | null;
   approvedBy?: string | null;
 
+  automation_suggestion?: Record<string, any>;
   requiresConfirmation?: boolean;
 };
 
 function normalize(resp: any): AiChatResponse {
   return {
     message: String(resp?.message || resp?.reply || "").trim(),
-    reply: String(resp?.reply || resp?.message || "").trim() || "Done.",
+    reply: String(resp?.reply || resp?.message || "").trim() || "No response received.",
 
     intent: resp?.intent || "info",
     understood: resp?.understood ? String(resp.understood) : undefined,
@@ -106,12 +108,13 @@ function normalize(resp: any): AiChatResponse {
     initiatorType: typeof resp?.initiatorType === "string" ? resp.initiatorType : null,
     approvedBy: typeof resp?.approvedBy === "string" ? resp.approvedBy : null,
 
+    automation_suggestion: resp?.metadata?.requires_review===true&&resp?.metadata?.proposal?.surface==="consumer" ? resp.metadata : undefined,
     requiresConfirmation: Boolean(resp?.requiresConfirmation || resp?.approvalRequired || (Array.isArray(resp?.confirmations) && resp.confirmations.length)),
   };
 }
 
 export const aiService = {
-  async chat(message: string, context?: Record<string, any>): Promise<AiChatResponse> {
+  async chat(message: string, context?: Record<string, any>, onProgress?: (event: ConversationProgressEvent) => void): Promise<AiChatResponse> {
     try {
       const unified = await oyiService.chat({
         surface: (context?.surface as any) || "consumer",
@@ -148,12 +151,13 @@ export const aiService = {
         ...(context?.intent_hint ? { intent_hint: context.intent_hint } : {}),
         ...(context?.operation_class_hint ? { operation_class_hint: context.operation_class_hint } : {}),
         ...(context?.scope_mode_hint ? { scope_mode_hint: context.scope_mode_hint } : {}),
-        context: context?.ois_context || context || null,
+        context: { ...(context?.ois_context || context || {}), timezone: context?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || null },
         message,
-      });
+      }, onProgress);
       return normalize({ ...unified, reply: unified.reply || unified.message });
     } catch (err) {
       console.warn("aiService.chat error:", err);
+      if (onProgress) throw err;
       return {
         reply: "I couldn't reach Oyi right now.",
         intent: "error",

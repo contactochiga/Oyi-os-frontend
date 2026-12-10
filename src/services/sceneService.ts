@@ -7,6 +7,8 @@ export type SceneAction = {
   action_label?: string | null;
   device_name?: string | null;
   command_code?: string | null;
+  action_type?: "registered_action";
+  action_id?: string;
 };
 export type ConsumerScene = { id: string; name: string; description?: string | null; icon?: string; mood?: string; actions: SceneAction[]; enabled?: boolean };
 export type ConsumerAutomation = {
@@ -30,6 +32,8 @@ export type SceneRunActionResult = {
 };
 export type SceneRunResult = {
   ok?: boolean;
+  error_code?: string | null;
+  error_message?: string | null;
   scene_run_id: string;
   scene_id: string;
   scene_name: string;
@@ -68,7 +72,14 @@ function sanitizedScenePayload(input: { name?: string; actions?: SceneAction[] }
   };
 }
 
+export type AutomationCapabilities = { version:number; surface:"consumer"; scope:{home_id:string;estate_id:string}; triggers:Array<{type:string;schedule_types?:string[];event_types?:string[]}>; conditions:Array<{type:string}>; actions:Array<{type:string;requires?:string;action_id?:string;target?:string}>; activation:string; manual_test:string };
 export const sceneService = {
+  async automationCapabilities(): Promise<AutomationCapabilities> {
+    const res=await API.get("/scenes/automations/capabilities");
+    const data=res.data;
+    if(![1,2].includes(data?.version) || data?.surface!=="consumer" || !Array.isArray(data.triggers) || !Array.isArray(data.conditions) || !Array.isArray(data.actions)) throw new Error("Automation capabilities unavailable");
+    return data;
+  },
   async listScenes(): Promise<ConsumerScene[]> {
     const res = await API.get("/scenes");
     return Array.isArray(res.data?.scenes) ? res.data.scenes : [];
@@ -112,7 +123,8 @@ export const sceneService = {
     return Array.isArray(res.data?.runs) ? res.data.runs : [];
   },
   async listAutomations(): Promise<ConsumerAutomation[]> {
-    const res = await API.get("/scenes/automations");
+    const res = await API.get("/scenes/automations?surface=consumer");
+    if (res.data?.available === false) throw new Error(res.data?.error || "Automation data unavailable");
     return Array.isArray(res.data?.automations) ? res.data.automations : [];
   },
   async createAutomation(input: { name: string; trigger: Record<string, any>; condition?: Record<string, any>; actions: SceneAction[]; enabled?: boolean }) {
@@ -138,6 +150,8 @@ export const sceneService = {
       scene_run_id: run.id,
       scene_id: run.automation_id,
       scene_name: "Automation",
+      error_code: run.error_code || null,
+      error_message: run.error_message || null,
       status: run.status,
       requested_at: run.started_at || run.created_at,
       completed_at: run.completed_at,

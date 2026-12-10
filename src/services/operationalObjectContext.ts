@@ -14,6 +14,7 @@ function text(value: unknown) {
 
 function candidateLabel(objectType: OperationalObject["object_type"], module: string) {
   const byType: Record<string, string> = {
+    camera: "Camera",
     room: "Room",
     device: "Device",
     visitor: "Visitor",
@@ -37,6 +38,7 @@ export function deriveConsumerOperationalObject(input: RouteContextInput): Parti
     { object_type: "room", id: text(input.searchParams.get("roomId")), source_module: "rooms" },
     { object_type: "scene", id: text(input.searchParams.get("sceneId")), source_module: "scenes" },
     { object_type: "automation", id: text(input.searchParams.get("automationId")), source_module: "automations" },
+    { object_type: "camera", id: text(input.searchParams.get("cameraId")), source_module: "cameras" },
     { object_type: "visitor", id: text(input.searchParams.get("visitorId")), source_module: "visitors" },
     { object_type: "maintenance_request", id: text(input.searchParams.get("requestId") || input.searchParams.get("ticketId")), source_module: "maintenance" },
     { object_type: "transaction", id: text(input.searchParams.get("transactionId") || input.searchParams.get("receipt")), source_module: "wallet" },
@@ -70,6 +72,7 @@ export function deriveConsumerTarget(input: RouteContextInput): OyiTarget | null
   const targetTypeMap: Partial<Record<OperationalObject["object_type"], OyiTarget["target_type"]>> = {
     device: "device",
     device_channel: "device",
+    camera: "camera",
     visitor: "visitor",
     maintenance_request: "maintenance",
     wallet: "wallet",
@@ -86,5 +89,6 @@ export function deriveConsumerTarget(input: RouteContextInput): OyiTarget | null
     target_id: object.canonical_id,
     open_as: "page",
     action: "inspect",
+    ...(target_type === "camera" ? { camera_scope: "home" as const, home_id: input.home_id || null } : {}),
   };
 }
