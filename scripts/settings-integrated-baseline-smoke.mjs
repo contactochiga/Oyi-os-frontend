@@ -11,3 +11,12 @@ assert.ok(read("settings/page.tsx").includes("PhysicalWorkspaceChrome"));
 assert.ok(read("settings/page.tsx").includes("AccountConversation"));
 for(const [from,to] of Object.entries({"profile":"/settings","account":"/settings","profile/proximity":"/settings/proximity","devices/integrations":"/settings/connected-systems","support":"/settings/support"}))assert.ok(read(from+"/page.tsx").includes('redirect("'+to+'")'));
 console.log("Consolidated Consumer UI and Settings route source contracts passed");
+
+assert.match(read("home/page.tsx"), /redirect\("\/ai"\)/, "Legacy Home must redirect to Oyi Intelligence");
+assert.match(read("ai/page.tsx"), /<OyiConversationWorkspace\s*\/>/);
+assert.match(nav, /label:"Home",href:href\("intelligence"\)/);
+const workspace=read("components/OyiConversationWorkspace.tsx");
+assert.match(workspace,/card\.type === "community_post"/);
+assert.match(workspace,/estateId=\{activeContext\.estate_id \|\| null\}/);
+assert.match(read("components/community/ConversationCommunityPost.tsx"),/communityService\.getMediaAccess/);
+console.log("Conversational Home and Community multimedia baseline gates passed");
