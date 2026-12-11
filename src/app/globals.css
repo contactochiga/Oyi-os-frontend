@@ -563,3 +563,22 @@ button.oyi-activity-row:focus-visible,.oyi-activity-filter:focus-visible { outli
 .oyi-history-loading { display:flex; align-items:center; justify-content:center; gap:8px; padding:8px; font-size:12px; color:var(--ois-ink-650); }
 .oyi-composer-input { color:var(--ois-foreground); caret-color:var(--ois-foreground); }
 @media(prefers-reduced-motion:reduce){.oyi-sidebar-divider{transition:none;}}
+
+/* Device appearance convergence: retain the approved physical remote geometry.
+   Dark control faces have their own inverse foreground, independent of canvas. */
+:root[data-oyi-appearance="light"] .oyi-tv-remote button:not(.oyi-tv-navigation button),
+:root[data-oyi-appearance="light"] .oyi-tv-remote .oyi-tv-navigation button { color:#e4eef9; }
+:root[data-oyi-appearance="light"] .oyi-tv-remote .oyi-tv-navigation button[aria-label="OK"] { color:#fff; }
+:root[data-oyi-appearance="light"] .oyi-tv-remote button:disabled { opacity:.62; }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-gang-label { color:var(--ois-foreground); }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-gang-state { color:var(--ois-ink-650); }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-labelled-gangs .ring-ready span.ring-2 { --tw-ring-color:#71869e; }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-labelled-gangs .ring-on span.ring-2 { --tw-ring-color:#2782db; }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-gang-power { color:#e1eaf4; }
+:root[data-oyi-appearance="light"] .oyi-device-detail-actions button { color:var(--ois-workspace-link); border-color:var(--ois-workspace-border); }
+:root[data-oyi-appearance="light"] .oyi-device-detail-actions button:hover:not(:disabled) { color:var(--ois-workspace-selection-text); background:var(--ois-workspace-selection); }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-ac-remote > div { background:var(--ois-workspace-menu); border-color:var(--ois-workspace-border); }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-ac-remote button { color:var(--ois-semantic-info); }
+:root[data-oyi-appearance="light"] .oyi-spaces-diagram { background:var(--ois-workspace-sidebar); border-color:var(--ois-workspace-border); }
+:root[data-oyi-appearance="light"] .oyi-spaces-diagram button { opacity:1; color:var(--ois-foreground); border-color:#829bb7; }
+:root[data-oyi-appearance="light"] .oyi-spaces-diagram button[aria-pressed="true"] { background:var(--ois-workspace-selection); border-color:#3974b3; }
