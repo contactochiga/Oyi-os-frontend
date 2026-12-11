@@ -554,3 +554,33 @@ svg {
 .oyi-activity-entry[data-tone="warning"] .oyi-activity-row, .oyi-activity-entry[data-tone="danger"] .oyi-activity-row { background:color-mix(in srgb,var(--activity-accent) 5%,transparent); border-radius:6px; }
 button.oyi-activity-row:hover { background:var(--ois-wash-50); }
 button.oyi-activity-row:focus-visible,.oyi-activity-filter:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:2px; }
+
+/* Consumer closure: the composer is one surface, not a nested input box.
+   Keep focus indication for keyboard-operated buttons; the editable text
+   retains its native caret without an additional rectangular focus ring. */
+.oyi-composer :is(textarea, input).oyi-composer-input,
+.oyi-composer textarea {
+  cursor: text;
+  caret-color: var(--ois-text-primary);
+}
+.oyi-composer :is(textarea, input).oyi-composer-input:is(:focus,:focus-visible),
+.oyi-composer textarea:is(:focus,:focus-visible) {
+  outline: none;
+  box-shadow: none;
+  border-color: transparent;
+}
+.oyi-composer:focus-within {
+  border-color: var(--ois-border-subtle);
+}
+:root[data-oyi-appearance="light"] .oyi-composer :is(textarea,input).oyi-composer-input,
+:root[data-oyi-appearance="light"] .oyi-composer textarea {
+  caret-color: #172b42;
+  color-scheme: light;
+}
+.oyi-sidebar-toggle svg {
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+.oyi-sidebar-toggle:active svg { transform: scale(.9); }
+@media (prefers-reduced-motion: reduce) {
+  .oyi-sidebar-toggle svg { transition: none; }
+}
