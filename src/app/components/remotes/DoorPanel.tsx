@@ -279,10 +279,10 @@ export default function DoorPanel({
   const lockTone = availability === "offline" || availability === "provider_disconnected" || availability === "setup_incomplete"
     ? "border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-[color:var(--ois-ink-650)]"
     : batteryLevel === "critical"
-      ? "border-rose-300/20 bg-rose-400/10 text-rose-100"
+      ? "border-rose-300/20 bg-rose-400/10 text-[color:var(--ois-semantic-danger)]"
       : locked !== false
-        ? "border-emerald-300/18 bg-emerald-400/10 text-emerald-100"
-        : "border-amber-300/20 bg-amber-400/10 text-amber-100";
+        ? "border-emerald-300/18 bg-emerald-400/10 text-[color:var(--ois-semantic-success)]"
+        : "border-amber-300/20 bg-amber-400/10 text-[color:var(--ois-semantic-warning)]";
   const availabilityCopy = smartAccessAvailabilityCopy(providerConnectionState, deviceReachability, availability, availabilityReason);
   const timingCopy = availabilityReason === "provider_reports_offline"
     ? (lastChecked ? ` · checked ${timeAgo(lastChecked)}` : "")
@@ -340,11 +340,11 @@ export default function DoorPanel({
         </div>
       )}
 
-      <section className={`rounded-[28px] border px-4 py-5 text-center ${lockTone}`}>
-        <div className="mx-auto grid h-20 w-20 place-items-center rounded-full border border-current/20 bg-black/18">
-          <LockIcon className="h-9 w-9" />
+      <section data-critical={batteryLevel === "critical"} className={`oyi-lock-summary rounded-[20px] border px-4 py-3 text-center ${lockTone}`}>
+        <div className="oyi-lock-emblem mx-auto grid h-12 w-12 place-items-center rounded-full border border-current/20 bg-[var(--ois-wash-50)]">
+          <LockIcon className="h-6 w-6" />
         </div>
-        <div className="mt-4 text-2xl font-semibold tracking-[-0.05em] text-[color:var(--ois-foreground)]">
+        <div className="mt-2 text-lg font-semibold tracking-[-0.03em] text-[color:var(--ois-foreground)]">
           {lockTitle}
         </div>
         <div className="mt-1 text-xs text-[color:var(--ois-ink-650)]">
@@ -362,7 +362,7 @@ export default function DoorPanel({
         ) : null}
         {smartLoading ? <div className="mt-2 text-xs text-[color:var(--ois-ink-650)]">Checking access capabilities...</div> : null}
         {!nextControlSupported ? (
-          <div className="mx-auto mt-4 max-w-[290px] rounded-2xl border border-[var(--ois-line-100)] bg-black/18 px-3 py-2 text-xs leading-5 text-[color:var(--ois-ink-650)]">
+          <div className="oyi-lock-unavailable mx-auto mt-3 max-w-[290px] rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-2 text-xs leading-5 text-[color:var(--ois-ink-650)]">
             {lockUnavailableNote || truth?.remote_unlock_unavailable_reason || `Remote ${locked !== false ? "unlock" : "lock"} is unavailable through this connection.`}
           </div>
         ) : (

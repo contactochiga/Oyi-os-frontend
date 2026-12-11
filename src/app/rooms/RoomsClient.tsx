@@ -49,14 +49,14 @@ type TwinRoom = {
 };
 
 const TWIN_SLOTS = [
-  { x: 10, y: 10, w: 29, h: 27 }, // Kitchen
-  { x: 61, y: 10, w: 29, h: 27 }, // Master
-  { x: 33, y: 32, w: 34, h: 32 }, // Living
-  { x: 10, y: 61, w: 29, h: 28 }, // Office
-  { x: 61, y: 61, w: 29, h: 28 }, // Bedroom 2
-  { x: 38, y: 73, w: 24, h: 19 }, // Outdoor
-  { x: 38, y: 10, w: 24, h: 20 },
-  { x: 10, y: 39, w: 22, h: 17 },
+  { x: 8, y: 8, w: 38, h: 24 }, // Kitchen
+  { x: 54, y: 8, w: 38, h: 24 }, // Master
+  { x: 32, y: 37, w: 36, h: 24 }, // Living
+  { x: 8, y: 66, w: 26, h: 24 }, // Office
+  { x: 66, y: 66, w: 26, h: 24 }, // Bedroom 2
+  { x: 37, y: 66, w: 26, h: 24 }, // Outdoor
+  { x: 72, y: 37, w: 20, h: 24 },
+  { x: 8, y: 37, w: 20, h: 24 },
 ];
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -430,7 +430,7 @@ export default function RoomsClient() {
                       const active = selectedId === "all" || selectedId === space.id;
                       const RoomIcon = space.Icon;
                       return (
-                        <button key={space.id} type="button" onClick={() => focusSpace(String(space.id))} className={cn("absolute rounded-[16px] border text-left transition-all duration-500 ease-out", active ? "z-10 scale-[1.035] border-sky-300/85 bg-sky-400/[0.13] shadow-[0_0_38px_rgba(0,122,255,0.58),inset_0_0_32px_rgba(0,122,255,0.22)]" : "scale-[0.985] border-slate-400/18 bg-[var(--ois-wash-30)] opacity-56 hover:scale-[1.01] hover:opacity-90")} style={{ left: `${space.x}%`, top: `${space.y}%`, width: `${space.w}%`, height: `${space.h}%` }}>
+                        <button key={space.id} type="button" onClick={() => focusSpace(String(space.id))} aria-pressed={active} className={cn("absolute rounded-[16px] border text-left transition-all duration-500 ease-out", active ? "z-10 scale-[1.035] border-sky-300/85 bg-sky-400/[0.13] shadow-[0_0_38px_rgba(0,122,255,0.58),inset_0_0_32px_rgba(0,122,255,0.22)]" : "scale-[0.985] border-slate-400/18 bg-[var(--ois-wash-30)] opacity-56 hover:scale-[1.01] hover:opacity-90")} style={{ left: `${space.x}%`, top: `${space.y}%`, width: `${space.w}%`, height: `${space.h}%` }}>
                           <div className="relative flex h-full flex-col items-center justify-center gap-1.5 px-1 text-center">
                             {active ? <span className="pointer-events-none absolute inset-1 rounded-[14px] border border-sky-200/30 animate-pulse" /> : null}
                             {active && selectedId !== "all" ? <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-emerald-300/12 px-2 py-0.5 text-[9px] font-semibold text-emerald-200">{summary.occupancy}</span> : null}

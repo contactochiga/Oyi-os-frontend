@@ -651,11 +651,11 @@ function ConversationalChoices({ actions, disabled, onChoose }: { actions?: Arra
   const expired=choices.some(a=>a.expires_at&&(!Number.isFinite(Date.parse(a.expires_at))||Date.parse(a.expires_at)<=now));
   const locked=disabled||expired;
   const values=rows.filter(a=>selected.includes(a.value)).map(a=>String(a.value));
-  return <div className="mt-3 grid gap-2" aria-label="Clarification options">
+  return <div className="oyi-clarification-options mt-3 grid gap-2" aria-label="Clarification options">
     {multi?<p className="text-xs text-[color:var(--ois-ink-600)]">Select only the channels that control the intended lights.</p>:null}
     {rows.map((choice,index)=>multi?<label key={index} className="flex items-center gap-3 rounded-xl border border-[var(--ois-line-150)] bg-[var(--ois-wash-45)] px-3 py-3 text-sm text-[color:var(--ois-ink-900)]"><input type="checkbox" disabled={locked} checked={selected.includes(choice.value)} onChange={e=>setSelected(old=>e.target.checked?[...old,choice.value]:old.filter(v=>v!==choice.value))} className="h-4 w-4 accent-sky-400"/><span>{String(choice.label).replace(/^(Channel \d+)\s*·\s*\1$/i,"$1")}</span></label>:<button key={index} type="button" disabled={locked} onClick={()=>onChoose(choice.value,choice.label)} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-150)] bg-[var(--ois-wash-45)] px-3 py-3 text-left text-sm text-[color:var(--ois-ink-900)] transition hover:bg-[var(--ois-wash-90)] disabled:opacity-40"><span>{choice.label}</span><span aria-hidden="true">›</span></button>)}
     {multi?<button type="button" disabled={locked||!values.length} onClick={()=>onChoose(values.map(value=>/^switch_\d+$/.test(value)?"Channel "+value.slice(7):value).join(", "))} className="rounded-full bg-sky-100 px-4 py-2.5 text-sm font-semibold text-slate-900 disabled:opacity-40">Continue with {values.length} selected</button>:null}
-    {expired?<p className="text-xs text-amber-200">This selection has expired. Start a new request.</p>:null}
+    {expired?<p className="text-xs text-[color:var(--ois-semantic-warning)]">This selection has expired. Start a new request.</p>:disabled?<p className="text-xs text-[color:var(--ois-ink-650)]">Previous options · no longer active</p>:null}
   </div>;
 }
 function SuggestedActions({ actions, onOpen, onTarget }: { actions?: Array<Record<string, any>>; onOpen: (route: string) => void; onTarget: (target: OyiTarget | null | undefined) => boolean }) {

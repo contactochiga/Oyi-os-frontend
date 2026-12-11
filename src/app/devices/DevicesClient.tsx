@@ -2573,7 +2573,7 @@ function TVRenderer({ device, runtime, busy, onPower, onCommand }: { device: Any
   return (
     <div className="oyi-tv-remote space-y-2">
       <div className="flex items-center justify-between rounded-full border border-[var(--ois-line-60)] bg-[var(--ois-wash-25)] px-3 py-2">
-        <span className="text-[11px] text-[color:var(--ois-ink-420)]">IR dispatch</span>
+        <span className="oyi-remote-caption text-[11px] text-[color:var(--ois-ink-650)]">IR dispatch</span>
         <span className={cn(
           "inline-flex items-center gap-1.5 text-[11px] font-medium",
           remoteStatus === "sending" && "text-amber-200",
@@ -2609,7 +2609,7 @@ function TVRenderer({ device, runtime, busy, onPower, onCommand }: { device: Any
           {canShow("down") ? <TvRemoteKey large icon={ChevronDown} label="Down" enabled={canSend("down")} onClick={() => void sendKey("down")} /> : <span />}
           <span />
         </div>
-        <p className="mt-2 text-center text-[10px] leading-4 text-[color:var(--ois-ink-340)]">Provider acknowledgement confirms dispatch, not physical TV state.</p>
+        <p className="mt-2 oyi-remote-caption text-center text-[11px] leading-4 text-[color:var(--ois-ink-650)]">Provider acknowledgement confirms dispatch, not physical TV state.</p>
       </div> : null}
       {hasSystem ? <TvControlGroup title="System">
         {canShow("home") ? <TvRemoteKey icon={Home} label="Home" enabled={canSend("home")} onClick={() => void sendKey("home")} /> : null}
