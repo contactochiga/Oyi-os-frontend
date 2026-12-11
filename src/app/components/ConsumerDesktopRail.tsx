@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import OyiUserAvatar from "@/app/components/OyiUserAvatar";
 import ConsumerMoreMenu, { consumerMoreModules } from "./ConsumerMoreMenu";
 import Link from "next/link";
-import { Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, PanelLeft, UserRound, Settings, Plug, CircleHelp, LogOut, Bell, ChevronDown, Building2, Check, Wrench, LockKeyhole } from "lucide-react";
+import { Home, LayoutGrid, ShieldCheck, Users, Wallet, Ellipsis, UserRound, Settings, Plug, CircleHelp, LogOut, Bell, ChevronDown, Building2, Check, Wrench, LockKeyhole } from "lucide-react";
 import { OyiOrb } from "oyi-interaction";
 import "oyi-interaction/styles.css";
 import "./consumer-desktop.css";
@@ -32,7 +32,7 @@ export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel =
   const more = consumerMoreModules(href);
   return <nav className="oyi-desktop-rail" aria-label="Primary navigation">
     <span className="oyi-reference-identity"><OyiOrb size="identity" state="idle" /></span>
-    <button type="button" className="oyi-sidebar-toggle" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} onClick={onToggle}><PanelLeft size={18}/></button>
+    <button type="button" className="oyi-sidebar-toggle" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} onClick={onToggle}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path className="oyi-sidebar-divider" d="M9 4v16" style={{transform:collapsed?"translateX(6px)":"translateX(0)"}}/></svg></button>
     <div className="oyi-desktop-primary">
       {primary.map(({label, href, Icon}) => href ? <Link key={label} href={href} className="oyi-desktop-nav-link" aria-label={label} title={label} aria-current={active === label ? "page" : undefined}><Icon size={20}/></Link> : null)}
       <ConsumerMoreMenu modules={more} active={active}/>

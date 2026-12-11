@@ -554,3 +554,12 @@ svg {
 .oyi-activity-entry[data-tone="warning"] .oyi-activity-row, .oyi-activity-entry[data-tone="danger"] .oyi-activity-row { background:color-mix(in srgb,var(--activity-accent) 5%,transparent); border-radius:6px; }
 button.oyi-activity-row:hover { background:var(--ois-wash-50); }
 button.oyi-activity-row:focus-visible,.oyi-activity-filter:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:2px; }
+
+/* Shared Consumer refinement: no brand or layout changes. */
+.oyi-sidebar-divider { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
+.oyi-latest-dock { position:relative; width:100%; }
+.oyi-jump-latest { position:absolute; left:50%; top:-44px; transform:translateX(-50%); z-index:4; display:grid; place-items:center; width:36px; height:36px; border-radius:50%; border:1px solid var(--ois-workspace-border); color:var(--ois-foreground); background:var(--ois-composer-canvas); box-shadow:0 3px 12px #0002; }
+.oyi-jump-latest:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:3px; }
+.oyi-history-loading { display:flex; align-items:center; justify-content:center; gap:8px; padding:8px; font-size:12px; color:var(--ois-ink-650); }
+.oyi-composer-input { color:var(--ois-foreground); caret-color:var(--ois-foreground); }
+@media(prefers-reduced-motion:reduce){.oyi-sidebar-divider{transition:none;}}
