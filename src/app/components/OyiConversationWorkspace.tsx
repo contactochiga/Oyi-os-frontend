@@ -373,6 +373,23 @@ function messageFromThread(row: OyiThreadMessage): AiMessage {
   };
 }
 
+// Restore labels only from the immediately preceding assistant's exact
+// clarification choice. Never infer names from arbitrary IDs or other turns.
+function restoreChoiceLabels(messages: AiMessage[]): AiMessage[] {
+  return messages.map((message,index)=>{
+    if(message.role!=="user"||index===0)return message;
+    const previous=messages[index-1];
+    if(previous.role!=="assistant")return message;
+    const matches=(previous.suggested_actions||[]).filter(choice=>
+      (choice.action_type||choice.type)==="clarification_choice" &&
+      typeof choice.value==="string" && choice.value===message.content.trim() &&
+      typeof choice.label==="string" && choice.label.trim() &&
+      !containsInternalConversationText(choice.label));
+    if(matches.length!==1)return message;
+    return {...message,content:matches[0].label.trim()};
+  });
+}
+
 function formatSnapshotTime(timestamp: number) {
   if (!Number.isFinite(timestamp) || timestamp <= 0) return "Time unavailable";
   const date = new Date(timestamp);
@@ -1430,7 +1447,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         return String(a.id || "").localeCompare(String(b.id || ""));
       });
       if (Number(res.thread?.message_count || 0) > 0 && rows.length === 0) throw new Error("thread_message_count_mismatch");
-      const nextMessages = rows.map(messageFromThread);
+      const nextMessages = restoreChoiceLabels(rows.map(messageFromThread));
       const restoredWorkflow = activeWorkflowFromThread(res.thread);
       for(const message of nextMessages){message.confirmations=(message.confirmations||[]).filter(c=>c.workflow_id===restoredWorkflow?.workflow_id&&c.action_id===restoredWorkflow?.action_id&&Number.isFinite(Date.parse(String(c.expires_at||"")))&&Date.parse(String(c.expires_at))>Date.now()&&!isTerminalOyiWorkflowStatus(restoredWorkflow?.status));}
       dispatchInteraction({ type: "thread.restored", latestAssistant: latestAssistantMessage(rows) });
@@ -1475,7 +1492,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     setConversationId(conversation.id);
     setBackendThreadId(null);
     setActiveConversation({ threadId: null, status: "blank", source: "history", activeWorkflow: conversation.activeWorkflow || null });
-    setMessages(conversation.messages || []);
+    setMessages(restoreChoiceLabels(conversation.messages || []));
     dispatchInteraction({ type: "thread.restored", latestAssistant: [...(conversation.messages || [])].reverse().find((message) => message.role === "assistant") || null });
     setThreadRoute(null);
     setSidebarOpen(false);
