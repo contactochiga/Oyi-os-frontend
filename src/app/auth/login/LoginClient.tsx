@@ -129,9 +129,9 @@ export default function LoginClient() {
   const canSubmit = !!email.trim() && !!password && !loading;
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#02060b] text-white">
+    <main className="oyi-auth-surface min-h-screen overflow-hidden bg-[var(--ois-app-canvas)] text-[color:var(--ois-foreground)]">
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-[calc(26px+var(--sat))]">
-        <div className="pointer-events-none absolute inset-0">
+        <div className="oyi-auth-atmosphere pointer-events-none absolute inset-0">
           <div
             className="absolute -top-56 -left-56 h-[680px] w-[680px] rounded-full blur-3xl opacity-25"
             style={{
@@ -166,11 +166,11 @@ export default function LoginClient() {
         </div>
 
         <div className="relative w-full max-w-[370px]">
-          <Link href="/" className="mb-4 inline-flex items-center gap-2 text-xs font-medium text-white/46 transition hover:text-white/72">
+          <Link href="/" className="mb-4 inline-flex items-center gap-2 text-xs font-medium text-[color:var(--ois-ink-650)] transition hover:text-[color:var(--ois-ink-800)]">
             <ArrowLeft className="h-3.5 w-3.5" />
             Welcome to Oyi
           </Link>
-          <div className="relative overflow-hidden rounded-[34px] border border-white/[0.08] bg-white/[0.045] p-5 shadow-[0_24px_90px_rgba(0,0,0,0.62)] backdrop-blur-2xl">
+          <div className="oyi-auth-card relative overflow-hidden rounded-[34px] border border-[var(--ois-line-100)] bg-white/[0.045] p-5 shadow-[0_24px_90px_rgba(0,0,0,0.62)] backdrop-blur-2xl">
             <div
               className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
               style={{
@@ -184,8 +184,8 @@ export default function LoginClient() {
               <div className="flex flex-col items-center text-center">
                 <div className="oyi-orb grid h-20 w-20 place-items-center rounded-full text-[18px] font-semibold tracking-[-0.08em]">Oyi</div>
 
-                <div className="mt-5 text-[22px] font-semibold tracking-[-0.05em] text-white">Welcome home.</div>
-                <div className="mt-1 text-xs text-white/45">Sign in to your living intelligence OS.</div>
+                <div className="mt-5 text-[22px] font-semibold tracking-[-0.05em] text-[color:var(--ois-foreground)]">Welcome home.</div>
+                <div className="mt-1 text-xs text-[color:var(--ois-ink-650)]">Sign in to your living intelligence OS.</div>
               </div>
 
               <div className="mt-6 space-y-3">
@@ -196,7 +196,7 @@ export default function LoginClient() {
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
                   disabled={loading}
-                  className="w-full rounded-[18px] border border-white/[0.08] bg-black/24 px-4 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-sky-300/30 disabled:opacity-60"
+                  className="w-full rounded-[18px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-650)] focus:border-sky-300/30 disabled:opacity-60"
                 />
 
                 <input
@@ -206,11 +206,11 @@ export default function LoginClient() {
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
                   disabled={loading}
-                  className="w-full rounded-[18px] border border-white/[0.08] bg-black/24 px-4 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-sky-300/30 disabled:opacity-60"
+                  className="w-full rounded-[18px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-650)] focus:border-sky-300/30 disabled:opacity-60"
                 />
 
                 {err && (
-                  <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                  <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-[color:var(--ois-semantic-danger)]">
                     {err}
                   </div>
                 )}
@@ -231,21 +231,21 @@ export default function LoginClient() {
                   {loading ? "Signing in…" : "Continue"}
                 </button>
 
-                <Link href="/auth/reset" className="block w-full py-1 text-center text-xs font-medium text-white/42 transition hover:text-white/68">
+                <Link href="/auth/reset" className="block w-full py-1 text-center text-xs font-medium text-[color:var(--ois-ink-650)] transition hover:text-[color:var(--ois-ink-650)]">
                   Forgot password?
                 </Link>
 
                 {process.env.NODE_ENV === "development" ? (
                   <button
                     onClick={() => router.push("/auth/signup")}
-                    className="w-full py-2 text-xs font-medium text-white/38 transition hover:text-white/60 active:scale-[0.99]"
+                    className="w-full py-2 text-xs font-medium text-[color:var(--ois-ink-650)] transition hover:text-[color:var(--ois-ink-650)] active:scale-[0.99]"
                     type="button"
                   >
                     Development signup
                   </button>
                 ) : null}
 
-                <div className="pt-1 text-center text-[11px] text-white/32">
+                <div className="pt-1 text-center text-[11px] text-[color:var(--ois-ink-650)]">
                   Calm home control · estate access · Oyi intelligence
                 </div>
               </div>

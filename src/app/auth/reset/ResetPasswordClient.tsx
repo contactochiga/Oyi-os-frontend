@@ -85,33 +85,33 @@ export default function ResetPasswordClient() {
   const primaryAction = step === "request" ? submitRequest : step === "verify" ? submitVerify : submitReset;
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#02060b] text-white">
+    <main className="oyi-auth-surface min-h-screen overflow-hidden bg-[var(--ois-app-canvas)] text-[color:var(--ois-foreground)]">
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-[calc(26px+var(--sat))]">
-        <div className="pointer-events-none absolute inset-0">
+        <div className="oyi-auth-atmosphere pointer-events-none absolute inset-0">
           <div className="absolute -top-56 -left-56 h-[680px] w-[680px] rounded-full bg-sky-500/20 blur-3xl" />
           <div className="absolute top-1/4 -right-56 h-[720px] w-[720px] rounded-full bg-white/10 blur-3xl" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,rgba(255,255,255,0.06),rgba(7,10,18,0.72)_45%,rgba(7,10,18,0.97)_100%)]" />
         </div>
 
         <div className="relative w-full max-w-[390px]">
-          <Link href="/auth/login" className="mb-4 inline-flex items-center gap-2 text-xs font-medium text-white/46 transition hover:text-white/72">
+          <Link href="/auth/login" className="mb-4 inline-flex items-center gap-2 text-xs font-medium text-[color:var(--ois-ink-650)] transition hover:text-[color:var(--ois-ink-800)]">
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to sign in
           </Link>
 
-          <div className="relative overflow-hidden rounded-[34px] border border-white/[0.08] bg-white/[0.045] p-5 shadow-[0_24px_90px_rgba(0,0,0,0.62)] backdrop-blur-2xl">
+          <div className="oyi-auth-card relative overflow-hidden rounded-[34px] border border-[var(--ois-line-100)] bg-white/[0.045] p-5 shadow-[0_24px_90px_rgba(0,0,0,0.62)] backdrop-blur-2xl">
             <div className="flex flex-col items-center text-center">
               <div className="oyi-orb grid h-20 w-20 place-items-center rounded-full text-[18px] font-semibold tracking-[-0.08em]">Oyi</div>
-              <div className="mt-5 text-[22px] font-semibold tracking-[-0.05em] text-white">{title}</div>
-              <div className="mt-1 text-xs leading-5 text-white/45">
+              <div className="mt-5 text-[22px] font-semibold tracking-[-0.05em] text-[color:var(--ois-foreground)]">{title}</div>
+              <div className="mt-1 text-xs leading-5 text-[color:var(--ois-ink-650)]">
                 {step === "done" ? "Your account is ready again." : "We will help you get back into your resident account safely."}
               </div>
             </div>
 
             {step === "done" ? (
               <div className="mt-6 space-y-4 text-center">
-                <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-300" />
-                {message ? <p className="text-sm text-white/62">{message}</p> : null}
+                <CheckCircle2 className="mx-auto h-10 w-10 text-[color:var(--ois-semantic-success)]" />
+                {message ? <p className="text-sm text-[color:var(--ois-ink-650)]">{message}</p> : null}
                 <button type="button" onClick={() => router.replace("/auth/login")} className="w-full rounded-2xl bg-white py-3 text-sm font-semibold text-black transition active:scale-[0.99]">
                   Sign in
                 </button>
@@ -125,7 +125,7 @@ export default function ResetPasswordClient() {
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
                   disabled={loading || step === "reset"}
-                  className="w-full rounded-[18px] border border-white/[0.08] bg-black/24 px-4 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-sky-300/30 disabled:opacity-60"
+                  className="w-full rounded-[18px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-650)] focus:border-sky-300/30 disabled:opacity-60"
                 />
 
                 {step === "verify" ? (
@@ -136,7 +136,7 @@ export default function ResetPasswordClient() {
                     onChange={(e) => setCode(e.target.value)}
                     autoComplete="one-time-code"
                     disabled={loading}
-                    className="w-full rounded-[18px] border border-white/[0.08] bg-black/24 px-4 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-sky-300/30 disabled:opacity-60"
+                    className="w-full rounded-[18px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-650)] focus:border-sky-300/30 disabled:opacity-60"
                   />
                 ) : null}
 
@@ -149,7 +149,7 @@ export default function ResetPasswordClient() {
                       onChange={(e) => setPassword(e.target.value)}
                       autoComplete="new-password"
                       disabled={loading}
-                      className="w-full rounded-[18px] border border-white/[0.08] bg-black/24 px-4 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-sky-300/30 disabled:opacity-60"
+                      className="w-full rounded-[18px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-650)] focus:border-sky-300/30 disabled:opacity-60"
                     />
                     <input
                       type="password"
@@ -158,13 +158,13 @@ export default function ResetPasswordClient() {
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       autoComplete="new-password"
                       disabled={loading}
-                      className="w-full rounded-[18px] border border-white/[0.08] bg-black/24 px-4 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-sky-300/30 disabled:opacity-60"
+                      className="w-full rounded-[18px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-650)] focus:border-sky-300/30 disabled:opacity-60"
                     />
                   </>
                 ) : null}
 
-                {message ? <div className="rounded-2xl border border-emerald-300/15 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">{message}</div> : null}
-                {err ? <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">{err}</div> : null}
+                {message ? <div className="rounded-2xl border border-emerald-300/15 bg-emerald-400/10 px-4 py-3 text-sm text-[color:var(--ois-semantic-success)]">{message}</div> : null}
+                {err ? <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-[color:var(--ois-semantic-danger)]">{err}</div> : null}
 
                 <button
                   onClick={primaryAction}
@@ -181,7 +181,7 @@ export default function ResetPasswordClient() {
                 </button>
 
                 {step !== "request" ? (
-                  <button type="button" onClick={() => { setStep("request"); setResetToken(""); setCode(""); setErr(null); setMessage(null); }} className="w-full py-2 text-xs font-medium text-white/38 transition hover:text-white/60">
+                  <button type="button" onClick={() => { setStep("request"); setResetToken(""); setCode(""); setErr(null); setMessage(null); }} className="w-full py-2 text-xs font-medium text-[color:var(--ois-ink-650)] transition hover:text-[color:var(--ois-ink-650)]">
                     Request a new code
                   </button>
                 ) : null}

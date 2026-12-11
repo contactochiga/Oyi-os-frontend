@@ -582,3 +582,14 @@ button.oyi-activity-row:focus-visible,.oyi-activity-filter:focus-visible { outli
 :root[data-oyi-appearance="light"] .oyi-spaces-diagram { background:var(--ois-workspace-sidebar); border-color:var(--ois-workspace-border); }
 :root[data-oyi-appearance="light"] .oyi-spaces-diagram button { opacity:1; color:var(--ois-foreground); border-color:#829bb7; }
 :root[data-oyi-appearance="light"] .oyi-spaces-diagram button[aria-pressed="true"] { background:var(--ois-workspace-selection); border-color:#3974b3; }
+
+/* Authentication and onboarding share the Consumer appearance tokens.
+   The blue brand emblem and white-on-blue primary controls remain invariant. */
+.oyi-auth-surface { color:var(--ois-foreground); background:var(--ois-app-canvas); }
+.oyi-auth-surface .oyi-orb,.oyi-auth-surface .oyi-auth-brand-orb { color:#fff; }
+.oyi-auth-surface input,.oyi-auth-surface textarea { caret-color:var(--ois-foreground); }
+.oyi-auth-surface input:focus-visible,.oyi-auth-surface textarea:focus-visible,.oyi-auth-surface button:focus-visible,.oyi-auth-surface a:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:3px; }
+:root[data-oyi-appearance="light"] .oyi-auth-surface .oyi-auth-atmosphere { opacity:.16; }
+:root[data-oyi-appearance="light"] .oyi-auth-surface .oyi-auth-card { background:var(--ois-workspace-menu); border-color:var(--ois-workspace-border); box-shadow:0 12px 40px rgba(23,43,66,.10); }
+:root[data-oyi-appearance="light"] .oyi-auth-surface .oyi-ambient-bg { opacity:.14; }
+@media(prefers-reduced-motion:reduce){.oyi-auth-surface .oyi-auth-step-track{transition:none!important;}}

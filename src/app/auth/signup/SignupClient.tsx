@@ -144,7 +144,7 @@ function Otp6({
               disabled={disabled}
               inputMode="numeric"
               maxLength={1}
-              className="h-12 w-full rounded-xl bg-black/20 border border-white/10 text-center text-lg font-semibold outline-none focus:border-white/25 text-white"
+              className="h-12 w-full rounded-xl bg-[var(--ois-wash-50)] border border-[var(--ois-line-100)] text-center text-lg font-semibold outline-none focus:border-[var(--ois-semantic-info)] text-[color:var(--ois-foreground)]"
               onChange={(e) => {
                 const next = e.target.value.replace(/\D/g, "").slice(0, 1);
                 setAt(i, next);
@@ -346,10 +346,10 @@ export default function SignupClient() {
   if (!signupEnabled) return null;
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#02060b] text-white">
+    <main className="oyi-auth-surface min-h-screen overflow-hidden bg-[var(--ois-app-canvas)] text-[color:var(--ois-foreground)]">
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-[calc(26px+var(--sat))]">
         {/* Background (same as landing/login) */}
-        <div className="pointer-events-none absolute inset-0">
+        <div className="oyi-auth-atmosphere pointer-events-none absolute inset-0">
           <div
             className="absolute -top-56 -left-56 h-[680px] w-[680px] rounded-full blur-3xl opacity-25"
             style={{ background: "radial-gradient(circle at center, var(--brand) 0%, transparent 60%)" }}
@@ -380,11 +380,11 @@ export default function SignupClient() {
         </div>
 
         <div className="relative w-full max-w-[370px]">
-          <Link href="/" className="mb-4 inline-flex items-center gap-2 text-xs font-medium text-white/46 transition hover:text-white/72">
+          <Link href="/" className="mb-4 inline-flex items-center gap-2 text-xs font-medium text-[color:var(--ois-ink-650)] transition hover:text-[color:var(--ois-ink-800)]">
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to secure invitation
           </Link>
-          <div className="relative overflow-hidden rounded-[34px] border border-white/[0.08] bg-white/[0.045] p-5 shadow-[0_24px_90px_rgba(0,0,0,0.62)] backdrop-blur-2xl">
+          <div className="oyi-auth-card relative overflow-hidden rounded-[34px] border border-[var(--ois-line-100)] bg-white/[0.045] p-5 shadow-[0_24px_90px_rgba(0,0,0,0.62)] backdrop-blur-2xl">
             <div
               className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
               style={{
@@ -398,11 +398,11 @@ export default function SignupClient() {
               <div className="flex flex-col items-center text-center">
                 <div className="oyi-orb grid h-20 w-20 place-items-center rounded-full text-[18px] font-semibold tracking-[-0.08em]">Oyi</div>
 
-                <div className="mt-4 rounded-full border border-amber-300/16 bg-amber-300/[0.07] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-100/72">Development signup</div>
-                <div className="mt-5 text-[22px] font-semibold tracking-[-0.05em] text-white">{step === "form" ? "Create your home access." : "Verify your email."}</div>
-                <div className="mt-1 text-xs text-white/45">Production residents activate through an estate invitation.</div>
+                <div className="mt-4 rounded-full border border-amber-300/16 bg-amber-300/[0.07] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[color:var(--ois-semantic-warning)]">Development signup</div>
+                <div className="mt-5 text-[22px] font-semibold tracking-[-0.05em] text-[color:var(--ois-foreground)]">{step === "form" ? "Create your home access." : "Verify your email."}</div>
+                <div className="mt-1 text-xs text-[color:var(--ois-ink-650)]">Production residents activate through an estate invitation.</div>
 
-                <div className="mt-3 flex items-center gap-2 text-[11px] text-white/35">
+                <div className="mt-3 flex items-center gap-2 text-[11px] text-[color:var(--ois-ink-650)]">
                   <StatusDot ok={backendOk} />
                   <span>{backendOk === null ? "Checking system…" : backendOk ? "System online" : "System limited"}</span>
                 </div>
@@ -410,14 +410,14 @@ export default function SignupClient() {
 
               {/* Slide wrapper */}
               <div
-                className={`mt-6 flex w-[200%] transition-transform duration-300 ease-out ${
+                className={`oyi-auth-step-track mt-6 flex w-[200%] transition-transform duration-300 ease-out ${
                   step === "otp" ? "-translate-x-1/2" : "translate-x-0"
                 }`}
               >
                 {/* FORM */}
                 <div className="w-1/2 pr-4 space-y-3">
                   <input
-                    className="w-full rounded-[18px] border border-white/[0.08] bg-black/24 px-4 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-sky-300/30 disabled:opacity-60"
+                    className="w-full rounded-[18px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-650)] focus:border-sky-300/30 disabled:opacity-60"
                     placeholder="Full name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
@@ -425,7 +425,7 @@ export default function SignupClient() {
                   />
 
                   <input
-                    className="w-full rounded-[18px] border border-white/[0.08] bg-black/24 px-4 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-sky-300/30 disabled:opacity-60"
+                    className="w-full rounded-[18px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-650)] focus:border-sky-300/30 disabled:opacity-60"
                     placeholder="Email"
                     type="email"
                     value={email}
@@ -434,7 +434,7 @@ export default function SignupClient() {
                   />
 
                   <input
-                    className="w-full rounded-[18px] border border-white/[0.08] bg-black/24 px-4 py-3 text-sm text-white outline-none placeholder:text-white/30 focus:border-sky-300/30 disabled:opacity-60"
+                    className="w-full rounded-[18px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-650)] focus:border-sky-300/30 disabled:opacity-60"
                     placeholder="Password"
                     type="password"
                     value={password}
@@ -443,7 +443,7 @@ export default function SignupClient() {
                   />
 
                   {err && (
-                    <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                    <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-[color:var(--ois-semantic-danger)]">
                       {err}
                     </div>
                   )}
@@ -467,7 +467,7 @@ export default function SignupClient() {
 
                   <button
                     onClick={() => router.push("/auth/login")}
-                    className="w-full py-3 rounded-2xl bg-white/10 text-white/85 text-sm font-semibold hover:bg-white/15 transition active:scale-[0.99] border border-white/10"
+                    className="w-full py-3 rounded-2xl bg-white/10 text-[color:var(--ois-ink-800)] text-sm font-semibold hover:bg-white/15 transition active:scale-[0.99] border border-[var(--ois-line-100)]"
                     type="button"
                   >
                     Already have access? Log in
@@ -476,16 +476,16 @@ export default function SignupClient() {
 
                 {/* OTP */}
                 <div className="w-1/2 pl-4">
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                    <div className="text-sm text-white/60">We sent a 6-digit code to</div>
-                    <div className="mt-1 text-sm font-medium text-white break-all underline underline-offset-4">
+                  <div className="rounded-2xl border border-[var(--ois-line-100)] bg-white/5 p-4">
+                    <div className="text-sm text-[color:var(--ois-ink-650)]">We sent a 6-digit code to</div>
+                    <div className="mt-1 text-sm font-medium text-[color:var(--ois-foreground)] break-all underline underline-offset-4">
                       {cleanEmail || "—"}
                     </div>
 
                     <Otp6 value={otp} onChange={setOtp} disabled={loading} />
 
                     <div className="mt-3 flex items-center justify-between gap-3">
-                      <div className="text-xs text-white/45">Expires in {formatMMSS(expiresLeft)}</div>
+                      <div className="text-xs text-[color:var(--ois-ink-650)]">Expires in {formatMMSS(expiresLeft)}</div>
 
                       <button
                         type="button"
@@ -493,8 +493,8 @@ export default function SignupClient() {
                         disabled={loading || resendLocked}
                         className={`inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs transition ${
                           loading || resendLocked
-                            ? "text-white/30 cursor-not-allowed"
-                            : "text-white/75 hover:bg-white/5"
+                            ? "text-[color:var(--ois-ink-650)] cursor-not-allowed"
+                            : "text-[color:var(--ois-ink-800)] hover:bg-white/5"
                         }`}
                         aria-disabled={loading || resendLocked}
                         title={resendLocked ? "You can resend after 1 minute" : "Resend code"}
@@ -505,7 +505,7 @@ export default function SignupClient() {
                     </div>
 
                     {err && (
-                      <div className="mt-4 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                      <div className="mt-4 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-[color:var(--ois-semantic-danger)]">
                         {err}
                       </div>
                     )}
@@ -527,7 +527,7 @@ export default function SignupClient() {
                     </button>
 
                     <button
-                      className={`mt-3 w-full rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm font-semibold transition ${
+                      className={`mt-3 w-full rounded-2xl border border-[var(--ois-line-100)] bg-white/10 px-4 py-3 text-sm font-semibold transition ${
                         loading ? "opacity-50 cursor-not-allowed" : "hover:bg-white/15"
                       }`}
                       onClick={changeEmail}
@@ -540,7 +540,7 @@ export default function SignupClient() {
 
                   <button
                     onClick={() => router.push("/auth/login")}
-                    className="mt-4 w-full py-3 rounded-2xl bg-white/5 text-white/60 text-sm border border-white/10 hover:bg-white/10 transition"
+                    className="mt-4 w-full py-3 rounded-2xl bg-white/5 text-[color:var(--ois-ink-650)] text-sm border border-[var(--ois-line-100)] hover:bg-white/10 transition"
                     type="button"
                   >
                     Back to login
@@ -548,7 +548,7 @@ export default function SignupClient() {
                 </div>
               </div>
 
-              <div className="mt-5 text-center text-[11px] text-white/30">
+              <div className="mt-5 text-center text-[11px] text-[color:var(--ois-ink-650)]">
                 Smart Home • Smart Estate
               </div>
             </div>
