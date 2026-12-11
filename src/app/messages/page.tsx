@@ -660,8 +660,8 @@ function MessagesWorkspace() {
                     <div
                       className={`max-w-[82%] rounded-[24px] px-3.5 py-2.5 shadow-[0_12px_28px_rgba(0,0,0,0.18)] ${
                         mine
-                          ? "bg-sky-500/15 text-sky-50 border border-sky-400/20 rounded-br-[8px]"
-                          : "bg-black/30 text-white border border-[var(--ois-line-100)] rounded-bl-[8px]"
+                          ? "bg-[var(--ois-workspace-selection)] text-[color:var(--ois-foreground)] border border-[var(--ois-workspace-border)] rounded-br-[8px]"
+                          : "bg-[var(--ois-wash-50)] text-[color:var(--ois-foreground)] border border-[var(--ois-line-100)] rounded-bl-[8px]"
                       }`}
                     >
                       {media ? (
@@ -674,7 +674,7 @@ function MessagesWorkspace() {
                         </div>
                       ) : null}
                       {m.body ? <div className="text-sm whitespace-pre-wrap break-words">{m.body}</div> : null}
-                      <div className={`mt-1.5 flex items-center gap-1 text-[10px] ${mine ? "justify-end text-sky-100/65" : "justify-end text-[color:var(--ois-ink-450)]"}`}>
+                      <div className={`mt-1.5 flex items-center gap-1 text-[10px] ${mine ? "justify-end text-[color:var(--ois-ink-650)]" : "justify-end text-[color:var(--ois-ink-450)]"}`}>
                         <span>{shortTime(m.created_at)}</span>
                         {mine ? (
                           readByPeer ? (

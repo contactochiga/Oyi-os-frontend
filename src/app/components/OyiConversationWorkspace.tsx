@@ -373,6 +373,23 @@ function messageFromThread(row: OyiThreadMessage): AiMessage {
   };
 }
 
+// Restore labels only from the immediately preceding assistant's exact
+// clarification choice. Never infer names from arbitrary IDs or other turns.
+function restoreChoiceLabels(messages: AiMessage[]): AiMessage[] {
+  return messages.map((message,index)=>{
+    if(message.role!=="user"||index===0)return message;
+    const previous=messages[index-1];
+    if(previous.role!=="assistant")return message;
+    const matches=(previous.suggested_actions||[]).filter(choice=>
+      (choice.action_type||choice.type)==="clarification_choice" &&
+      typeof choice.value==="string" && choice.value===message.content.trim() &&
+      typeof choice.label==="string" && choice.label.trim() &&
+      !containsInternalConversationText(choice.label));
+    if(matches.length!==1)return message;
+    return {...message,content:matches[0].label.trim()};
+  });
+}
+
 function formatSnapshotTime(timestamp: number) {
   if (!Number.isFinite(timestamp) || timestamp <= 0) return "Time unavailable";
   const date = new Date(timestamp);
@@ -524,14 +541,16 @@ function ActionLifecycleCard({ execution, hasConfirmationPrompt = false }: { exe
   if (truthView?.awaiting_user && hasConfirmationPrompt) return null;
   if (truthView) {
     const canonicalAction = execution?.action;
-    const operation = String(canonicalAction?.requested_operation || "");
+    const operation = String(canonicalAction?.requested_operation || execution?.workflow?.operation || "");
+    const deviceOperation=/^device[s]?\./.test(operation);
+    if(truthView.verified && !deviceOperation && !/^automation\.|^maintenance\./.test(operation))return null;
     if (/^automation\.(create|edit|pause|resume|delete)$/.test(operation)) {
       const headline = ({ "automation.create": "Automation activated", "automation.edit": "Automation updated", "automation.pause": "Automation paused", "automation.resume": "Automation resumed", "automation.delete": "Automation deleted" } as Record<string,string>)[operation];
       const view = truthView.verified ? { ...truthView, headline, detail: "Oyi verified the saved automation record." } : canonicalAction?.status === "unobservable" ? { ...truthView, headline: "Automation outcome not verified", detail: "Check My automations before retrying. No immediate physical device state is expected." } : truthView;
       return <div className="mt-3"><OyiActionResult view={view} showTerminalNote /></div>;
     }
     const verifiedLabel = ({ "maintenance.request.create": "Maintenance request submitted", "maintenance.appointment.confirm": "Appointment confirmed", "maintenance.appointment.reschedule": "Rescheduling requested", "maintenance.review.verify": "Resolution confirmed", "maintenance.review.reopen": "Maintenance request reopened" } as Record<string, string>)[operation];
-    return <div className="mt-3">{canonicalAction?.status === "confirmed" && verifiedLabel ? <p className="mb-2 flex items-center gap-2 text-sm font-medium text-emerald-200"><Check className="h-4 w-4" />{verifiedLabel}</p> : null}<OyiActionResult view={verifiedLabel && truthView.verified ? { ...truthView, headline: verifiedLabel, detail: "Oyi verified the updated maintenance record." } : truthView} showTerminalNote /></div>;
+    return <div className="mt-3">{canonicalAction?.status === "confirmed" && verifiedLabel ? <p className="mb-2 flex items-center gap-2 text-sm font-medium text-emerald-200"><Check className="h-4 w-4" />{verifiedLabel}</p> : null}<OyiActionResult view={verifiedLabel && truthView.verified ? { ...truthView, headline: verifiedLabel, detail: "Oyi verified the updated maintenance record." } : !deviceOperation ? {...truthView,detail:truthView.verified?"Oyi verified the requested operation.":"The requested outcome has not been verified."} : truthView} showTerminalNote /></div>;
   }
   const action = execution?.action && typeof execution.action === "object" ? execution.action as Record<string, any> : null;
   const workflow = execution?.workflow && typeof execution.workflow === "object" ? execution.workflow as Record<string, any> : null;
@@ -621,7 +640,7 @@ function isNavigationSuggestion(action: Record<string, any>) {
   return action?.type === "navigation" || action?.type === "open_module" || action?.operation_class === "navigate";
 }
 
-function ConversationalChoices({ actions, disabled, onChoose }: { actions?: Array<Record<string, any>>; disabled: boolean; onChoose: (value:string)=>void }) {
+function ConversationalChoices({ actions, disabled, onChoose }: { actions?: Array<Record<string, any>>; disabled: boolean; onChoose: (value:string,label?:string)=>void }) {
   const [selected,setSelected]=useState<string[]>([]);
   const [now,setNow]=useState(Date.now());
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return ()=>clearInterval(timer);},[]);
@@ -632,11 +651,11 @@ function ConversationalChoices({ actions, disabled, onChoose }: { actions?: Arra
   const expired=choices.some(a=>a.expires_at&&(!Number.isFinite(Date.parse(a.expires_at))||Date.parse(a.expires_at)<=now));
   const locked=disabled||expired;
   const values=rows.filter(a=>selected.includes(a.value)).map(a=>String(a.value));
-  return <div className="mt-3 grid gap-2" aria-label="Clarification options">
+  return <div className="oyi-clarification-options mt-3 grid gap-2" aria-label="Clarification options">
     {multi?<p className="text-xs text-[color:var(--ois-ink-600)]">Select only the channels that control the intended lights.</p>:null}
-    {rows.map((choice,index)=>multi?<label key={index} className="flex items-center gap-3 rounded-xl border border-[var(--ois-line-150)] bg-[var(--ois-wash-45)] px-3 py-3 text-sm text-[color:var(--ois-ink-900)]"><input type="checkbox" disabled={locked} checked={selected.includes(choice.value)} onChange={e=>setSelected(old=>e.target.checked?[...old,choice.value]:old.filter(v=>v!==choice.value))} className="h-4 w-4 accent-sky-400"/><span>{String(choice.label).replace(/^(Channel \d+)\s*·\s*\1$/i,"$1")}</span></label>:<button key={index} type="button" disabled={locked} onClick={()=>onChoose(choice.value)} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-150)] bg-[var(--ois-wash-45)] px-3 py-3 text-left text-sm text-[color:var(--ois-ink-900)] transition hover:bg-[var(--ois-wash-90)] disabled:opacity-40"><span>{choice.label}</span><span aria-hidden="true">›</span></button>)}
+    {rows.map((choice,index)=>multi?<label key={index} className="flex items-center gap-3 rounded-xl border border-[var(--ois-line-150)] bg-[var(--ois-wash-45)] px-3 py-3 text-sm text-[color:var(--ois-ink-900)]"><input type="checkbox" disabled={locked} checked={selected.includes(choice.value)} onChange={e=>setSelected(old=>e.target.checked?[...old,choice.value]:old.filter(v=>v!==choice.value))} className="h-4 w-4 accent-sky-400"/><span>{String(choice.label).replace(/^(Channel \d+)\s*·\s*\1$/i,"$1")}</span></label>:<button key={index} type="button" disabled={locked} onClick={()=>onChoose(choice.value,choice.label)} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-150)] bg-[var(--ois-wash-45)] px-3 py-3 text-left text-sm text-[color:var(--ois-ink-900)] transition hover:bg-[var(--ois-wash-90)] disabled:opacity-40"><span>{choice.label}</span><span aria-hidden="true">›</span></button>)}
     {multi?<button type="button" disabled={locked||!values.length} onClick={()=>onChoose(values.map(value=>/^switch_\d+$/.test(value)?"Channel "+value.slice(7):value).join(", "))} className="rounded-full bg-sky-100 px-4 py-2.5 text-sm font-semibold text-slate-900 disabled:opacity-40">Continue with {values.length} selected</button>:null}
-    {expired?<p className="text-xs text-amber-200">This selection has expired. Start a new request.</p>:null}
+    {expired?<p className="text-xs text-[color:var(--ois-semantic-warning)]">This selection has expired. Start a new request.</p>:disabled?<p className="text-xs text-[color:var(--ois-ink-650)]">Previous options · no longer active</p>:null}
   </div>;
 }
 function SuggestedActions({ actions, onOpen, onTarget }: { actions?: Array<Record<string, any>>; onOpen: (route: string) => void; onTarget: (target: OyiTarget | null | undefined) => boolean }) {
@@ -766,6 +785,21 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const audioMeterEpoch = useRef(0);
   const meterRafRef = useRef<number | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const followLatestRef = useRef(true);
+  const [awayFromLatest,setAwayFromLatest] = useState(false);
+  useEffect(()=>{
+    const end=bottomRef.current;
+    if(!end)return;
+    let root:HTMLElement|null=end.parentElement;
+    while(root && !/(auto|scroll)/.test(getComputedStyle(root).overflowY))root=root.parentElement;
+    if(!root)return;
+    const scroller=root;
+    const measure=()=>{const away=scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight>96;followLatestRef.current=!away;setAwayFromLatest(away);};
+    scroller.addEventListener("scroll",measure,{passive:true});
+    measure();
+    return ()=>scroller.removeEventListener("scroll",measure);
+  },[embedded,conversationExpanded,messages.length>0]);
+  const jumpLatest=()=>{followLatestRef.current=true;setAwayFromLatest(false);bottomRef.current?.scrollIntoView({block:"end",behavior:reducedMotion?"auto":"smooth"});};
   const routeThreadRestoreRef = useRef<string | null>(null);
   const restoreSequenceRef = useRef(0);
   const cancelledNavigationRef = useRef<Set<string>>(new Set());
@@ -1007,7 +1041,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      bottomRef.current?.scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
+      if(followLatestRef.current)bottomRef.current?.scrollIntoView({ block: "end", behavior: reducedMotion ? "auto" : "smooth" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [messages, reducedMotion]);
@@ -1110,15 +1144,16 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     });
   }
 
-  async function handleSend(text?: string, options?: { usageLabel?: string; fromVoice?: boolean; preserveDraft?: boolean; workflowOverride?: OyiActiveWorkflow | null; threadIdOverride?: string | null }) {
+  async function handleSend(text?: string, options?: { usageLabel?: string; fromVoice?: boolean; preserveDraft?: boolean; workflowOverride?: OyiActiveWorkflow | null; threadIdOverride?: string | null; displayLabel?: string }) {
     const command = (text ?? input).trim();
     if (!command || busy || turnSendingRef.current || (embedded && (!user?.id || !activeContext.ready || activeContext.switching || !activeContext.home_id || !activeContext.estate_id))) return;
+    followLatestRef.current=true;
     turnSendingRef.current = true;
     if(embedded)setConversationExpanded(true);
     if (!options?.preserveDraft) liveSessionRef.current?.mute("Microphone muted while you use the message composer.");
 
     const pendingId = createId();
-    const userMessage: AiMessage = { id: createId(), role: "user", content: command };
+    const userMessage: AiMessage = { id: createId(), role: "user", content: options?.displayLabel || command };
     const pendingMessage: AiMessage = { id: pendingId, role: "assistant", content: OYI_WORKING_TEXT, state: "executing", pending: true };
     const baseMessages = [...messages, userMessage, pendingMessage];
 
@@ -1412,7 +1447,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         return String(a.id || "").localeCompare(String(b.id || ""));
       });
       if (Number(res.thread?.message_count || 0) > 0 && rows.length === 0) throw new Error("thread_message_count_mismatch");
-      const nextMessages = rows.map(messageFromThread);
+      const nextMessages = restoreChoiceLabels(rows.map(messageFromThread));
       const restoredWorkflow = activeWorkflowFromThread(res.thread);
       for(const message of nextMessages){message.confirmations=(message.confirmations||[]).filter(c=>c.workflow_id===restoredWorkflow?.workflow_id&&c.action_id===restoredWorkflow?.action_id&&Number.isFinite(Date.parse(String(c.expires_at||"")))&&Date.parse(String(c.expires_at))>Date.now()&&!isTerminalOyiWorkflowStatus(restoredWorkflow?.status));}
       dispatchInteraction({ type: "thread.restored", latestAssistant: latestAssistantMessage(rows) });
@@ -1457,7 +1492,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     setConversationId(conversation.id);
     setBackendThreadId(null);
     setActiveConversation({ threadId: null, status: "blank", source: "history", activeWorkflow: conversation.activeWorkflow || null });
-    setMessages(conversation.messages || []);
+    setMessages(restoreChoiceLabels(conversation.messages || []));
     dispatchInteraction({ type: "thread.restored", latestAssistant: [...(conversation.messages || [])].reverse().find((message) => message.role === "assistant") || null });
     setThreadRoute(null);
     setSidebarOpen(false);
@@ -1638,7 +1673,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                           ) : null}
                         </>
                       ) : null}
-                      {message.role==="assistant"&&!message.pending?<ConversationalChoices key={message.id} actions={message.suggested_actions} disabled={controlsBusy||message!==messages[messages.length-1]} onChoose={value=>void handleSend(value)}/>:null}
+                      {message.role==="assistant"&&!message.pending?<ConversationalChoices key={message.id} actions={message.suggested_actions} disabled={controlsBusy||message!==messages[messages.length-1]} onChoose={(value,label)=>void handleSend(value,{displayLabel:label})}/>:null}
                       {message.role==="assistant"&&!message.pending&&message.automation_suggestion?.home_id===activeContext.home_id&&message.automation_suggestion?.estate_id===activeContext.estate_id&&message.automation_suggestion?.proposal?.enabled===false?<button type="button" disabled={controlsBusy} onClick={()=>reviewAutomationSuggestion(message)} className="mt-2 rounded-lg border border-[var(--ois-line-150)] px-3 py-2 text-sm text-sky-100 disabled:opacity-40">Review automation suggestion</button>:null}
                       {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.filter(confirmation => !messages.some(later => { const action = later.execution?.action; return Boolean(confirmation.action_id && action?.action_id === confirmation.action_id && terminalActionStatus(String(action.status || ""))); })).map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
                       {message.role === "assistant" && !message.pending ? (
@@ -1653,7 +1688,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                   );
                 };
 
-  const sharedComposer = (<OyiComposer
+  const sharedComposer = (<div className="oyi-latest-dock">{awayFromLatest&&messages.length>0?<button type="button" className="oyi-jump-latest" aria-label="Scroll to latest message" onClick={jumpLatest}><ChevronDown size={19}/></button>:null}<OyiComposer
           controlsLayout="expanded"
           capabilitySlot={<span title="Attachments are not supported in Oyi conversations yet."><button type="button" className="oyi-icon-button" disabled aria-label="Attachments unavailable" aria-describedby="oyi-attachment-help"><Plus size={20} /></button><span id="oyi-attachment-help" className="oyi-visually-hidden">Files and images cannot be attached to Oyi conversations yet. No file will be selected or uploaded.</span></span>}
           value={input} onChange={setInput} onSubmit={(value) => { void handleSend(value); }}
@@ -1675,7 +1710,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
           onStopVoice={stopRecordingForReview}
           onSendVoice={() => finishVoiceCapture("send")}
           onCancelVoice={() => { stopVoiceCapture(); setTranscript(""); setAudioLevels([]); }}
-        />);
+        /></div>);
   if (embedded) return <section className="oyi-embedded-conversation" aria-label="Oyi contextual conversation" data-expanded={conversationExpanded}>
     <div className="flex justify-end px-2"><button type="button" aria-expanded={conversationExpanded} aria-label={conversationExpanded?"Minimize Oyi conversation":"Expand Oyi conversation"} onClick={()=>setConversationExpanded(v=>!v)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[color:var(--ois-ink-550)]">{conversationExpanded?"Minimize":"Expand"}{conversationExpanded?<ChevronDown size={14}/>:<ChevronUp size={14}/>}</button></div>
     {conversationExpanded && (messages.length || voiceError || targetError || !interaction.online) ? <div className="oyi-embedded-replies" aria-live="polite">{!interaction.online ? <OyiNotice tone="offline">Reconnect to send a message.</OyiNotice> : null}{voiceError ? <OyiNotice tone="warning">{voiceError}</OyiNotice> : null}{targetError ? <OyiNotice tone="warning">{targetError}</OyiNotice> : null}{messages.map(renderMessage)}<div ref={bottomRef}/></div> : null}
@@ -1730,7 +1765,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
           {!interaction.online ? <OyiNotice tone="offline">You’re offline. Reconnect to send a message.</OyiNotice> : null}
           {targetError ? <OyiNotice tone="warning">{targetError}</OyiNotice> : null}
           {voiceError ? <OyiNotice tone="warning">{voiceError}</OyiNotice> : null}
-          {restoringThreadId ? <OyiNotice>Loading conversation…</OyiNotice> : null}
+          {restoringThreadId ? <span className="oyi-history-loading" role="status"><span className="oyi-turn-progress-dot" aria-hidden="true"/>Loading conversation…</span> : null}
           <div className="oyi-reference-replies">
             {desktop ? messages.map(renderMessage) : <>
               {messages.length > 2 ? <details className="oyi-reference-earlier"><summary>Earlier messages</summary>{messages.slice(0, -2).map(renderMessage)}</details> : null}

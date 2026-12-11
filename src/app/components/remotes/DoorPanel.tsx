@@ -277,12 +277,12 @@ export default function DoorPanel({
   const operationMatrix = smartAccess?.profile?.operation_matrix || [];
   const LockIcon = locked === false ? LockKeyholeOpen : LockKeyhole;
   const lockTone = availability === "offline" || availability === "provider_disconnected" || availability === "setup_incomplete"
-    ? "border-white/10 bg-white/[0.04] text-white/38"
+    ? "border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-[color:var(--ois-ink-650)]"
     : batteryLevel === "critical"
-      ? "border-rose-300/20 bg-rose-400/10 text-rose-100"
+      ? "border-rose-300/20 bg-rose-400/10 text-[color:var(--ois-semantic-danger)]"
       : locked !== false
-        ? "border-emerald-300/18 bg-emerald-400/10 text-emerald-100"
-        : "border-amber-300/20 bg-amber-400/10 text-amber-100";
+        ? "border-emerald-300/18 bg-emerald-400/10 text-[color:var(--ois-semantic-success)]"
+        : "border-amber-300/20 bg-amber-400/10 text-[color:var(--ois-semantic-warning)]";
   const availabilityCopy = smartAccessAvailabilityCopy(providerConnectionState, deviceReachability, availability, availabilityReason);
   const timingCopy = availabilityReason === "provider_reports_offline"
     ? (lastChecked ? ` · checked ${timeAgo(lastChecked)}` : "")
@@ -335,34 +335,34 @@ export default function DoorPanel({
   return (
     <RemotePanel title={smartAccess?.device?.name || "Smart Access"} subtitle={`${roomName} · ${availabilityCopy}`} lastUpdated={lastUpdated}>
       {err && (
-        <div className="mb-3 rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+        <div className="mb-3 rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-[color:var(--ois-semantic-danger)]">
           {err}
         </div>
       )}
 
-      <section className={`rounded-[28px] border px-4 py-5 text-center ${lockTone}`}>
-        <div className="mx-auto grid h-20 w-20 place-items-center rounded-full border border-current/20 bg-black/18">
-          <LockIcon className="h-9 w-9" />
+      <section data-critical={batteryLevel === "critical"} className={`oyi-lock-summary rounded-[20px] border px-4 py-3 text-center ${lockTone}`}>
+        <div className="oyi-lock-emblem mx-auto grid h-12 w-12 place-items-center rounded-full border border-current/20 bg-[var(--ois-wash-50)]">
+          <LockIcon className="h-6 w-6" />
         </div>
-        <div className="mt-4 text-2xl font-semibold tracking-[-0.05em] text-white">
+        <div className="mt-2 text-lg font-semibold tracking-[-0.03em] text-[color:var(--ois-foreground)]">
           {lockTitle}
         </div>
-        <div className="mt-1 text-xs text-white/54">
+        <div className="mt-1 text-xs text-[color:var(--ois-ink-650)]">
           {stateConfidenceCopy}
           {" · "}
           {availabilityCopy}
           {timingCopy}
           {(pending || loading) ? " · syncing..." : ""}
         </div>
-        {stateSummary ? <div className="mx-auto mt-2 max-w-[280px] text-xs text-white/46">{stateSummary}</div> : null}
+        {stateSummary ? <div className="mx-auto mt-2 max-w-[280px] text-xs text-[color:var(--ois-ink-650)]">{stateSummary}</div> : null}
         {providerUnavailable ? (
-          <div className="mx-auto mt-2 max-w-[280px] text-xs text-white/50">
+          <div className="mx-auto mt-2 max-w-[280px] text-xs text-[color:var(--ois-ink-650)]">
             Reconnect provider to resume live updates.
           </div>
         ) : null}
-        {smartLoading ? <div className="mt-2 text-xs text-white/42">Checking access capabilities...</div> : null}
+        {smartLoading ? <div className="mt-2 text-xs text-[color:var(--ois-ink-650)]">Checking access capabilities...</div> : null}
         {!nextControlSupported ? (
-          <div className="mx-auto mt-4 max-w-[290px] rounded-2xl border border-white/10 bg-black/18 px-3 py-2 text-xs leading-5 text-white/58">
+          <div className="oyi-lock-unavailable mx-auto mt-3 max-w-[290px] rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-2 text-xs leading-5 text-[color:var(--ois-ink-650)]">
             {lockUnavailableNote || truth?.remote_unlock_unavailable_reason || `Remote ${locked !== false ? "unlock" : "lock"} is unavailable through this connection.`}
           </div>
         ) : (
@@ -374,7 +374,7 @@ export default function DoorPanel({
             }}
             disabled={disabled}
             className={`mt-4 h-11 min-w-[150px] rounded-full text-sm font-semibold transition disabled:opacity-50 ${
-              locked ? "bg-white text-black" : "border border-white/10 bg-white/[0.08] text-white hover:bg-white/[0.12]"
+              locked ? "bg-white text-black" : "border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-[color:var(--ois-foreground)] hover:bg-[var(--ois-wash-100)]"
             }`}
           >
             {actionLabel}
@@ -383,32 +383,32 @@ export default function DoorPanel({
       </section>
 
       <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-        <div className={`rounded-2xl border px-3 py-2 ${batteryLow || batteryLevel === "critical" ? "border-rose-300/22 bg-rose-400/10 text-rose-50" : "border-white/10 bg-white/5 text-white/72"}`}>
+        <div className={`rounded-2xl border px-3 py-2 ${batteryLow || batteryLevel === "critical" ? "border-rose-300/22 bg-rose-400/10 text-[color:var(--ois-semantic-danger)]" : "border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-[color:var(--ois-ink-800)]"}`}>
           <Battery className="mb-2 h-4 w-4 opacity-80" />
-          <div className="text-white/45">Battery</div>
+          <div className="text-[color:var(--ois-ink-650)]">Battery</div>
           <div className="mt-0.5 font-semibold">{batteryTruthLabel(battery, batteryLevel, batteryConfirmedAt, batteryFreshness, providerConnectionState) || batteryLabel(battery, batteryLevel)}</div>
         </div>
-        <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-white/72">
+        <div className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-2 text-[color:var(--ois-ink-800)]">
           <Wifi className="mb-2 h-4 w-4 opacity-80" />
-          <div className="text-white/45">Connection</div>
+          <div className="text-[color:var(--ois-ink-650)]">Connection</div>
           <div className="mt-0.5 font-semibold">{availabilityCopy}</div>
         </div>
-        <div className={`rounded-2xl border px-3 py-2 ${securityAlert ? "border-red-300/25 bg-red-500/10 text-red-50" : "border-white/10 bg-white/5 text-white/72"}`}>
+        <div className={`rounded-2xl border px-3 py-2 ${securityAlert ? "border-red-300/25 bg-red-500/10 text-[color:var(--ois-semantic-danger)]" : "border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] text-[color:var(--ois-ink-800)]"}`}>
           {securityAlert ? <AlertTriangle className="mb-2 h-4 w-4 opacity-90" /> : <ShieldCheck className="mb-2 h-4 w-4 opacity-80" />}
-          <div className="text-white/45">Security</div>
+          <div className="text-[color:var(--ois-ink-650)]">Security</div>
           <div className="mt-0.5 font-semibold">{securityAlert ? "Alert" : "Clear"}</div>
         </div>
       </div>
 
       {confirmingUnlock ? (
-        <div className="mt-3 rounded-2xl border border-amber-300/20 bg-amber-400/10 p-3 text-xs text-amber-50">
-          <div className="font-medium text-amber-50">Unlock this door?</div>
-          <div className="mt-1 text-amber-50/72">I found the linked lock. Unlocking will allow access to this home.</div>
+        <div className="mt-3 rounded-2xl border border-amber-300/20 bg-amber-400/10 p-3 text-xs text-[color:var(--ois-semantic-warning)]">
+          <div className="font-medium text-[color:var(--ois-semantic-warning)]">Unlock this door?</div>
+          <div className="mt-1 text-[color:var(--ois-semantic-warning)]">I found the linked lock. Unlocking will allow access to this home.</div>
           <div className="mt-3 flex gap-2">
             <button type="button" onClick={() => void sendLock(false)} className="flex-1 rounded-full bg-white px-3 py-2 font-semibold text-black">
               Unlock now
             </button>
-            <button type="button" onClick={() => setConfirmingUnlock(false)} className="flex-1 rounded-full border border-white/10 px-3 py-2 text-white/76">
+            <button type="button" onClick={() => setConfirmingUnlock(false)} className="flex-1 rounded-full border border-[var(--ois-line-100)] px-3 py-2 text-[color:var(--ois-ink-800)]">
               Cancel
             </button>
           </div>
@@ -416,11 +416,11 @@ export default function DoorPanel({
       ) : null}
 
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => { touch(); router.push("/activity"); }} className="rounded-2xl border border-white/10 bg-white/[0.055] px-3 py-3 text-xs text-white/76">
+        <button type="button" onClick={() => { touch(); router.push("/activity"); }} className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-3 text-xs text-[color:var(--ois-ink-800)]">
           <Activity className="mx-auto mb-2 h-4 w-4" />
           Show activity
         </button>
-        <button type="button" onClick={() => { touch(); router.push("/settings"); }} className="rounded-2xl border border-white/10 bg-white/[0.055] px-3 py-3 text-xs text-white/76">
+        <button type="button" onClick={() => { touch(); router.push("/settings"); }} className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-3 text-xs text-[color:var(--ois-ink-800)]">
           <Settings className="mx-auto mb-2 h-4 w-4" />
           Settings
         </button>
@@ -434,7 +434,7 @@ export default function DoorPanel({
               touch();
               router.push("/cameras");
             }}
-            className="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white/85 text-sm border border-white/10"
+            className="flex-1 py-2.5 rounded-xl bg-[var(--ois-wash-50)] hover:bg-[var(--ois-wash-100)] text-[color:var(--ois-ink-800)] text-sm border border-[var(--ois-line-100)]"
           >
             Open camera
           </button>
@@ -455,8 +455,8 @@ export default function DoorPanel({
       </div>
 
           {(temporaryAccessNote || accessRecordsNote || doorbellNote || batteryUnavailableNote || operationMatrix.length) ? (
-        <details className="mt-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white/62">
-          <summary className="cursor-pointer text-white/76">Check lock health</summary>
+        <details className="mt-3 rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-2 text-xs text-[color:var(--ois-ink-650)]">
+          <summary className="cursor-pointer text-[color:var(--ois-ink-800)]">Check lock health</summary>
           <div className="mt-2 space-y-1 leading-5">
             <p>Additional lock features detected. Temporary access, access history and doorbell features require additional provider setup when listed below.</p>
             {batteryUnavailableNote && typeof battery !== "number" ? <p>{batteryUnavailableNote}</p> : null}
@@ -464,7 +464,7 @@ export default function DoorPanel({
             {accessRecordsNote ? <p>{accessRecordsNote}</p> : null}
             {doorbellNote ? <p>{doorbellNote}</p> : null}
             {operationMatrix.length ? (
-              <p className="pt-1 text-white/40">
+              <p className="pt-1 text-[color:var(--ois-ink-650)]">
                 {operationMatrix.filter((item: any) => item.executable === true).length} executable operation(s),{" "}
                 {operationMatrix.filter((item: any) => item.provider_declared === true && item.executable !== true).length} provider-declared only.
               </p>
@@ -474,13 +474,13 @@ export default function DoorPanel({
       ) : null}
 
       {recentRecords.length ? (
-        <div className="mt-3 rounded-2xl border border-white/10 bg-white/5 p-3">
-          <div className="mb-2 text-xs font-semibold text-white/70">Latest access</div>
+        <div className="mt-3 rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] p-3">
+          <div className="mb-2 text-xs font-semibold text-[color:var(--ois-ink-800)]">Latest access</div>
           <div className="space-y-2">
             {recentRecords.slice(0, 3).map((record: any) => (
-              <div key={String(record.id || `${record.event_type}-${record.occurred_at}`)} className="flex items-center justify-between gap-3 text-xs text-white/66">
+              <div key={String(record.id || `${record.event_type}-${record.occurred_at}`)} className="flex items-center justify-between gap-3 text-xs text-[color:var(--ois-ink-650)]">
                 <span>{String(record.event_type || "Access event").replace(/_/g, " ")}</span>
-                <span className="text-white/38">{recordDate(record.occurred_at)}</span>
+                <span className="text-[color:var(--ois-ink-650)]">{recordDate(record.occurred_at)}</span>
               </div>
             ))}
           </div>
@@ -488,7 +488,7 @@ export default function DoorPanel({
       ) : null}
 
       {!deviceId && (
-        <div className="mt-3 text-[11px] text-white/40">
+        <div className="mt-3 text-[11px] text-[color:var(--ois-ink-650)]">
           No door lock linked yet.
         </div>
       )}

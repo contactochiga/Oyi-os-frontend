@@ -70,12 +70,12 @@ export default function GangRingSwitch({
             type="button"
             disabled={disabled}
             onClick={() => onToggleGang?.(i, !(v === true))}
-            className={`relative rounded-full border border-white/10 bg-black/20 hover:bg-white/5 transition disabled:opacity-50 ${cls}`}
+            className={`relative rounded-full border border-[var(--ois-control-border)] bg-[var(--ois-control-surface)] hover:bg-[var(--ois-control-hover)] transition disabled:opacity-50 ${cls}`}
             style={{ width: size, height: size }}
             aria-label={`Channel ${i + 1}: ${status}`}
           >
             {/* inner glass */}
-            <span className="absolute inset-[10px] rounded-full bg-black/40" />
+            <span className="absolute inset-[10px] rounded-full bg-[var(--ois-workspace-menu)]" />
 
             {/* ring */}
             <span className="absolute inset-[6px] rounded-full ring-2 ring-inset" />

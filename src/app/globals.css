@@ -554,3 +554,69 @@ svg {
 .oyi-activity-entry[data-tone="warning"] .oyi-activity-row, .oyi-activity-entry[data-tone="danger"] .oyi-activity-row { background:color-mix(in srgb,var(--activity-accent) 5%,transparent); border-radius:6px; }
 button.oyi-activity-row:hover { background:var(--ois-wash-50); }
 button.oyi-activity-row:focus-visible,.oyi-activity-filter:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:2px; }
+
+/* Shared Consumer refinement: no brand or layout changes. */
+.oyi-sidebar-divider { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
+.oyi-latest-dock { position:relative; width:100%; }
+.oyi-jump-latest { position:absolute; left:50%; top:-44px; transform:translateX(-50%); z-index:4; display:grid; place-items:center; width:36px; height:36px; border-radius:50%; border:1px solid var(--ois-workspace-border); color:var(--ois-foreground); background:var(--ois-composer-canvas); box-shadow:0 3px 12px #0002; }
+.oyi-jump-latest:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:3px; }
+.oyi-history-loading { display:flex; align-items:center; justify-content:center; gap:8px; padding:8px; font-size:12px; color:var(--ois-ink-650); }
+.oyi-composer-input { color:var(--ois-foreground); caret-color:var(--ois-foreground); }
+@media(prefers-reduced-motion:reduce){.oyi-sidebar-divider{transition:none;}}
+
+/* Device appearance convergence: retain the approved physical remote geometry.
+   Dark control faces have their own inverse foreground, independent of canvas. */
+/* Remote faces use --ois-control-* tokens in both appearance modes. */
+:root[data-oyi-appearance="light"] .oyi-tv-remote button:disabled { opacity:.62; }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-gang-label { color:var(--ois-foreground); }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-gang-state { color:var(--ois-ink-650); }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-labelled-gangs .ring-ready span.ring-2 { --tw-ring-color:#71869e; }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-labelled-gangs .ring-on span.ring-2 { --tw-ring-color:#2782db; }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-gang-power { color:var(--ois-control-ink); }
+:root[data-oyi-appearance="light"] .oyi-device-detail-actions button { color:var(--ois-workspace-link); border-color:var(--ois-workspace-border); }
+:root[data-oyi-appearance="light"] .oyi-device-detail-actions button:hover:not(:disabled) { color:var(--ois-workspace-selection-text); background:var(--ois-workspace-selection); }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-ac-remote > div { background:var(--ois-workspace-menu); border-color:var(--ois-workspace-border); }
+:root[data-oyi-appearance="light"] .oyi-device-detail-panel .oyi-ac-remote button { color:var(--ois-semantic-info); }
+:root[data-oyi-appearance="light"] .oyi-spaces-diagram { background:var(--ois-workspace-sidebar); border-color:var(--ois-workspace-border); }
+:root[data-oyi-appearance="light"] .oyi-spaces-diagram button { opacity:1; color:var(--ois-foreground); border-color:#829bb7; }
+:root[data-oyi-appearance="light"] .oyi-spaces-diagram button[aria-pressed="true"] { background:var(--ois-workspace-selection); border-color:#3974b3; }
+
+/* Authentication and onboarding share the Consumer appearance tokens.
+   The blue brand emblem and white-on-blue primary controls remain invariant. */
+.oyi-auth-surface { color:var(--ois-foreground); background:var(--ois-app-canvas); }
+.oyi-auth-surface .oyi-orb,.oyi-auth-surface .oyi-auth-brand-orb { color:#fff; }
+.oyi-auth-surface input,.oyi-auth-surface textarea { caret-color:var(--ois-foreground); }
+.oyi-auth-surface input:focus-visible,.oyi-auth-surface textarea:focus-visible,.oyi-auth-surface button:focus-visible,.oyi-auth-surface a:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:3px; }
+:root[data-oyi-appearance="light"] .oyi-auth-surface .oyi-auth-atmosphere { opacity:.16; }
+:root[data-oyi-appearance="light"] .oyi-auth-surface .oyi-auth-card { background:var(--ois-workspace-menu); border-color:var(--ois-workspace-border); box-shadow:0 12px 40px rgba(23,43,66,.10); }
+:root[data-oyi-appearance="light"] .oyi-auth-surface .oyi-ambient-bg { opacity:.14; }
+@media(prefers-reduced-motion:reduce){.oyi-auth-surface .oyi-auth-step-track{transition:none!important;}}
+
+/* Preview acceptance: maintain a single composer outline, and inverse action ink. */
+.oyi-composer .oyi-composer-input:focus,
+.oyi-composer .oyi-composer-input:focus-visible { outline:none!important; box-shadow:none!important; border-color:transparent!important; }
+.oyi-composer:focus-within { outline:none; box-shadow:0 0 0 1px var(--ois-workspace-border); }
+.oyi-composer .oyi-send-button:not(:disabled) { color:#fff!important; }
+.oyi-composer .oyi-send-button:not(:disabled) svg { color:#fff!important; stroke:currentColor; }
+.oyi-clarification-options button:disabled { opacity:1; color:var(--ois-ink-650); cursor:default; }
+.oyi-clarification-options button:not(:disabled) { color:var(--ois-foreground); }
+.oyi-clarification-options button:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:2px; }
+:root[data-oyi-appearance="light"] .oyi-tv-remote .oyi-remote-caption { color:#52677d; }
+:root[data-oyi-appearance="light"] .oyi-lock-summary { background:var(--ois-workspace-menu); border-color:var(--ois-workspace-border); }
+:root[data-oyi-appearance="light"] .oyi-lock-summary[data-critical="true"] { border-color:#c88b98; }
+:root[data-oyi-appearance="light"] .oyi-lock-summary .oyi-lock-emblem { background:#eef2f7; color:#40566f; }
+:root[data-oyi-appearance="light"] .oyi-lock-summary .oyi-lock-unavailable { background:#edf1f5; color:#40566f; }
+:root[data-oyi-appearance="light"] .oyi-spaces-diagram button { background:#edf3f9; box-shadow:none; }
+:root[data-oyi-appearance="light"] .oyi-spaces-diagram button[aria-pressed="true"] { background:#dbeafe; border-color:#3974b3; }
+
+/* Operational surfaces: final shared control roles, not a dark remote in Bright mode. */
+.oyi-tv-remote .oyi-remote-key,.oyi-ac-remote .oyi-remote-key { background:var(--ois-control-surface); border-color:var(--ois-control-border); color:var(--ois-control-ink); }
+.oyi-tv-remote .oyi-tv-navigation .oyi-remote-key { background:transparent; color:var(--ois-control-ink); }
+.oyi-tv-remote .oyi-tv-navigation .oyi-remote-key[aria-label="OK"] { background:var(--ois-control-selected); color:var(--ois-control-selected-ink); }
+.oyi-tv-remote .oyi-remote-key:not(:disabled):hover,.oyi-ac-remote .oyi-remote-key:not(:disabled):hover { background:var(--ois-control-hover); }
+.oyi-tv-remote .oyi-remote-key[data-feedback="success"],.oyi-ac-remote .oyi-remote-key[data-feedback="success"] { color:var(--ois-semantic-success); border-color:var(--ois-semantic-success); }
+.oyi-tv-remote .oyi-remote-key[data-feedback="failure"],.oyi-ac-remote .oyi-remote-key[data-feedback="failure"] { color:var(--ois-semantic-danger); border-color:var(--ois-semantic-danger); }
+.oyi-device-attention .oyi-attention-reason { color:var(--ois-semantic-warning); opacity:1; white-space:normal; overflow-wrap:anywhere; }
+.oyi-spaces-heading button:not(:disabled):hover { background:var(--ois-control-hover); }
+.oyi-device-detail-panel .oyi-labelled-gangs .ring-on .oyi-gang-power { color:var(--ois-semantic-info); }
+.oyi-device-detail-panel .oyi-labelled-gangs .ring-ready .oyi-gang-power { color:var(--ois-control-ink); }
