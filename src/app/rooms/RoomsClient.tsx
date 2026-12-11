@@ -384,7 +384,7 @@ export default function RoomsClient() {
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <div className="grid h-10 w-10 place-items-center rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-28)] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl"><MessagesInboxButton /></div>
-              <button type="button" onClick={() => router.push("/ai?module=rooms")} className="hidden h-10 w-10 place-items-center rounded-full border border-sky-300/25 bg-sky-400/10 text-sky-200 shadow-[0_0_22px_rgba(56,189,248,0.16)] sm:grid" aria-label="Open Oyi AI">
+              <button type="button" onClick={() => router.push("/ai?module=rooms")} className="hidden h-10 w-10 place-items-center rounded-full border border-sky-300/25 bg-sky-400/10 text-[color:var(--ois-semantic-info)] shadow-[0_0_22px_rgba(56,189,248,0.16)] sm:grid" aria-label="Open Oyi AI">
                 <Waves className="h-5 w-5" />
               </button>
             </div>
@@ -396,7 +396,7 @@ export default function RoomsClient() {
               {chips.map(({ id, label, Icon }) => {
                 const active = selectedId === id;
                 return (
-                  <button key={id} ref={(node) => { chipRefs.current[id] = node; }} type="button" onClick={() => focusSpace(id)} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-all duration-300", active ? "border-blue-400/70 bg-blue-500/12 text-sky-200 shadow-[0_0_16px_rgba(0,122,255,0.18)]" : "border-[var(--ois-line-75)] bg-[var(--ois-wash-25)] text-[color:var(--ois-ink-620)]")}>
+                  <button key={id} ref={(node) => { chipRefs.current[id] = node; }} type="button" onClick={() => focusSpace(id)} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-all duration-300", active ? "border-blue-400/70 bg-blue-500/12 text-[color:var(--ois-semantic-info)] shadow-[0_0_16px_rgba(0,122,255,0.18)]" : "border-[var(--ois-line-75)] bg-[var(--ois-wash-25)] text-[color:var(--ois-ink-620)]")}>
                     <Icon className="h-3.5 w-3.5" />
                     <span>{label}</span>
                   </button>
@@ -405,7 +405,7 @@ export default function RoomsClient() {
             </div>
 
             <div className="oyi-spaces-heading"><div><h1>{selectedLabel}</h1><p>{summary.total} assigned devices · {summary.online} confirmed online</p></div><button type="button" disabled={loading || !homeId} onClick={() => setCreateOpen(true)}>+ Add space</button></div>
-            {err ? <div className="rounded-[16px] border border-red-300/15 bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-100">{err}</div> : null}
+            {err ? <div className="rounded-[16px] border border-red-300/15 bg-red-500/10 px-3.5 py-2.5 text-[12px] text-[color:var(--ois-semantic-danger)]">{err}</div> : null}
             {!homeId ? <div className="rounded-[18px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-30)] p-4 text-[12px] text-[color:var(--ois-ink-580)]">No home selected yet. Join or choose a home to view spaces.</div> : null}
 
             <section className="oyi-spaces-map relative overflow-hidden rounded-[32px] border border-[var(--ois-line-75)] bg-[var(--ois-space-canvas)]/90 p-3 shadow-[0_24px_86px_rgba(0,0,0,0.50)] backdrop-blur-xl">
@@ -433,8 +433,8 @@ export default function RoomsClient() {
                         <button key={space.id} type="button" onClick={() => focusSpace(String(space.id))} aria-pressed={active} className={cn("absolute rounded-[16px] border text-left transition-all duration-500 ease-out", active ? "z-10 scale-[1.035] border-sky-300/85 bg-sky-400/[0.13] shadow-[0_0_38px_rgba(0,122,255,0.58),inset_0_0_32px_rgba(0,122,255,0.22)]" : "scale-[0.985] border-slate-400/18 bg-[var(--ois-wash-30)] opacity-56 hover:scale-[1.01] hover:opacity-90")} style={{ left: `${space.x}%`, top: `${space.y}%`, width: `${space.w}%`, height: `${space.h}%` }}>
                           <div className="relative flex h-full flex-col items-center justify-center gap-1.5 px-1 text-center">
                             {active ? <span className="pointer-events-none absolute inset-1 rounded-[14px] border border-sky-200/30 animate-pulse" /> : null}
-                            {active && selectedId !== "all" ? <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-emerald-300/12 px-2 py-0.5 text-[9px] font-semibold text-emerald-200">{summary.occupancy}</span> : null}
-                            <span className={cn("grid h-10 w-10 place-items-center rounded-full border transition-all duration-500", active ? "border-sky-300/30 bg-sky-400/18 text-sky-100 shadow-[0_0_24px_rgba(56,189,248,0.32)]" : "border-[var(--ois-line-100)] bg-[var(--ois-wash-40)] text-[color:var(--ois-ink-420)]")}><RoomIcon className="h-4 w-4" /></span>
+                            {active && selectedId !== "all" ? <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-emerald-300/12 px-2 py-0.5 text-[9px] font-semibold text-[color:var(--ois-semantic-success)]">{summary.occupancy}</span> : null}
+                            <span className={cn("grid h-10 w-10 place-items-center rounded-full border transition-all duration-500", active ? "border-sky-300/30 bg-sky-400/18 text-[color:var(--ois-semantic-info)] shadow-[0_0_24px_rgba(56,189,248,0.32)]" : "border-[var(--ois-line-100)] bg-[var(--ois-wash-40)] text-[color:var(--ois-ink-420)]")}><RoomIcon className="h-4 w-4" /></span>
                             <span className="max-w-full truncate text-[11px] font-semibold text-[color:var(--ois-ink-880)]">{shortRoomName(space.name)}</span>
                           </div>
                         </button>
@@ -444,7 +444,7 @@ export default function RoomsClient() {
                 ) : (
                   <div className="absolute inset-0 grid place-items-center p-6 text-center">
                     <div>
-                      <div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><Home className="h-5 w-5" /></div>
+                      <div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-[color:var(--ois-semantic-info)]"><Home className="h-5 w-5" /></div>
                       <div className="mt-3 text-sm font-semibold text-[color:var(--ois-foreground)]">No spaces mapped yet.</div>
                       <div className="mt-1 text-xs text-[color:var(--ois-ink-450)]">Add your first room to build the living environment map.</div>
                       <button type="button" onClick={() => setCreateOpen(true)} disabled={loading || !homeId} className="mt-4 rounded-full bg-white px-4 py-2 text-[12px] font-semibold text-black disabled:opacity-50">Add Space</button>
@@ -465,7 +465,7 @@ export default function RoomsClient() {
             <section className="space-y-2">
               <div className="flex items-center justify-between px-1">
                 <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">Room controls</h2>
-                <button type="button" onClick={loadRooms} disabled={loading || !homeId} className="text-[11px] font-medium text-sky-300/76">Refresh</button>
+                <button type="button" onClick={loadRooms} disabled={loading || !homeId} className="text-[11px] font-medium text-[color:var(--ois-semantic-info)]">Refresh</button>
               </div>
               {favoriteControls.length ? (
                 <div className="flex snap-x gap-2.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -481,12 +481,12 @@ export default function RoomsClient() {
 	                      <button key={sid || pickName(device)} type="button" disabled={!sid || online === false || busyId === sid} onClick={() => void toggleDevice(device, !(on === true))} className="min-h-[78px] w-[142px] shrink-0 snap-start rounded-[18px] border border-[var(--ois-line-65)] bg-[var(--ois-wash-30)] p-2.5 text-left transition hover:bg-[var(--ois-wash-52)] disabled:opacity-45">
                         <div className="flex h-full flex-col justify-between">
                           <div>
-                            <span className="grid h-7 w-7 place-items-center rounded-full border border-sky-300/12 bg-sky-400/10 text-sky-200"><Icon className="h-3.5 w-3.5" /></span>
+                            <span className="grid h-7 w-7 place-items-center rounded-full border border-sky-300/12 bg-sky-400/10 text-[color:var(--ois-semantic-info)]"><Icon className="h-3.5 w-3.5" /></span>
                             <div className="mt-2 line-clamp-1 text-[12px] font-semibold leading-4 text-[color:var(--ois-foreground)]">{pickName(device)}</div>
                             <div className="mt-0.5 text-[10px] text-[color:var(--ois-ink-420)]">{device.__roomName || selectedLabel}</div>
                           </div>
                           <div className="mt-2 flex items-end justify-between gap-2">
-	                            <div className={cn("text-[10px] font-semibold", on === true ? "text-emerald-300" : "text-[color:var(--ois-ink-520)]")}>{on === true ? "ON" : deviceSubtitle(device, state, runtime, unit)}</div>
+	                            <div className={cn("text-[10px] font-semibold", on === true ? "text-[color:var(--ois-semantic-success)]" : "text-[color:var(--ois-ink-520)]")}>{on === true ? "ON" : deviceSubtitle(device, state, runtime, unit)}</div>
                             <span className={cn("h-4 w-8 rounded-full p-0.5 transition", on === true ? "bg-blue-500" : "bg-[var(--ois-wash-180)]")}><span className={cn("block h-3 w-3 rounded-full bg-white transition", on === true && "translate-x-4")} /></span>
                           </div>
                         </div>
@@ -500,7 +500,7 @@ export default function RoomsClient() {
             <section className="space-y-2">
               <div className="flex items-center justify-between px-1">
                 <h2 className="text-[17px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">Active Scenes</h2>
-                <button type="button" onClick={() => router.push("/scenes")} className="text-[11px] font-medium text-sky-300/76">Manage</button>
+                <button type="button" onClick={() => router.push("/scenes")} className="text-[11px] font-medium text-[color:var(--ois-semantic-info)]">Manage</button>
               </div>
               {scenes.length ? (
                 <div className="flex snap-x gap-2.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -508,9 +508,9 @@ export default function RoomsClient() {
                     const Icon = [Moon, Lightbulb, Home, ShieldCheck, Leaf][index % 5];
                     return (
                       <button key={scene.id} type="button" onClick={() => router.push("/scenes")} className="w-[112px] shrink-0 snap-start rounded-[18px] border border-sky-300/24 bg-sky-400/[0.04] p-3 text-center shadow-[0_0_16px_rgba(0,122,255,0.12)]">
-                        <span className="mx-auto grid h-8 w-8 place-items-center rounded-full border border-sky-300/12 bg-sky-400/10 text-sky-200"><Icon className="h-3.5 w-3.5" /></span>
+                        <span className="mx-auto grid h-8 w-8 place-items-center rounded-full border border-sky-300/12 bg-sky-400/10 text-[color:var(--ois-semantic-info)]"><Icon className="h-3.5 w-3.5" /></span>
                         <div className="mt-2 truncate text-[12px] font-semibold text-[color:var(--ois-foreground)]">{scene.name}</div>
-                        <div className="mt-1 text-[10px] text-emerald-300">Configured</div>
+                        <div className="mt-1 text-[10px] text-[color:var(--ois-semantic-success)]">Configured</div>
                       </button>
                     );
                   })}
@@ -546,7 +546,7 @@ function CreateSpaceSheet({ value, loading, onChange, onClose, onCreate }: { val
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/48">Living environment</div>
+            <div className="text-[10px] uppercase tracking-[0.22em] text-[color:var(--ois-semantic-info)]">Living environment</div>
             <h2 className="mt-1 text-[18px] font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">Add a space</h2>
             <p className="mt-1 text-xs text-[color:var(--ois-ink-450)]">Name the room exactly as residents should see it.</p>
           </div>
@@ -559,7 +559,7 @@ function CreateSpaceSheet({ value, loading, onChange, onClose, onCreate }: { val
           onChange={(event) => onChange(event.target.value)}
           autoFocus
           placeholder="Living Room"
-          className="mt-4 w-full rounded-[18px] border border-[var(--ois-line-80)] bg-black/24 px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-300)] focus:border-sky-300/30"
+          className="mt-4 w-full rounded-[18px] border border-[var(--ois-line-80)] bg-[var(--ois-wash-50)] px-4 py-3 text-sm text-[color:var(--ois-foreground)] outline-none placeholder:text-[color:var(--ois-ink-300)] focus:border-sky-300/30"
         />
         <div className="mt-3 flex gap-2">
           <button type="button" onClick={onClose} className="flex-1 rounded-[16px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-45)] px-4 py-3 text-sm text-[color:var(--ois-ink-680)]">Cancel</button>
@@ -571,7 +571,7 @@ function CreateSpaceSheet({ value, loading, onChange, onClose, onCreate }: { val
 }
 
 function TwinControl({ label, Icon, active }: { label: string; Icon: any; active?: boolean }) {
-  return <button type="button" aria-label={label} disabled={!active} aria-disabled={!active} className={cn("grid h-10 w-10 place-items-center rounded-[15px] border text-[11px] transition", active ? "border-sky-300/55 bg-sky-400/14 text-sky-200 shadow-[0_0_18px_rgba(56,189,248,0.20)]" : "border-[var(--ois-line-70)] bg-black/25 text-[color:var(--ois-ink-480)] backdrop-blur-xl")}><Icon className="h-4 w-4" /></button>;
+  return <button type="button" aria-label={label} disabled={!active} aria-disabled={!active} className={cn("grid h-10 w-10 place-items-center rounded-[15px] border text-[11px] transition", active ? "border-sky-300/55 bg-sky-400/14 text-[color:var(--ois-semantic-info)] shadow-[0_0_18px_rgba(56,189,248,0.20)]" : "border-[var(--ois-line-70)] bg-[var(--ois-wash-50)] text-[color:var(--ois-ink-480)] backdrop-blur-xl")}><Icon className="h-4 w-4" /></button>;
 }
 
 function RoomSummaryPanel({ selectedLabel, selectedRoom, summary, onDetails }: { selectedLabel: string; selectedRoom: RoomDTO | null; summary: any; onDetails: () => void }) {
@@ -580,12 +580,12 @@ function RoomSummaryPanel({ selectedLabel, selectedRoom, summary, onDetails }: {
     <div className="relative z-20 rounded-[22px] border border-[var(--ois-line-55)] bg-[var(--ois-space-dialog)]/82 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.035),0_18px_50px_rgba(0,0,0,0.30)] backdrop-blur-xl">
       <h2 className="line-clamp-2 text-[21px] font-semibold leading-6 tracking-[-0.05em] text-[color:var(--ois-foreground)]">{selectedLabel}</h2>
       <div className="mt-3 grid grid-cols-2 gap-3 md:mt-4 md:block md:space-y-3.5">
-        <MiniMetric Icon={Waves} label="Occupancy" value={summary.occupancy} tone="text-emerald-300" />
+        <MiniMetric Icon={Waves} label="Occupancy" value={summary.occupancy} tone="text-[color:var(--ois-semantic-success)]" />
         <MiniMetric Icon={Thermometer} label="Environment" value={summary.temp != null ? formatTemperature(summary.temp,unit) : "Unavailable"} tone="text-cyan-300" />
-        <MiniMetric Icon={Leaf} label="Ambience" value={summary.ambience} tone="text-amber-300" />
+        <MiniMetric Icon={Leaf} label="Ambience" value={summary.ambience} tone="text-[color:var(--ois-semantic-warning)]" />
         <MiniMetric Icon={Layers3} label="Active Scene" value={selectedRoom?.ai_profile?.active_scene || "Not configured"} tone="text-violet-300" />
       </div>
-      <button type="button" onClick={onDetails} className="mt-3 inline-flex h-9 items-center gap-2 rounded-full md:mt-4 bg-sky-400/12 px-3.5 text-[12px] font-semibold text-sky-200 transition hover:bg-sky-400/18">View Details <ChevronRight className="h-3.5 w-3.5" /></button>
+      <button type="button" onClick={onDetails} className="mt-3 inline-flex h-9 items-center gap-2 rounded-full md:mt-4 bg-sky-400/12 px-3.5 text-[12px] font-semibold text-[color:var(--ois-semantic-info)] transition hover:bg-sky-400/18">View Details <ChevronRight className="h-3.5 w-3.5" /></button>
     </div>
   );
 }
@@ -599,14 +599,14 @@ function EmptyPanel({ title, body }: { title: string; body: string }) {
 function RoomDetailsSheet({ roomName, summary, onClose }: { roomName: string; summary: any; onClose: () => void }) {
   const unit=useTemperatureUnit();
   const items = [
-    { label: "Occupancy", value: summary.occupancy, detail: summary.total ? `${summary.total} assigned devices` : "No mapped devices", Icon: Waves, tone: "text-emerald-300" },
+    { label: "Occupancy", value: summary.occupancy, detail: summary.total ? `${summary.total} assigned devices` : "No mapped devices", Icon: Waves, tone: "text-[color:var(--ois-semantic-success)]" },
     { label: "Environment", value: summary.temp != null ? formatTemperature(summary.temp,unit) : "Unavailable", detail: "Source not configured", Icon: Thermometer, tone: "text-cyan-300" },
-    { label: "Air Quality", value: "Unavailable", detail: "Sensor not configured", Icon: Fan, tone: "text-emerald-300" },
-    { label: "Energy Usage", value: "Unavailable", detail: "Meter not configured", Icon: Lightbulb, tone: "text-amber-300" },
-    { label: "Devices Online", value: `${summary.online}/${summary.total}`, detail: summary.knownOffline ? `${summary.knownOffline} offline` : "Known devices responsive", Icon: Layers3, tone: "text-sky-300" },
+    { label: "Air Quality", value: "Unavailable", detail: "Sensor not configured", Icon: Fan, tone: "text-[color:var(--ois-semantic-success)]" },
+    { label: "Energy Usage", value: "Unavailable", detail: "Meter not configured", Icon: Lightbulb, tone: "text-[color:var(--ois-semantic-warning)]" },
+    { label: "Devices Online", value: `${summary.online}/${summary.total}`, detail: summary.knownOffline ? `${summary.knownOffline} offline` : "Known devices responsive", Icon: Layers3, tone: "text-[color:var(--ois-semantic-info)]" },
     { label: "Active Scene", value: "Not configured", detail: "No scene binding", Icon: Moon, tone: "text-violet-300" },
-    { label: "Security State", value: "Unavailable", detail: "Security source not configured", Icon: ShieldCheck, tone: "text-emerald-300" },
-    { label: "Last Sync", value: when(summary.lastSync), detail: summary.lastSync ? "Device state source" : "No sync timestamp", Icon: RefreshCw, tone: "text-sky-300" },
+    { label: "Security State", value: "Unavailable", detail: "Security source not configured", Icon: ShieldCheck, tone: "text-[color:var(--ois-semantic-success)]" },
+    { label: "Last Sync", value: when(summary.lastSync), detail: summary.lastSync ? "Device state source" : "No sync timestamp", Icon: RefreshCw, tone: "text-[color:var(--ois-semantic-info)]" },
   ];
   return (
     <div className="fixed inset-x-0 bottom-0 z-[110] px-4 pb-[calc(10px+var(--sab))]">

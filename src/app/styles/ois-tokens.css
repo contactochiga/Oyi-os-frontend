@@ -374,3 +374,21 @@
   --ois-app-canvas: #f4f7fb;
   --ois-composer-canvas: #ffffff;
 }
+
+/* Shared operational control palette. Geometry is independent of appearance. */
+:root {
+  --ois-control-surface:#17283b;
+  --ois-control-border:#2d4259;
+  --ois-control-ink:#dbe8f6;
+  --ois-control-hover:#263d56;
+  --ois-control-selected:#2c4663;
+  --ois-control-selected-ink:#eef5ff;
+}
+:root[data-oyi-appearance="light"] {
+  --ois-control-surface:#edf2f8;
+  --ois-control-border:#b8c9dc;
+  --ois-control-ink:#253d56;
+  --ois-control-hover:#e0eaf5;
+  --ois-control-selected:#dbeafe;
+  --ois-control-selected-ink:#174579;
+}
