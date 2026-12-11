@@ -73,3 +73,12 @@ jobs:
 
       - name: Intelligent Home suggestion acceptance regression
         run: node scripts/home-suggestion-acceptance-smoke.mjs
+
+      - name: Shared interaction truth contract
+        run: npm run smoke:oyi-interaction-contract
+
+      - name: Device command truth regression
+        run: node scripts/command-truth-ui-smoke.mjs
+
+      - name: Voice adapter lifecycle regression
+        run: npm run smoke:oyi-composer-voice
