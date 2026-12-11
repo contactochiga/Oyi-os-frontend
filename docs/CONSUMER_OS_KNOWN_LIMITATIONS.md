@@ -1,5 +1,7 @@
 # Consumer OS Known Limitations
 
+> Historical snapshot. For the current architecture and outstanding acceptance gates, see [Consumer release baseline](CONSUMER_OS_CURRENT_RELEASE_BASELINE.md). Prior readiness claims are not current certification.
+
 Last updated: 2026-06-13
 
 ## Operational Validation Required
