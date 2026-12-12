@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 const source=fs.readFileSync("src/app/components/OyiConversationWorkspace.tsx","utf8");
-assert.ok(source.includes("[...currentHomeSuggestions,...contextual,...ranked,...seeds]"));
+assert.ok(source.includes("currentHomeSuggestions.length ? currentHomeSuggestions : [...contextual,...ranked,...seeds].slice(0,2)"));
+assert.ok(source.includes("data-live-matters={currentHomeSuggestions.length>0}"));
+assert.ok(source.includes("!isHomeWelcome && !chatMode"));
+assert.ok(source.includes("composer={sharedComposer}"));
 assert.ok(source.includes("seenLabels.has(label)||seenPrompts.has(prompt)"));
 assert.ok(source.includes("homeSuggestionScopeRef.current!==homeSuggestionScope"));
 assert.ok(source.includes("result.scope?.actor_id===actorId&&result.scope.estate_id===estateId&&result.scope.home_id===homeId"));

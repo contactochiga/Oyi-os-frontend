@@ -155,3 +155,21 @@
   .oyi-home-switcher-menu strong, .oyi-home-switcher-menu small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
   .oyi-home-switcher-menu small { font-size: 11px; color: var(--oyi-text-muted); }
 }
+
+/* One calm welcome composition, with the shared composer still in the dock. */
+.oyi-home-welcome{width:min(100%,460px);margin-inline:auto;display:flex;flex-direction:column;align-items:center;gap:22px;padding:8px 0;color:var(--oyi-text)}
+.oyi-home-greeting{text-align:center;max-width:100%;overflow-wrap:anywhere}
+.oyi-home-greeting h1{font-size:clamp(22px,4.5vw,30px);font-weight:500;letter-spacing:-.035em;line-height:1.3;margin:0}
+.oyi-home-greeting p{font-size:clamp(15px,3vw,18px);color:var(--oyi-text-muted);margin:7px 0 0}
+.oyi-home-matters{display:grid;width:100%;gap:6px}
+.oyi-home-matters button{display:flex;width:100%;align-items:center;gap:11px;padding:10px 12px;text-align:left;border:1px solid transparent;border-radius:12px;color:var(--oyi-text);min-width:0;transition:background .15s}
+.oyi-home-matters button:hover:not(:disabled){background:var(--oyi-surface-hover)}
+.oyi-home-matters button:disabled{opacity:.65;cursor:default}
+.oyi-home-matter-icon{flex:0 0 32px;width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:var(--oyi-accent-soft);color:var(--oyi-accent-strong)}
+.oyi-home-matters button[data-priority="attention"] .oyi-home-matter-icon{color:var(--ois-semantic-warning);background:color-mix(in srgb,var(--ois-semantic-warning) 10%,transparent)}
+.oyi-home-matter-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+.oyi-home-matter-copy strong{display:block;font-size:13px;font-weight:500;line-height:1.4}
+.oyi-home-matter-copy small{display:block;color:var(--oyi-text-muted);font-size:11px;line-height:1.35;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.oyi-home-matter-arrow{transform:rotate(-90deg);flex-shrink:0;color:var(--oyi-text-muted)}
+@media(max-width:1023px){.oyi-home-matters[data-live-matters="true"] button{border-color:var(--oyi-border);background:var(--oyi-surface)}.oyi-home-matters[data-live-matters="true"] button:not([data-leading="true"]){margin-inline:4px;width:calc(100% - 8px)} }
+@media(max-height:560px){.oyi-home-welcome{gap:10px;padding:0}.oyi-home-matters{gap:2px}.oyi-home-matters button{padding-block:5px}.oyi-home-matter-copy small{display:none}}
