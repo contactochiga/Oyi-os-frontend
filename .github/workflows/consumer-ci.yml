@@ -74,6 +74,9 @@ jobs:
       - name: Intelligent Home suggestion acceptance regression
         run: node scripts/home-suggestion-acceptance-smoke.mjs
 
+      - name: Contextual device presentation contract
+        run: node scripts/contextual-device-contract-smoke.mjs
+
       - name: Shared interaction truth contract
         run: npm run smoke:oyi-interaction-contract
 
