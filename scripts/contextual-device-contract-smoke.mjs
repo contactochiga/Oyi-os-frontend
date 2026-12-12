@@ -6,3 +6,5 @@ assert.ok(!s.includes("row.normalized_state?.temperature ??"));
 console.log("Contextual device source contract passed");
 
 for(const marker of ["tvRemoteButtonMap(row)","tvKeys.has(item.key)",'sendRemote("tv_remote"',"provider_key:definition.providerKey","physical state unverified"])assert.ok(s.includes(marker),marker);
+
+for(const marker of ["getDeviceFamily(row)","isSimplePowerDevice(row)","normalized.curtain_position","normalized.humidity","p.batteryPercentage","formatTemperature(setpoint,unit)","if(!actorId||inFlight"])assert.ok(s.includes(marker),marker);

@@ -1,8 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { AirVent, Lightbulb, Tv, SlidersHorizontal, ChevronRight, Minus, Plus, RefreshCw, Power, VolumeX, Volume2, Volume1, ChevronUp, ChevronDown, Lock, Camera, Thermometer, Plug } from "lucide-react";
+import { SlidersHorizontal, ChevronRight, Minus, Plus, RefreshCw, Power, VolumeX, Volume2, Volume1, ChevronUp, ChevronDown } from "lucide-react";
 import { deviceService, type DeviceRuntimeSummary } from "@/services/deviceService";
 import { tvRemoteButtonMap } from "@/lib/tvRemoteKeys";
+import { getDeviceFamily, getDeviceIcon, isSimplePowerDevice } from "@/lib/devicePresentation";
+import { formatTemperature } from "@/lib/temperaturePresentation";
+import { useSystemPreferences } from "@/store/useSystemPreferences";
+import useAuth from "@/hooks/useAuth";
 
 type Scope = { homeId: string; estateId: string };
 type Props = Scope & { deviceId: string; disabled: boolean; onOpen: () => void; onRequest: (text: string) => void };
@@ -18,7 +22,10 @@ export function contextualDeviceId(message: { resolved_turn?: Record<string, any
 }
 
 export default function ContextualDeviceCard({ deviceId, homeId, estateId, disabled, onOpen, onRequest }: Props) {
-  const scopeKey = JSON.stringify([homeId,estateId,deviceId]);
+  const {user}=useAuth();
+  const actorId=String(user?.id||"");
+  const scopeKey = JSON.stringify([actorId,homeId,estateId,deviceId]);
+  const unit=useSystemPreferences(p=>p.owner===actorId&&p.status==="ready"&&p.preferences?.temperature_unit==="fahrenheit"?"fahrenheit":"celsius");
   const current = useRef(scopeKey); current.current = scopeKey;
   const [snapshot,setSnapshot] = useState<{key:string;row:DeviceRuntimeSummary|null;loading:boolean}>({key:"",row:null,loading:true});
   const [refresh,setRefresh] = useState(0);
@@ -28,7 +35,7 @@ export default function ContextualDeviceCard({ deviceId, homeId, estateId, disab
   useEffect(()=>{
     let cancelled=false, inFlight=false;
     const load=async()=>{
-      if(inFlight||document.visibilityState!=="visible")return;
+      if(!actorId||inFlight||document.visibilityState!=="visible")return;
       inFlight=true;
       try {
         const rows=await deviceService.getRuntimeDevices(homeId,{force:true});
@@ -43,7 +50,7 @@ export default function ContextualDeviceCard({ deviceId, homeId, estateId, disab
     window.addEventListener("focus",load);
     document.addEventListener("visibilitychange",load);
     return()=>{cancelled=true;window.clearInterval(timer);window.removeEventListener("focus",load);document.removeEventListener("visibilitychange",load)};
-  },[scopeKey,homeId,estateId,deviceId,refresh]);
+  },[scopeKey,homeId,estateId,deviceId,refresh,actorId]);
   const row=snapshot.key===scopeKey?snapshot.row:null;
   if(!row)return null;
   const p=row.canonical_presentation||row.presentation;
@@ -51,13 +58,21 @@ export default function ContextualDeviceCard({ deviceId, homeId, estateId, disab
   const online=p?.availability==="online";
   const live=online&&p?.primaryState?.confidence==="live"&&row.stale!==true;
   const name=String(row.name||"Device");
-  const family=String(row.device_family||row.category||row.type||"").toLowerCase();
-  const climate=/air.condition|climate|^ac$|hvac/.test(family);
-  const tv=/television|^tv$|entertainment/.test(family);
-  const access=/lock|door|access/.test(family);
-  const camera=/camera|cctv/.test(family);
-  const sensor=/sensor/.test(family);
-  const Icon=climate?AirVent:tv?Tv:access?Lock:camera?Camera:sensor?Thermometer:/socket|plug/.test(family)?Plug:Lightbulb;
+  const family=getDeviceFamily(row);
+  const climate=family==="climate";
+  const tv=family==="tv";
+  const access=family==="lock"||family==="security";
+  const camera=family==="camera";
+  const sensor=family==="sensor";
+  const curtain=family==="curtain";
+  const Icon=getDeviceIcon(row);
+  const normalized=row.normalized_state||{};
+  const position=normalized.curtain_position;
+  const readings:Array<{label:string;value:string}>=[];
+  if(live&&sensor&&typeof normalized.temperature==="number"&&Number.isFinite(normalized.temperature))readings.push({label:"Temperature",value:formatTemperature(normalized.temperature,unit)});
+  if(live&&sensor&&typeof normalized.humidity==="number"&&normalized.humidity>=0&&normalized.humidity<=100)readings.push({label:"Humidity",value:Math.round(normalized.humidity)+"%"});
+  if(live&&(access||sensor)&&typeof p?.batteryPercentage==="number"&&p.batteryPercentage>=0&&p.batteryPercentage<=100)readings.push({label:"Battery",value:Math.round(p.batteryPercentage)+"%"});
+  if(live&&curtain&&typeof position==="number"&&position>=0&&position<=100)readings.push({label:"Reported position",value:Math.round(position)+"%"});
   const tvKeys=tvRemoteButtonMap(row);
   const tvControls=[{key:"power",label:"Power",Icon:Power},{key:"mute",label:"Mute",Icon:VolumeX},{key:"volume_down",label:"Volume −",Icon:Volume1},{key:"volume_up",label:"Volume +",Icon:Volume2},{key:"channel_down",label:"Channel −",Icon:ChevronDown},{key:"channel_up",label:"Channel +",Icon:ChevronUp}].filter(item=>tvKeys.has(item.key));
   const channels=(row.channel_definitions||[]).filter(c=>/^switch(?:_\d+)?$/.test(c.code)&&c.controllable===true);
@@ -95,14 +110,16 @@ export default function ContextualDeviceCard({ deviceId, homeId, estateId, disab
   return <section className="oyi-context-device" aria-label={name+" controls"}>
     <header><Icon size={20}/><div><strong>{name}</strong><small>{tv?"IR remote · physical state unverified":live?"Current reported state":p?.availability==="offline"?"Offline":"State not verified"}</small></div><button type="button" aria-label="Refresh device state" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/></button></header>
     {live&&!tv&&reading?.label?<p className="oyi-context-device-reading">{reading.label}</p>:null}
-    {!climate&&!tv&&!access&&!camera&&!sensor&&powerAllowed?channels.map(c=><div className="oyi-context-device-channel" key={c.code}><span>{c.name||"Channel "+c.index}<small>{live&&typeof c.state==="boolean"?(c.state?"On":"Off"):"Unknown"}</small></span><button type="button" disabled={disabled||!live||typeof c.state!=="boolean"} onClick={()=>request("Turn "+(c.state?"off":"on")+" "+name+(c.code==="switch"?"":" channel "+c.index))}>{c.state?"Turn off":"Turn on"}</button></div>):null}
+    {isSimplePowerDevice(row)&&powerAllowed?channels.map(c=><div className="oyi-context-device-channel" key={c.code}><span>{c.name||"Channel "+c.index}<small>{live&&typeof c.state==="boolean"?(c.state?"On":"Off"):"Unknown"}</small></span><button type="button" disabled={disabled||!live||typeof c.state!=="boolean"} onClick={()=>request("Turn "+(c.state?"off":"on")+" "+name+(c.code==="switch"?"":" channel "+c.index))}>{c.state?"Turn off":"Turn on"}</button></div>):null}
     {climate?<div className="oyi-context-climate">
       {powerAllowed&&power!==null?<button type="button" disabled={disabled||sending||!live} onClick={()=>void sendRemote("ac_remote",{power:!power})}>{power?"Turn off":"Turn on"}</button>:null}
-      {canAdjust&&setpoint!==null?<div className="oyi-context-temperature"><button type="button" aria-label="Decrease set temperature" disabled={disabled||sending||!live||setpoint<=16} onClick={()=>void sendRemote("ac_remote",{temperature:Math.max(16,setpoint-1)})}><Minus size={18}/></button><div><strong>{live?setpoint+"°C":"—"}</strong><small>Set temperature</small></div><button type="button" aria-label="Increase set temperature" disabled={disabled||sending||!live||setpoint>=30} onClick={()=>void sendRemote("ac_remote",{temperature:Math.min(30,setpoint+1)})}><Plus size={18}/></button></div>:<p className="oyi-context-device-note">Set temperature unavailable. Open the full device interface.</p>}
+      {canAdjust&&setpoint!==null?<div className="oyi-context-temperature"><button type="button" aria-label="Decrease set temperature" disabled={disabled||sending||!live||setpoint<=16} onClick={()=>void sendRemote("ac_remote",{temperature:Math.max(16,setpoint-1)})}><Minus size={18}/></button><div><strong>{live?formatTemperature(setpoint,unit):"—"}</strong><small>Set temperature</small></div><button type="button" aria-label="Increase set temperature" disabled={disabled||sending||!live||setpoint>=30} onClick={()=>void sendRemote("ac_remote",{temperature:Math.min(30,setpoint+1)})}><Plus size={18}/></button></div>:<p className="oyi-context-device-note">Set temperature unavailable. Open the full device interface.</p>}
       {feedback?<small role="status">{feedback}</small>:null}
     </div>:null}
     {tv?<div className="oyi-context-tv">{tvControls.length?<div className="oyi-context-tv-keys">{tvControls.map(({key,label,Icon})=>{const definition=tvKeys.get(key)!;return <button type="button" key={key} disabled={disabled||sending||!online} onClick={()=>void sendRemote("tv_remote",{key:definition.providerKey,command_key:key,provider_key:definition.providerKey,key_id:definition.keyId??undefined})}><Icon size={18}/><span>{label}</span></button>})}</div>:<p className="oyi-context-device-note">No registered remote keys available here. Open the full device interface.</p>}{feedback?<small role="status">{feedback}</small>:null}</div>:null}
+    {readings.length?<dl className="oyi-context-device-readings">{readings.map(item=><div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>:null}
+    {curtain?<p className="oyi-context-device-note">Open the full device interface for supported movement controls.</p>:null}
     {access||camera?<p className="oyi-context-device-note">Open the device for authorized access and viewing controls.</p>:null}
-    <button className="oyi-context-device-open" type="button" disabled={disabled} onClick={onOpen}><SlidersHorizontal size={17}/><span>View device<small>Full controls, configuration and activity</small></span><ChevronRight size={16}/></button>
+    <button className="oyi-context-device-open" type="button" disabled={disabled} onClick={onOpen}><SlidersHorizontal size={17}/><span>{camera?"View camera":"View device"}<small>{camera?"Authorized viewing and activity":"Full controls, configuration and activity"}</small></span><ChevronRight size={16}/></button>
   </section>
 }
