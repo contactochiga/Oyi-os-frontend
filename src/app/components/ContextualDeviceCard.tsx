@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { AirVent, Lightbulb, Tv, SlidersHorizontal, ChevronRight, Minus, Plus, RefreshCw } from "lucide-react";
+import { AirVent, Lightbulb, Tv, SlidersHorizontal, ChevronRight, Minus, Plus, RefreshCw, Power, VolumeX, Volume2, Volume1, ChevronUp, ChevronDown, Lock, Camera, Thermometer, Plug } from "lucide-react";
 import { deviceService, type DeviceRuntimeSummary } from "@/services/deviceService";
+import { tvRemoteButtonMap } from "@/lib/tvRemoteKeys";
 
 type Scope = { homeId: string; estateId: string };
 type Props = Scope & { deviceId: string; disabled: boolean; onOpen: () => void; onRequest: (text: string) => void };
@@ -53,7 +54,12 @@ export default function ContextualDeviceCard({ deviceId, homeId, estateId, disab
   const family=String(row.device_family||row.category||row.type||"").toLowerCase();
   const climate=/air.condition|climate|^ac$|hvac/.test(family);
   const tv=/television|^tv$|entertainment/.test(family);
-  const Icon=climate?AirVent:tv?Tv:Lightbulb;
+  const access=/lock|door|access/.test(family);
+  const camera=/camera|cctv/.test(family);
+  const sensor=/sensor/.test(family);
+  const Icon=climate?AirVent:tv?Tv:access?Lock:camera?Camera:sensor?Thermometer:/socket|plug/.test(family)?Plug:Lightbulb;
+  const tvKeys=tvRemoteButtonMap(row);
+  const tvControls=[{key:"power",label:"Power",Icon:Power},{key:"mute",label:"Mute",Icon:VolumeX},{key:"volume_down",label:"Volume −",Icon:Volume1},{key:"volume_up",label:"Volume +",Icon:Volume2},{key:"channel_down",label:"Channel −",Icon:ChevronDown},{key:"channel_up",label:"Channel +",Icon:ChevronUp}].filter(item=>tvKeys.has(item.key));
   const channels=(row.channel_definitions||[]).filter(c=>/^switch(?:_\d+)?$/.test(c.code)&&c.controllable===true);
   const actions=new Set((p?.executableActions||state?.executableActions||[]).map(String));
   const powerAllowed=actions.has("power")||actions.has("switch")||actions.has("turn_on")&&actions.has("turn_off");
@@ -71,13 +77,13 @@ export default function ContextualDeviceCard({ deviceId, homeId, estateId, disab
   // Manual control taps use the exact same authorized endpoint and IR
   // transport as DevicesClient. Natural-language commands remain governed
   // by the conversation workflow. Never turn an acknowledgement into state.
-  async function sendClimate(command:Record<string,unknown>){
-    if(disabled||!live||commandLock.current||current.current!==scopeKey)return;
+  async function sendRemote(type:"ac_remote"|"tv_remote",command:Record<string,unknown>){
+    if(disabled||!(type==="tv_remote"?online:live)||commandLock.current||current.current!==scopeKey)return;
     commandLock.current=true;setSending(true);setFeedback("Sending…");
     try{
       const now=Date.now();
-      const result=await deviceService.commandDevice(deviceId,{type:"ac_remote",...command},{
-        idempotencyKey:scopeKey+":ac:"+now+":"+crypto.randomUUID(),
+      const result=await deviceService.commandDevice(deviceId,{type,...command},{
+        idempotencyKey:scopeKey+":"+type+":"+now+":"+crypto.randomUUID(),
         tapSequence:now,clientTapTimestamp:now,commandTransport:"ir"
       });
       if(current.current!==scopeKey)return;
@@ -87,14 +93,16 @@ export default function ContextualDeviceCard({ deviceId, homeId, estateId, disab
     finally{commandLock.current=false;setSending(false);}
   }
   return <section className="oyi-context-device" aria-label={name+" controls"}>
-    <header><Icon size={20}/><div><strong>{name}</strong><small>{live?"Current reported state":p?.availability==="offline"?"Offline":"State not verified"}</small></div><button type="button" aria-label="Refresh device state" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/></button></header>
-    {live&&reading?.label?<p className="oyi-context-device-reading">{reading.label}</p>:null}
-    {!climate&&!tv&&powerAllowed?channels.map(c=><div className="oyi-context-device-channel" key={c.code}><span>{c.name||"Channel "+c.index}<small>{live&&typeof c.state==="boolean"?(c.state?"On":"Off"):"Unknown"}</small></span><button type="button" disabled={disabled||!live||typeof c.state!=="boolean"} onClick={()=>request("Turn "+(c.state?"off":"on")+" "+name+(c.code==="switch"?"":" channel "+c.index))}>{c.state?"Turn off":"Turn on"}</button></div>):null}
+    <header><Icon size={20}/><div><strong>{name}</strong><small>{tv?"IR remote · physical state unverified":live?"Current reported state":p?.availability==="offline"?"Offline":"State not verified"}</small></div><button type="button" aria-label="Refresh device state" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={15}/></button></header>
+    {live&&!tv&&reading?.label?<p className="oyi-context-device-reading">{reading.label}</p>:null}
+    {!climate&&!tv&&!access&&!camera&&!sensor&&powerAllowed?channels.map(c=><div className="oyi-context-device-channel" key={c.code}><span>{c.name||"Channel "+c.index}<small>{live&&typeof c.state==="boolean"?(c.state?"On":"Off"):"Unknown"}</small></span><button type="button" disabled={disabled||!live||typeof c.state!=="boolean"} onClick={()=>request("Turn "+(c.state?"off":"on")+" "+name+(c.code==="switch"?"":" channel "+c.index))}>{c.state?"Turn off":"Turn on"}</button></div>):null}
     {climate?<div className="oyi-context-climate">
-      {powerAllowed&&power!==null?<button type="button" disabled={disabled||sending||!live} onClick={()=>void sendClimate({power:!power})}>{power?"Turn off":"Turn on"}</button>:null}
-      {canAdjust&&setpoint!==null?<div className="oyi-context-temperature"><button type="button" aria-label="Decrease set temperature" disabled={disabled||sending||!live||setpoint<=16} onClick={()=>void sendClimate({temperature:Math.max(16,setpoint-1)})}><Minus size={18}/></button><div><strong>{live?setpoint+"°C":"—"}</strong><small>Set temperature</small></div><button type="button" aria-label="Increase set temperature" disabled={disabled||sending||!live||setpoint>=30} onClick={()=>void sendClimate({temperature:Math.min(30,setpoint+1)})}><Plus size={18}/></button></div>:<p className="oyi-context-device-note">Set temperature unavailable. Open the full device interface.</p>}
+      {powerAllowed&&power!==null?<button type="button" disabled={disabled||sending||!live} onClick={()=>void sendRemote("ac_remote",{power:!power})}>{power?"Turn off":"Turn on"}</button>:null}
+      {canAdjust&&setpoint!==null?<div className="oyi-context-temperature"><button type="button" aria-label="Decrease set temperature" disabled={disabled||sending||!live||setpoint<=16} onClick={()=>void sendRemote("ac_remote",{temperature:Math.max(16,setpoint-1)})}><Minus size={18}/></button><div><strong>{live?setpoint+"°C":"—"}</strong><small>Set temperature</small></div><button type="button" aria-label="Increase set temperature" disabled={disabled||sending||!live||setpoint>=30} onClick={()=>void sendRemote("ac_remote",{temperature:Math.min(30,setpoint+1)})}><Plus size={18}/></button></div>:<p className="oyi-context-device-note">Set temperature unavailable. Open the full device interface.</p>}
       {feedback?<small role="status">{feedback}</small>:null}
     </div>:null}
+    {tv?<div className="oyi-context-tv">{tvControls.length?<div className="oyi-context-tv-keys">{tvControls.map(({key,label,Icon})=>{const definition=tvKeys.get(key)!;return <button type="button" key={key} disabled={disabled||sending||!online} onClick={()=>void sendRemote("tv_remote",{key:definition.providerKey,command_key:key,provider_key:definition.providerKey,key_id:definition.keyId??undefined})}><Icon size={18}/><span>{label}</span></button>})}</div>:<p className="oyi-context-device-note">No registered remote keys available here. Open the full device interface.</p>}{feedback?<small role="status">{feedback}</small>:null}</div>:null}
+    {access||camera?<p className="oyi-context-device-note">Open the device for authorized access and viewing controls.</p>:null}
     <button className="oyi-context-device-open" type="button" disabled={disabled} onClick={onOpen}><SlidersHorizontal size={17}/><span>View device<small>Full controls, configuration and activity</small></span><ChevronRight size={16}/></button>
   </section>
 }
