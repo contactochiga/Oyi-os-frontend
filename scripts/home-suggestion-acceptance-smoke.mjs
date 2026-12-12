@@ -16,3 +16,6 @@ assert.ok(source.includes("if(original)submitSuggestion(original)"));
 assert.ok(source.includes("suggestions.slice(0, 3)"));
 assert.ok(source.includes("if(!isSuggestionCurrent(expiry))"));
 console.log("Home suggestion acceptance source-contract regression passed");
+
+assert.ok(source.includes("description:typeof item.description"));
+assert.ok(source.includes("{item.id&&item.description?<small>{item.description}</small>:null}"));
