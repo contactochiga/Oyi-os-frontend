@@ -10,6 +10,7 @@ import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/li
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import UnreadBadge from "./UnreadBadge";
 import OyiTaskExpression from "./OyiTaskExpression";
+import ContextualDeviceCard, { contextualDeviceId } from "./ContextualDeviceCard";
 import ConversationCommunityPost from "./community/ConversationCommunityPost";
 import { canonicalProgressLabel } from "../../services/conversationProgress";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
@@ -1631,6 +1632,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     try{sessionStorage.setItem("oyi:automation-review",JSON.stringify({actor_id:user.id,home_id:draft.home_id,estate_id:draft.estate_id,expires_at:expiry,proposal:draft.proposal}));window.location.assign("/automation?review=1");}catch{setTargetError("Could not open the suggestion review. Nothing was saved.");}
   }
   const renderMessage = (message: AiMessage) => {
+    const deviceScope = activeContext.ready && !activeContext.switching && activeContext.home_id && activeContext.estate_id ? {homeId:activeContext.home_id,estateId:activeContext.estate_id}:null;
+    const contextualId = deviceScope && message.role==="assistant" && !message.pending && message===messages[messages.length-1] && !message.confirmations?.length && !activeWorkflowFromUnknown(activeConversation.activeWorkflow) ? contextualDeviceId(message,deviceScope):null;
     const structuredReview=message.role==="assistant"&&message.confirmations?.some(c=>c.command==="automation.create"&&c.review?.kind==="scheduled_automation"&&Array.isArray(c.review.actions)&&c.review.actions.length>0);
                   const channelChoices=message.role==="assistant"&&message.suggested_actions?.some(a=>a.selection_mode==="multiple"&&(a.action_type||a.type)==="clarification_choice");
                   const communityCards = (message.cards || []).filter(card => card.type === "community_post");
@@ -1677,6 +1680,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                           ) : null}
                         </>
                       ) : null}
+                      {contextualId&&deviceScope?<ContextualDeviceCard key={deviceScope.homeId+":"+contextualId} deviceId={contextualId} {...deviceScope} disabled={controlsBusy||!interaction.online} onOpen={()=>openTarget({target_type:"device",target_id:contextualId,home_id:deviceScope.homeId,open_as:"page"})} onRequest={text=>void handleSend(text)}/>:null}
                       {message.role==="assistant"&&!message.pending?<ConversationalChoices key={message.id} actions={message.suggested_actions} disabled={controlsBusy||message!==messages[messages.length-1]} onChoose={(value,label)=>void handleSend(value,{displayLabel:label})}/>:null}
                       {message.role==="assistant"&&!message.pending&&message.automation_suggestion?.home_id===activeContext.home_id&&message.automation_suggestion?.estate_id===activeContext.estate_id&&message.automation_suggestion?.proposal?.enabled===false?<button type="button" disabled={controlsBusy} onClick={()=>reviewAutomationSuggestion(message)} className="mt-2 rounded-lg border border-[var(--ois-line-150)] px-3 py-2 text-sm text-sky-100 disabled:opacity-40">Review automation suggestion</button>:null}
                       {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.filter(confirmation => !messages.some(later => { const action = later.execution?.action; return Boolean(confirmation.action_id && action?.action_id === confirmation.action_id && terminalActionStatus(String(action.status || ""))); })).map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
