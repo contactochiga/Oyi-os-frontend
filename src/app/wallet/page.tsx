@@ -56,7 +56,9 @@ export default function WalletPage() {
   const { user } = useAuth();
   const activeContext = useActiveContext();
   const contextReady = activeContext.ready;
-  const contextKeyRef = useRef(activeContext.contextKey);
+  const requestContextKey = contextReady ? activeContext.contextKey : null;
+  const contextKeyRef = useRef<string | null>(requestContextKey);
+  contextKeyRef.current = requestContextKey;
   const email = useMemo(() => user?.email || "", [user?.email]);
   const scope = useMemo(
     () => ({ estate_id: activeContext.estate_id || null, home_id: activeContext.home_id || null }),
@@ -91,8 +93,14 @@ export default function WalletPage() {
         setWallet(null);
         return;
       }
+      if (res?.home_id !== scope.home_id) {
+        setWallet(null);
+        setErr("Wallet home context could not be verified.");
+        return;
+      }
       setWallet(res || null);
     } catch (e: any) {
+      if (contextKey !== contextKeyRef.current) return;
       setErr(e?.message || "Failed to load wallet");
       setWallet(null);
     } finally {
@@ -101,7 +109,9 @@ export default function WalletPage() {
   }
 
   useEffect(() => {
-    contextKeyRef.current = activeContext.contextKey;
+    contextKeyRef.current = requestContextKey;
+    setLedgerLoading(false);
+    setHistoryLoading(false);
     setWallet(null);
     setServicePayments([]);
     setRegistry(null);
