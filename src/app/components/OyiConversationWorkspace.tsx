@@ -10,6 +10,7 @@ import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/li
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
 import UnreadBadge from "./UnreadBadge";
 import OyiTaskExpression from "./OyiTaskExpression";
+import ContextualDeviceCard, { contextualDeviceId } from "./ContextualDeviceCard";
 import ConversationCommunityPost from "./community/ConversationCommunityPost";
 import { canonicalProgressLabel } from "../../services/conversationProgress";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
@@ -106,7 +107,7 @@ function navigationRouteFromResponse(resp: AiChatResponse) {
   return null;
 }
 
-type Suggestion = { id?: string; expires_at?: string; label: string; prompt?: string; href?: string; tone?: "blue" | "green" | "amber" | "violet" };
+type Suggestion = { target?: OyiTarget & {estate_id:string}; description?: string; domain?: string; urgency?: string; id?: string; expires_at?: string; label: string; prompt?: string; href?: string; tone?: "blue" | "green" | "amber" | "violet" };
 type VoiceMode = "idle" | "recording" | "conversation";
 type VoiceStatus = "Listening" | "Working" | "Speaking" | "Done" | "Failed";
 type Conversation = {
@@ -927,7 +928,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         const result=await oyiService.homeSuggestions({estate_id:estateId,home_id:homeId});
         if(cancelled||homeSuggestionScopeRef.current!==homeSuggestionScope)return;
         const valid=result.ok&&result.scope?.actor_id===actorId&&result.scope.estate_id===estateId&&result.scope.home_id===homeId;
-        setHomeSuggestions({scope:homeSuggestionScope,items:valid?(result.suggestions||[]).filter(item=>typeof item.id==="string"&&typeof item.label==="string"&&typeof item.prompt==="string"&&Date.parse(item.expires_at)>Date.now()).slice(0,3).map(item=>({id:item.id,label:item.label,prompt:item.prompt,expires_at:item.expires_at,tone:item.urgency==="urgent"||item.urgency==="act"?"amber":"blue"})):[]});
+        setHomeSuggestions({scope:homeSuggestionScope,items:valid?(result.suggestions||[]).filter(item=>typeof item.id==="string"&&typeof item.label==="string"&&typeof item.prompt==="string"&&Date.parse(item.expires_at)>Date.now()).slice(0,3).map(item=>({id:item.id,domain:item.domain,urgency:item.urgency,label:item.label,target:item.target?.target_type==="device"&&item.target.home_id===homeId&&item.target.estate_id===estateId&&typeof item.target.target_id==="string"&&/^[0-9a-f-]{36}$/i.test(item.target.target_id)?item.target:undefined,description:typeof item.description==="string"?item.description.trim().slice(0,200):undefined,prompt:item.prompt,expires_at:item.expires_at,tone:item.urgency==="urgent"||item.urgency==="act"?"amber":"blue"})):[]});
       }catch{
         if(!cancelled&&homeSuggestionScopeRef.current===homeSuggestionScope)setHomeSuggestions({scope:homeSuggestionScope,items:[]});
       }finally{loading=false;}
@@ -958,7 +959,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       if(/wallet|payment/.test(kinds))activity.push({label:"Review wallet activity",prompt:"Show recent wallet transactions",tone:"violet"});
       if(unread.length)activity.push({label:"Review unread updates",prompt:"What notifications need my attention?",tone:"blue"});
     }
-    const candidates = homeSuggestionScope ? [...currentHomeSuggestions,...contextual,...ranked,...seeds] : [...contextual,...activity,...ranked,...seeds];
+    const candidates = homeSuggestionScope ? (currentHomeSuggestions.length ? currentHomeSuggestions : [...contextual,...ranked,...seeds].slice(0,2)) : [...contextual,...activity,...ranked,...seeds];
     const seenLabels=new Set<string>(),seenPrompts=new Set<string>();
     const filled=candidates.filter(item=>{const label=item.label.trim().toLowerCase(),prompt=(item.prompt||item.href||item.label).trim().toLowerCase();if(seenLabels.has(label)||seenPrompts.has(prompt))return false;seenLabels.add(label);seenPrompts.add(prompt);return true;});
     return filled.slice(0, 5);
@@ -1265,6 +1266,11 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     if(item.id&&item.expires_at){
       const candidate=homeSuggestions.items.find(x=>x.id===item.id&&x.prompt===item.prompt);
       if(!candidate||!homeSuggestionScopeRef.current||homeSuggestions.scope!==homeSuggestionScopeRef.current||!(Date.parse(item.expires_at)>Date.now())||!(Date.parse(candidate.expires_at)>Date.now()))return;
+      if(candidate.id?.startsWith("usage:")&&candidate.domain==="device"){
+        const target=candidate.target;
+        if(!target||target.home_id!==activeContext.home_id||target.estate_id!==activeContext.estate_id||!activeContext.ready||activeContext.switching||controlsBusy||!interaction.online)return;
+        openTarget({...target,open_as:"page"});return;
+      }
     }
     remember(item.label);
     if (item.href) {
@@ -1566,6 +1572,10 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   ];
   const mobileMore = consumerMoreModules(moduleLink);
   const desktop = layout === "desktop";
+  const isHomeWelcome = !embedded && ["ai","home"].includes(moduleContext) && !chatMode && !recording && !liveOpen && !restoringThreadId;
+  const greetingHour = new Date(suggestionClock).getHours();
+  const greetingName = String(user?.full_name || "").trim().split(/\s+/)[0];
+  const greeting = `${greetingHour < 12 ? "Good morning" : greetingHour < 18 ? "Good afternoon" : "Good evening"}${greetingName ? ", "+greetingName : ""}`;
   const historyView = oyiHistoryView({ threads: historyThreads, loading: historyLoading, error: historyError, activeThreadId: canonicalActiveThreadId });
   const controlsBusy = busy || Boolean(restoringThreadId) || homeSwitchBusy || homeSwitchBlocked || activeContext.switching;
   async function switchConversationHome(home: AvailableHomeContext) {
@@ -1627,6 +1637,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     try{sessionStorage.setItem("oyi:automation-review",JSON.stringify({actor_id:user.id,home_id:draft.home_id,estate_id:draft.estate_id,expires_at:expiry,proposal:draft.proposal}));window.location.assign("/automation?review=1");}catch{setTargetError("Could not open the suggestion review. Nothing was saved.");}
   }
   const renderMessage = (message: AiMessage) => {
+    const deviceScope = activeContext.ready && !activeContext.switching && activeContext.home_id && activeContext.estate_id ? {homeId:activeContext.home_id,estateId:activeContext.estate_id}:null;
+    const contextualId = deviceScope && message.role==="assistant" && !message.pending && message===messages[messages.length-1] && !message.confirmations?.length && !activeWorkflowFromUnknown(activeConversation.activeWorkflow) ? contextualDeviceId(message,deviceScope):null;
     const structuredReview=message.role==="assistant"&&message.confirmations?.some(c=>c.command==="automation.create"&&c.review?.kind==="scheduled_automation"&&Array.isArray(c.review.actions)&&c.review.actions.length>0);
                   const channelChoices=message.role==="assistant"&&message.suggested_actions?.some(a=>a.selection_mode==="multiple"&&(a.action_type||a.type)==="clarification_choice");
                   const communityCards = (message.cards || []).filter(card => card.type === "community_post");
@@ -1673,6 +1685,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                           ) : null}
                         </>
                       ) : null}
+                      {contextualId&&deviceScope?<ContextualDeviceCard key={String(user?.id||"")+":"+deviceScope.estateId+":"+deviceScope.homeId+":"+contextualId} deviceId={contextualId} {...deviceScope} disabled={controlsBusy||!interaction.online} onOpen={()=>openTarget({target_type:"device",target_id:contextualId,home_id:deviceScope.homeId,open_as:"page"})} onRequest={text=>void handleSend(text)}/>:null}
                       {message.role==="assistant"&&!message.pending?<ConversationalChoices key={message.id} actions={message.suggested_actions} disabled={controlsBusy||message!==messages[messages.length-1]} onChoose={(value,label)=>void handleSend(value,{displayLabel:label})}/>:null}
                       {message.role==="assistant"&&!message.pending&&message.automation_suggestion?.home_id===activeContext.home_id&&message.automation_suggestion?.estate_id===activeContext.estate_id&&message.automation_suggestion?.proposal?.enabled===false?<button type="button" disabled={controlsBusy} onClick={()=>reviewAutomationSuggestion(message)} className="mt-2 rounded-lg border border-[var(--ois-line-150)] px-3 py-2 text-sm text-sky-100 disabled:opacity-40">Review automation suggestion</button>:null}
                       {shouldRenderSupport(message.display_mode) && message.confirmations?.length ? message.confirmations.filter(confirmation => !messages.some(later => { const action = later.execution?.action; return Boolean(confirmation.action_id && action?.action_id === confirmation.action_id && terminalActionStatus(String(action.status || ""))); })).map((confirmation, index) => <ConfirmationCard key={String(confirmation?.ledger_id || confirmation?.id || index)} confirmation={confirmation} disabled={controlsBusy || message !== messages[messages.length - 1]} onDecision={decideConfirmation} />) : null}
@@ -1758,7 +1771,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         history={historyContent}
         mainCanvas={!chatMode && !liveOpen ? <>
           <span className="oyi-visually-hidden" role="status" aria-live="polite">{interaction.label}</span>
-          <OyiOrb size="large" state={orbState} />
+          {isHomeWelcome ? <section className="oyi-home-welcome" aria-label="Oyi Home"><div className="oyi-home-greeting"><h1>{greeting}</h1><p>What would you like to do?</p></div>{homeSuggestionScope ? <div className="oyi-home-matters" data-live-matters={currentHomeSuggestions.length>0} aria-label={currentHomeSuggestions.length ? "Relevant household matters" : "Conversation starters"}>{suggestions.slice(0, 3).map((item,index)=>{const domain=String(item.domain||item.label).toLowerCase();const Icon=/device|light|climate|tv|switch/.test(domain)?Lightbulb:/automation|scene|activity/.test(domain)?Activity:/wallet|pay|balance|utilit/.test(domain)?Wallet:/visitor|guest|access|security/.test(domain)?DoorOpen:/maintenance|repair/.test(domain)?Wrench:/message|notification|community/.test(domain)?Bell:Building2;return <button key={item.id||item.label} type="button" data-priority={item.urgency==="urgent"||item.urgency==="act"?"attention":"normal"} data-leading={index===0} disabled={controlsBusy||!interaction.online} onClick={()=>submitSuggestion(item)}><span className="oyi-home-matter-icon"><Icon size={17}/></span><span className="oyi-home-matter-copy"><strong>{item.label}</strong>{item.id&&item.description?<small>{item.description}</small>:null}</span><ChevronDown className="oyi-home-matter-arrow" size={15}/></button>})}</div>:null}</section> : <OyiOrb size="large" state={orbState} />}
         </> : null}
         caption={<>
           {recording ? <OyiCaption entries={[{ kind: "truth_note", text: voiceStarting ? "Waiting for microphone permission…" : voiceStopping ? "Finalizing transcription…" : transcript || "I'm listening…" }]} /> : null}
@@ -1774,7 +1787,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
             <div ref={bottomRef} aria-hidden="true" />
           </div>
         </>}
-        suggestions={!chatMode && !recording && !liveOpen && !restoringThreadId ? <OyiSuggestions items={normalizeOyiSuggestions(suggestions.slice(0, 3), { source: "seed" })} renderIcon={desktop ? (item) => { const label = item.label.toLowerCase(); const Icon = /device|light|climate|tv|switch/.test(label) ? Lightbulb : /happening|status|activity/.test(label) ? Activity : /wallet|pay|balance/.test(label) ? Wallet : /visitor|guest|access/.test(label) ? DoorOpen : /maintenance|repair/.test(label) ? Wrench : Building2; return <Icon size={16} />; } : undefined} onSelect={(item) => { if (!controlsBusy && interaction.online) { const original=suggestions.slice(0,3).find(x=>x.label===item.label&&x.prompt===(item.prompt||undefined)); if(original)submitSuggestion(original); } }} /> : null}
+        suggestions={!isHomeWelcome && !chatMode && !recording && !liveOpen && !restoringThreadId ? <OyiSuggestions items={normalizeOyiSuggestions(suggestions.slice(0, 3), { source: "seed" })} renderIcon={desktop ? (item) => { const label = item.label.toLowerCase(); const Icon = /device|light|climate|tv|switch/.test(label) ? Lightbulb : /happening|status|activity/.test(label) ? Activity : /wallet|pay|balance/.test(label) ? Wallet : /visitor|guest|access/.test(label) ? DoorOpen : /maintenance|repair/.test(label) ? Wrench : Building2; return <Icon size={16} />; } : undefined} onSelect={(item) => { if (!controlsBusy && interaction.online) { const original=suggestions.slice(0,3).find(x=>x.label===item.label&&x.prompt===(item.prompt||undefined)); if(original)submitSuggestion(original); } }} /> : null}
         voiceHub={liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={endLiveVoice} onResume={() => { if (navigator.onLine && !controlsBusy) liveSessionRef.current?.resume(); }} /> : null}
         composer={sharedComposer}
       />
