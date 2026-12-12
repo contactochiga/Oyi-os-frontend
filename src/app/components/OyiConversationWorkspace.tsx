@@ -107,7 +107,7 @@ function navigationRouteFromResponse(resp: AiChatResponse) {
   return null;
 }
 
-type Suggestion = { description?: string; domain?: string; urgency?: string; id?: string; expires_at?: string; label: string; prompt?: string; href?: string; tone?: "blue" | "green" | "amber" | "violet" };
+type Suggestion = { target?: OyiTarget & {estate_id:string}; description?: string; domain?: string; urgency?: string; id?: string; expires_at?: string; label: string; prompt?: string; href?: string; tone?: "blue" | "green" | "amber" | "violet" };
 type VoiceMode = "idle" | "recording" | "conversation";
 type VoiceStatus = "Listening" | "Working" | "Speaking" | "Done" | "Failed";
 type Conversation = {
@@ -928,7 +928,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         const result=await oyiService.homeSuggestions({estate_id:estateId,home_id:homeId});
         if(cancelled||homeSuggestionScopeRef.current!==homeSuggestionScope)return;
         const valid=result.ok&&result.scope?.actor_id===actorId&&result.scope.estate_id===estateId&&result.scope.home_id===homeId;
-        setHomeSuggestions({scope:homeSuggestionScope,items:valid?(result.suggestions||[]).filter(item=>typeof item.id==="string"&&typeof item.label==="string"&&typeof item.prompt==="string"&&Date.parse(item.expires_at)>Date.now()).slice(0,3).map(item=>({id:item.id,domain:item.domain,urgency:item.urgency,label:item.label,description:typeof item.description==="string"?item.description.trim().slice(0,200):undefined,prompt:item.prompt,expires_at:item.expires_at,tone:item.urgency==="urgent"||item.urgency==="act"?"amber":"blue"})):[]});
+        setHomeSuggestions({scope:homeSuggestionScope,items:valid?(result.suggestions||[]).filter(item=>typeof item.id==="string"&&typeof item.label==="string"&&typeof item.prompt==="string"&&Date.parse(item.expires_at)>Date.now()).slice(0,3).map(item=>({id:item.id,domain:item.domain,urgency:item.urgency,label:item.label,target:item.target?.target_type==="device"&&item.target.home_id===homeId&&item.target.estate_id===estateId&&typeof item.target.target_id==="string"&&/^[0-9a-f-]{36}$/i.test(item.target.target_id)?item.target:undefined,description:typeof item.description==="string"?item.description.trim().slice(0,200):undefined,prompt:item.prompt,expires_at:item.expires_at,tone:item.urgency==="urgent"||item.urgency==="act"?"amber":"blue"})):[]});
       }catch{
         if(!cancelled&&homeSuggestionScopeRef.current===homeSuggestionScope)setHomeSuggestions({scope:homeSuggestionScope,items:[]});
       }finally{loading=false;}
@@ -1266,6 +1266,11 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     if(item.id&&item.expires_at){
       const candidate=homeSuggestions.items.find(x=>x.id===item.id&&x.prompt===item.prompt);
       if(!candidate||!homeSuggestionScopeRef.current||homeSuggestions.scope!==homeSuggestionScopeRef.current||!(Date.parse(item.expires_at)>Date.now())||!(Date.parse(candidate.expires_at)>Date.now()))return;
+      if(candidate.id?.startsWith("usage:")&&candidate.domain==="device"){
+        const target=candidate.target;
+        if(!target||target.home_id!==activeContext.home_id||target.estate_id!==activeContext.estate_id||!activeContext.ready||activeContext.switching||controlsBusy||!interaction.online)return;
+        openTarget({...target,open_as:"page"});return;
+      }
     }
     remember(item.label);
     if (item.href) {

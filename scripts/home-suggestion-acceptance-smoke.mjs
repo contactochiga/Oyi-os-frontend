@@ -19,3 +19,7 @@ console.log("Home suggestion acceptance source-contract regression passed");
 
 assert.ok(source.includes("description:typeof item.description"));
 assert.ok(source.includes("{item.id&&item.description?<small>{item.description}</small>:null}"));
+
+assert.ok(source.includes("candidate.id?.startsWith(\"usage:\")"));
+assert.ok(source.includes("target.estate_id!==activeContext.estate_id"));
+assert.ok(source.includes("openTarget({...target,open_as:\"page\"});return;"));
