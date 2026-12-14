@@ -74,6 +74,9 @@ jobs:
       - name: Intelligent Home suggestion acceptance regression
         run: node scripts/home-suggestion-acceptance-smoke.mjs
 
+      - name: Mobile conversation layout regression
+        run: node scripts/mobile-conversation-layout-smoke.mjs
+
       - name: Contextual device presentation contract
         run: node scripts/contextual-device-contract-smoke.mjs
 
