@@ -198,3 +198,57 @@
 
 /* Compact contextual welcome rows, preserving accessible targets. */
 .oyi-home-matters button{padding-block:4px;min-height:44px;box-sizing:border-box}
+
+/* Consumer mobile acceptance: one horizontal rail, two distinct drawers and
+   top-aligned active conversation. Keep the desktop layout unchanged. */
+.oyi-desktop-header-actions{display:flex;align-items:center;gap:var(--oyi-space-1)}
+@media(max-width:1023px){
+ .oyi-reference .oyi-shell-rail{grid-template-columns:auto minmax(0,1fr) auto;gap:6px;padding-inline:10px;min-height:56px;overflow:visible}
+ .oyi-reference .oyi-shell-rail-start{gap:4px}
+ .oyi-reference .oyi-shell-rail-start .oyi-icon-button{width:40px;height:44px;border-color:transparent}
+ .oyi-reference .oyi-shell-rail-start .oyi-orb[data-size="identity"]{--oyi-orb-size:34px}
+ .oyi-reference .oyi-shell-rail-center{min-width:0}
+ .oyi-reference .oyi-home-switcher{min-width:0;max-width:100%}
+ .oyi-reference .oyi-home-switcher>summary{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;list-style:none;overflow:hidden;font-size:13px;min-height:44px;cursor:pointer}
+ .oyi-reference .oyi-home-switcher>summary::-webkit-details-marker{display:none}
+ .oyi-reference .oyi-home-switcher>summary>svg{flex-shrink:0}
+ .oyi-reference .oyi-home-switcher-menu{position:absolute;top:100%;left:50%;transform:translateX(-50%);width:min(300px,calc(100vw - 24px));max-height:55dvh;overflow:auto;padding:10px;border:1px solid var(--oyi-border);border-radius:14px;background:var(--ois-workspace-popover);box-shadow:0 12px 32px #0004;z-index:10}
+ .oyi-reference .oyi-home-switcher-menu h3,.oyi-reference .oyi-home-switcher-menu p{padding:8px;font-size:12px;color:var(--oyi-text-muted)}
+ .oyi-reference .oyi-home-switcher-menu>button{display:flex;width:100%;align-items:center;gap:8px;padding:10px;border-radius:8px;text-align:left;color:var(--oyi-text)}
+ .oyi-reference .oyi-home-switcher-menu>button>span{flex:1;min-width:0}
+ .oyi-reference .oyi-home-switcher-menu strong,.oyi-reference .oyi-home-switcher-menu small{display:block;overflow-wrap:anywhere;font-size:12px}
+ .oyi-reference .oyi-home-switcher-menu small{color:var(--oyi-text-muted)}
+ .oyi-mobile-action-cluster{display:flex;align-items:center;gap:0;border:1px solid var(--oyi-border);border-radius:24px;padding:1px;overflow:visible}
+ .oyi-mobile-action-cluster>:is(.oyi-desktop-global,.oyi-icon-button){position:relative;display:grid;place-items:center;width:38px;height:44px;min-width:38px;padding:0;border:0;border-radius:22px;color:var(--oyi-text);text-decoration:none;flex-shrink:0}
+ .oyi-mobile-action-cluster .oyi-mobile-history-trigger{background:var(--oyi-accent-soft);color:var(--oyi-accent-strong);width:44px;min-width:44px}
+ .oyi-mobile-action-cluster .oyi-header-unread{top:1px;right:0;max-width:28px}
+ .oyi-reference .oyi-shell-sidebar,.oyi-reference .oyi-shell-history{width:min(86vw,320px);overscroll-behavior:contain}
+ .oyi-reference .oyi-shell-sidebar-a{display:flex;flex-direction:column;flex:1;min-height:min-content}
+ .oyi-reference-navigation a{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 12px}
+ .oyi-reference-navigation a svg{flex-shrink:0}
+ .oyi-reference .oyi-reference-account{margin-top:auto;min-height:52px}
+ .oyi-reference-account span:not(.oyi-user-avatar){flex:1}
+ .oyi-mobile-more{border:1px solid var(--oyi-border);border-radius:10px}
+ .oyi-mobile-more>summary{min-height:44px;list-style:none}
+ .oyi-mobile-more>summary::-webkit-details-marker{display:none}
+ .oyi-mobile-more[open]>summary>svg:last-child{transform:rotate(180deg)}
+ .oyi-mobile-history-new{margin-bottom:12px;width:100%}
+ .oyi-desktop-history-groups section+section{margin-top:16px}
+ .oyi-desktop-history-groups h3{margin:8px;font-size:11px;color:var(--oyi-text-muted)}
+ .oyi-reference[data-has-conversation="true"] .oyi-shell-stage-inner{justify-content:flex-start;padding-top:18px;padding-bottom:12px;gap:8px}
+ .oyi-reference[data-has-conversation="true"] .oyi-shell-caption{min-width:0}
+ .oyi-reference-message[data-role="user"]{display:flex;justify-content:flex-end}
+ .oyi-reference-message[data-role="user"] .oyi-reference-message-body{max-width:85%;padding:10px 13px;border-radius:15px 15px 4px 15px;background:var(--oyi-surface)}
+ .oyi-reference-message[data-role="user"] .oyi-caption{color:var(--oyi-text);font-size:14px}
+ .oyi-home-matters[data-live-matters="true"] button{border-color:transparent;background:transparent;padding-block:7px}
+ .oyi-home-matters[data-live-matters="true"] button+button{border-top-color:color-mix(in srgb,var(--oyi-border) 50%,transparent)}
+ .oyi-reference .oyi-shell-dock{flex-shrink:0}
+}
+@media(max-width:359px){
+ .oyi-reference .oyi-shell-rail{padding-inline:6px;gap:3px}
+ .oyi-reference .oyi-shell-rail-start{gap:2px}
+ .oyi-reference .oyi-shell-rail-start .oyi-icon-button{width:32px}
+ .oyi-reference .oyi-shell-rail-start .oyi-orb[data-size="identity"]{--oyi-orb-size:28px}
+ .oyi-mobile-action-cluster>:is(.oyi-desktop-global,.oyi-icon-button){width:34px;min-width:34px}
+ .oyi-mobile-action-cluster .oyi-mobile-history-trigger{width:40px;min-width:40px}
+}
