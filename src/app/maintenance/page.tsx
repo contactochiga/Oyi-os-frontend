@@ -273,7 +273,7 @@ export default function MaintenancePage() {
   const ongoingTickets = useMemo(() => tickets.filter((ticket) => !isTerminal(ticket.status)), [tickets]);
   const recentTickets = useMemo(() => tickets.filter((ticket) => isTerminal(ticket.status)), [tickets]);
   const sections = [{key:"overview",label:"Overview",Icon:LayoutDashboard},{key:"requests",label:"Requests",Icon:ClipboardList},{key:"history",label:"History",Icon:History}] as const;
-  const nav=(mobile=false)=><nav aria-label="Maintenance sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{sections.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setQuery("");setSelectedTicket(null);setAskTarget(null);}} className={mobile?"shrink-0 rounded-full border border-[var(--ois-line-100)] px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-[color:var(--ois-ink-600)]"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
+  const nav=(mobile=false)=><nav aria-label="Maintenance sections" className={mobile?"oyi-mobile-module-tabs lg:hidden":undefined}>{sections.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setQuery("");setSelectedTicket(null);setAskTarget(null);}} className={mobile?"oyi-mobile-module-tab":"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
   const matches=(ticket:MaintenanceTicket)=>[ticket.title,ticket.description,ticket.category,ticket.status].join(" ").toLowerCase().includes(query.toLowerCase());
   async function load(silent=false) {
     if(createLock.current)return;

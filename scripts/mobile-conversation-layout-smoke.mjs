@@ -41,4 +41,16 @@ assert.match(css, /top: var\(--oyi-vv-top, 0px\)/);
 assert.match(css, /height: var\(--vvh, 100dvh\)/);
 assert.match(viewport, /vv\.offsetTop/);
 assert.match(viewport, /addEventListener\("scroll", setVars\)/);
+for (const route of ["wallet/page.tsx", "maintenance/page.tsx", "devices/DevicesClient.tsx"]) {
+  const module = read(`src/app/${route}`);
+  assert.match(module, /oyi-mobile-module-tabs/);
+  assert.match(module, /oyi-mobile-module-tab(?:\s|")/);
+  assert.match(module, /aria-(?:current|pressed)=/);
+}
+const polish = css.slice(css.indexOf("/* Flat module selectors;"));
+assert.match(polish, /@media\(max-width:1023px\)/);
+assert.match(polish, /border-bottom:2px solid transparent/);
+assert.match(polish, /border-bottom-color:currentColor/);
+assert.match(polish, /\.oyi-embedded-conversation \{$[\s\S]*bottom:var\(--kb,0px\)/m);
+assert.match(polish, /background:var\(--ois-composer-canvas\)/);
 console.log("PASS mobile drawer and conversation source/layout contract (browser acceptance separate)");

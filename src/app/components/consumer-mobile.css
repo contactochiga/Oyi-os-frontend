@@ -34,9 +34,8 @@
  .oyi-mobile-physical-header{position:fixed;inset:calc(4px + var(--sat,0px)) 0 auto;z-index:81;padding-inline:16px;background:var(--ois-module-canvas)}
  .oyi-physical-workspace .oyi-physical-legacy-header{display:none}
  .oyi-physical-workspace .oyi-physical-main,.oyi-security-shell main,.oyi-consumer-shell{left:0!important}
- .oyi-embedded-conversation{bottom:var(--sab,0px)!important}
- .oyi-physical-workspace .oyi-physical-scroll{bottom:calc(128px + var(--sab,0px))!important}
- .oyi-physical-workspace .oyi-spaces-scroll{padding-bottom:calc(150px + var(--sab,0px))!important}
+ .oyi-physical-workspace .oyi-physical-scroll{bottom:calc(96px + var(--sab,0px) + var(--kb,0px))!important}
+ .oyi-physical-workspace .oyi-spaces-scroll{padding-bottom:calc(112px + var(--sab,0px) + var(--kb,0px))!important}
  .oyi-reference .oyi-shell-rail{grid-template-columns:minmax(0,1fr) auto!important}
  .oyi-reference .oyi-shell-rail-center{display:none}
  .oyi-reference .oyi-shell-rail-start{min-width:0;gap:10px!important}
@@ -46,7 +45,7 @@
 @media(max-width:1023px){
  .oyi-shell-desktop-header{display:none}
  .oyi-physical-workspace:has(.oyi-consumer-shell) .oyi-mobile-physical-header{display:none}
- .oyi-consumer-shell > .relative.z-10{padding-bottom:calc(150px + var(--sab,0px) + var(--kb,0px))!important}
+ .oyi-consumer-shell > .relative.z-10{padding-bottom:calc(112px + var(--sab,0px) + var(--kb,0px))!important}
  .oyi-mobile-header-actions .oyi-header-unread{top:1px;right:0}
 }
 
@@ -67,4 +66,59 @@
  .oyi-mobile-drawer-guest a, .oyi-mobile-session-status a { text-decoration: underline; }
  .oyi-mobile-drawer-guest a { display: inline-flex; align-items: center; min-height: 44px; }
  .oyi-mobile-session-status { margin: 0 0 6px; padding: 4px 8px; text-align: center; font-size: 13px; }
+}
+
+/* Flat module selectors; the existing desktop navigation and action buttons stay intact. */
+@media(max-width:1023px) {
+ .oyi-mobile-module-tabs {
+  display:flex; gap:12px; align-items:stretch; min-width:0;
+  overflow-x:auto; scrollbar-width:none; overscroll-behavior-x:contain;
+  padding-block:0; border-bottom:1px solid var(--ois-workspace-border);
+ }
+ .oyi-mobile-module-tabs::-webkit-scrollbar { display:none; }
+ .oyi-mobile-module-tabs > .oyi-mobile-module-tab {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  flex:none; min-height:44px; padding:0 8px; white-space:nowrap;
+  font-size:13px; font-weight:500;
+  color:var(--ois-workspace-muted); background:transparent;
+  border:0; border-bottom:2px solid transparent; border-radius:0; box-shadow:none;
+ }
+ .oyi-mobile-module-tabs > .oyi-mobile-module-tab:is([aria-current="page"],[aria-pressed="true"]) {
+  color:var(--ois-semantic-info); border-bottom-color:currentColor; font-weight:600;
+ }
+ .oyi-mobile-module-tab > svg { flex:none; width:15px; height:15px; }
+ .oyi-mobile-module-tabs > .oyi-mobile-module-tab:focus-visible {
+  outline:2px solid var(--ois-semantic-info); outline-offset:-3px; border-radius:4px;
+ }
+
+ /* One quiet surface: the active appearance owns the input and icon contrast. */
+ .oyi-embedded-conversation {
+  bottom:var(--kb,0px)!important;
+  padding:4px 14px calc(8px + var(--sab,0px));
+  background:var(--ois-workspace-canvas);
+  color:var(--ois-workspace-text);
+  border-top:1px solid var(--ois-workspace-border);
+ }
+ .oyi-embedded-conversation .oyi-composer {
+  background:var(--ois-composer-canvas);
+  color:var(--ois-workspace-text);
+  border:1px solid var(--ois-workspace-border);
+  border-radius:22px; box-shadow:none; padding:4px 6px;
+ }
+ .oyi-embedded-conversation .oyi-composer .oyi-composer-input {
+  color:var(--ois-workspace-text); caret-color:currentColor; font-size:16px;
+ }
+ .oyi-embedded-conversation .oyi-composer .oyi-composer-input::placeholder {
+  color:var(--ois-workspace-muted);
+ }
+ .oyi-embedded-conversation .oyi-composer .oyi-icon-button,
+ .oyi-embedded-conversation .oyi-composer .oyi-send-button {
+  width:42px; height:44px;
+ }
+ :root[data-oyi-appearance="light"] .oyi-embedded-conversation .oyi-composer .oyi-icon-button:not(.is-active) {
+  background:transparent; border-color:transparent; color:var(--ois-workspace-muted);
+ }
+ .oyi-embedded-conversation .oyi-composer :is(.oyi-icon-button,.oyi-send-button):focus-visible {
+  outline:2px solid var(--ois-semantic-info); outline-offset:1px;
+ }
 }

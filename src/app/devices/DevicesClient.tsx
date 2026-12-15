@@ -1506,10 +1506,10 @@ export default function DeviceClient() {
 
             <div className="oyi-device-desktop-title"><div><h1>{selectedRoomName || "Devices"}</h1><p>{filtered.length} {filtered.length === 1 ? "device" : "devices"} shown</p></div><div className="oyi-device-view-toggle" aria-label="Device layout"><button type="button" aria-label="Grid view" aria-pressed={desktopView === "grid"} onClick={() => setDesktopView("grid")}><LayoutGrid size={17}/></button><button type="button" aria-label="List view" aria-pressed={desktopView === "list"} onClick={() => setDesktopView("list")}><List size={17}/></button></div></div>
             <section className="oyi-device-categories mt-5 flex items-center gap-2" aria-label="Device categories">
-              <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="oyi-mobile-module-tabs flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Filter devices">
                 {CATEGORIES.map((item) => {
                   const active = category === item.key;
-                  return <button key={item.key} type="button" onClick={() => { setCategory(item.key); }} className={cn("shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition active:scale-[0.98]", active ? "border-sky-400/70 bg-sky-400/10 text-[color:var(--ois-semantic-info)] shadow-[0_0_20px_rgba(0,132,255,0.18)]" : "border-[var(--ois-line-75)] bg-[var(--ois-wash-25)] text-[color:var(--ois-ink-620)] hover:bg-[var(--ois-wash-50)]")}>{item.label}</button>;
+                  return <button key={item.key} type="button" aria-pressed={active} onClick={() => { setCategory(item.key); }} className={cn("oyi-mobile-module-tab shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition active:scale-[0.98]", active ? "border-sky-400/70 bg-sky-400/10 text-[color:var(--ois-semantic-info)] shadow-[0_0_20px_rgba(0,132,255,0.18)]" : "border-[var(--ois-line-75)] bg-[var(--ois-wash-25)] text-[color:var(--ois-ink-620)] hover:bg-[var(--ois-wash-50)]")}>{item.label}</button>;
                 })}
               </div>
               <button type="button" onClick={()=>router.push("/settings/devices?add=device")} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-300/18 bg-sky-400/10 px-3 py-2 text-xs font-medium text-[color:var(--ois-semantic-info)] shadow-[0_0_18px_rgba(0,132,255,0.14)] active:scale-[0.98]">
