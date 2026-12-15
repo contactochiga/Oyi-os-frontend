@@ -49,3 +49,5 @@
  .oyi-consumer-shell > .relative.z-10{padding-bottom:calc(150px + var(--sab,0px) + var(--kb,0px))!important}
  .oyi-mobile-header-actions .oyi-header-unread{top:1px;right:0}
 }
+
+@media(max-width:1023px){.oyi-mobile-drawer .oyi-mobile-conversation-heading button{white-space:nowrap}.oyi-mobile-drawer .oyi-mobile-account>svg{flex-shrink:0}.oyi-reference .oyi-shell-rail-end{justify-self:end}.oyi-reference .oyi-shell-rail-start .oyi-icon-button{flex-shrink:0}.oyi-mobile-drawer-backdrop:has(.oyi-mobile-drawer){touch-action:none}.oyi-mobile-drawer-scroll{touch-action:pan-y}}
