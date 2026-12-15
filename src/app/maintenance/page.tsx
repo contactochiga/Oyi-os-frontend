@@ -375,7 +375,7 @@ export default function MaintenancePage() {
 
   useEffect(()=>{
     if(!contextReady||!activeContext.home_id)return;
-    const gate=createResumeRevalidation(()=>load(true),20_000,()=>document.visibilityState==="visible"&&navigator.onLine!==false&&!createLock.current&&!reviewLock.current&&!appointmentLock.current&&!showNew);
+    const gate=createResumeRevalidation(()=>load(true),20_000,()=>document.visibilityState==="visible"&&navigator.onLine!==false&&!createLock.current&&!reviewLock.current&&!appointmentLock.current&&!showNew,Date.now,true);
     const refresh=()=>{void gate.refresh();};
     const unsubscribe=subscribeConsumerResume(refresh);
     const socket=getSocket();
