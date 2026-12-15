@@ -332,7 +332,7 @@ export default function CommunityPage() {
       if (postId) await communityService.listComments(postId).then(rows => {
         if (!cancelled && isCurrent(expected) && scopeRef.current === expectedScope && openPostRef.current === postId) setComments(prev => ({ ...prev, [postId]: rows }));
       }).catch(() => {});
-    },20_000,()=>document.visibilityState==="visible"&&navigator.onLine!==false&&isCurrent(generation));
+    },20_000,()=>document.visibilityState==="visible"&&navigator.onLine!==false&&isCurrent(generation),Date.now,true);
     const refresh=()=>{void gate.refresh();};
     const interactionRefresh=()=>{void gate.refresh(true);};
     const unsubscribe=subscribeConsumerResume(refresh);
