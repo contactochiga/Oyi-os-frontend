@@ -269,7 +269,7 @@ export default function useActiveContext() {
       setSnapshot({owner:"",state:emptyState()});setLoading(false);setRevalidating(false);
       return;
     }
-    if (readSwitchingFlag()) return;
+    if (readSwitchingFlag()) {setLoading(false);setRevalidating(false);return;}
     const background=snapshotRef.current.owner===owner && hasResolvedContext(snapshotRef.current.state);
     setLoading(!background);setRevalidating(background);
     const generation=sharedGeneration;
@@ -355,7 +355,7 @@ export default function useActiveContext() {
     };
   }, [refresh,owner]);
 
-  const switching = selecting || externalSwitching;
+  const switching = selecting || externalSwitching || readSwitchingFlag();
   const contextKey = useMemo(() => `${context.estate_id || ""}:${context.home_id || ""}`, [context.estate_id, context.home_id]);
   const ready = Boolean(token && context.estate_id && context.home_id && !loading && !switching);
 
