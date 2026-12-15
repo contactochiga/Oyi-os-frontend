@@ -42,3 +42,10 @@
  .oyi-reference .oyi-shell-rail-start{min-width:0;gap:10px!important}
  .oyi-reference .oyi-mobile-action-cluster{border:0;background:transparent;padding:0}
 }
+
+@media(max-width:1023px){
+ .oyi-shell-desktop-header{display:none}
+ .oyi-physical-workspace:has(.oyi-consumer-shell) .oyi-mobile-physical-header{display:none}
+ .oyi-consumer-shell > .relative.z-10{padding-bottom:calc(150px + var(--sab,0px) + var(--kb,0px))!important}
+ .oyi-mobile-header-actions .oyi-header-unread{top:1px;right:0}
+}
