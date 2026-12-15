@@ -55,7 +55,7 @@ export function MobileHeaderActions(){
  return <div className="oyi-mobile-header-actions">{user&&modules.some(m=>m.key==="messages")?<div className="oyi-mobile-action"><MessagesInboxButton/></div>:null}{user&&modules.some(m=>m.key==="activity")?<Link className="oyi-mobile-action" href="/notifications" aria-label="Notifications and activity"><Bell size={20}/><UnreadBadge count={unread} kind="notifications"/></Link>:null}</div>;
 }
 export function MobileDrawer({open,onClose,onNew,onThread,blocked=false}:{open:boolean;onClose:()=>void;onNew?:()=>void;onThread?:(id:string)=>void;blocked?:boolean}){
- const {user,token}=useAuth();const ctx=useActiveContext();const path=usePathname();const router=useRouter();
+ const {user,token,ready:authReady}=useAuth();const ctx=useActiveContext();const path=usePathname();const router=useRouter();
  const actor=String(user?.id||"");const saved=useMobileShortcuts(actor);
  const modules=mobileModules(user);const shortcuts=modules.filter(m=>m.key==="home").concat(saved.flatMap(key=>modules.filter(m=>m.key===key&&key!=="home")));
  const rest=modules.filter(m=>!shortcuts.some(s=>s.key===m.key));
@@ -64,17 +64,20 @@ export function MobileDrawer({open,onClose,onNew,onThread,blocked=false}:{open:b
  const closeRef=useRef<HTMLButtonElement>(null);
  useEffect(()=>{if(!open)return;setMore(false);closeRef.current?.focus();},[open]);
  useEffect(()=>{if(!open||!scope){setRows([]);setLoading(false);return;}let alive=true;setRows([]);setLoading(true);setError(false);void oyiService.listThreads({surface:"consumer",estate_id:ctx.estate_id,home_id:ctx.home_id,limit:24}).then(result=>{if(!alive||current.current!==scope)return;setRowScope(scope);setRows((result.threads||[]).filter(t=>t.surface==="consumer"&&t.estate_id===ctx.estate_id&&t.home_id===ctx.home_id).sort((a,b)=>Date.parse(b.updated_at||b.created_at||"")-Date.parse(a.updated_at||a.created_at||"")));}).catch(()=>{if(alive&&current.current===scope)setError(true);}).finally(()=>{if(alive&&current.current===scope)setLoading(false);});return()=>{alive=false;};},[open,scope,ctx.estate_id,ctx.home_id]);
- if(!open||!user||typeof document==="undefined")return null;
- const name=String(user.full_name||user.username||user.email||"Resident");
+ if(!open||typeof document==="undefined")return null;
+ const signedIn=Boolean(actor&&token);
+ const name=String(user?.full_name||user?.username||user?.email||"Resident");
  const navigateThread=(id:string)=>{if(blocked||!scope)return;onClose();if(onThread)onThread(id);else router.push("/ai?threadId="+encodeURIComponent(id));};
  const newThread=()=>{if(blocked||!scope)return;onClose();if(onNew)onNew();else router.push("/ai");};
  const link=(m:ReturnType<typeof mobileModules>[number])=><Link key={m.key} href={m.href!} onClick={onClose} aria-current={path===m.href?"page":undefined}><m.Icon size={19}/><span>{m.label}</span></Link>;
  return createPortal(<div className="oyi-mobile-drawer-backdrop" onClick={onClose}><aside role="dialog" aria-modal="true" aria-label="Consumer navigation" className="oyi-mobile-drawer" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Escape")onClose();if(e.key==="Tab"){const items=Array.from(e.currentTarget.querySelectorAll<HTMLElement>("a[href],button:not([disabled]),input,select")).filter(el=>el.getClientRects().length);if(e.shiftKey&&document.activeElement===items[0]){e.preventDefault();items[items.length-1]?.focus();}else if(!e.shiftKey&&document.activeElement===items[items.length-1]){e.preventDefault();items[0]?.focus();}}}}>
  <div className="oyi-mobile-drawer-top"><strong>Oyi</strong><button ref={closeRef} type="button" aria-label="Close navigation" onClick={onClose}><X size={21}/></button></div>
- <div className="oyi-mobile-drawer-scroll"><nav aria-label="Consumer modules">{shortcuts.map(link)}{rest.length?<><button type="button" aria-expanded={more} aria-controls="oyi-mobile-more-modules" onClick={()=>setMore(v=>!v)}><Ellipsis size={19}/><span>More</span><ChevronDown size={16} className={more?"rotate-180":""}/></button><div id="oyi-mobile-more-modules" hidden={!more}>{rest.map(link)}</div></>:null}</nav>
+ {!signedIn ? <div className="oyi-mobile-drawer-scroll oyi-mobile-drawer-guest">
+   {authReady ? <><p>Sign in to see your home, modules, and conversations.</p><Link href="/auth/login?next=%2Fai" onClick={onClose}>Sign in to Oyi</Link></> : <p role="status">Restoring your session…</p>}
+ </div> : <><div className="oyi-mobile-drawer-scroll"><nav aria-label="Consumer modules">{shortcuts.map(link)}{rest.length?<><button type="button" aria-expanded={more} aria-controls="oyi-mobile-more-modules" onClick={()=>setMore(v=>!v)}><Ellipsis size={19}/><span>More</span><ChevronDown size={16} className={more?"rotate-180":""}/></button><div id="oyi-mobile-more-modules" hidden={!more}>{rest.map(link)}</div></>:null}</nav>
  <div className="oyi-mobile-conversation-heading"><h2>Conversations</h2><button type="button" disabled={blocked||!scope} onClick={newThread}><Plus size={16}/>New conversation</button></div>
  <div className="oyi-mobile-recent">{loading?<p>Loading conversations…</p>:error?<p>Conversations unavailable.</p>:rowScope!==scope||!rows.length?<p>No recent conversations.</p>:rows.map(t=><button type="button" key={t.id} disabled={blocked||!scope} onClick={()=>navigateThread(t.id)}>{t.title||"Oyi conversation"}</button>)}</div></div>
- <Link href="/settings" onClick={onClose} className="oyi-mobile-account"><OyiUserAvatar name={name} url={user.avatar_url||user.profile_image_url} className="h-10 w-10"/><span><strong>{name}</strong><small>Settings</small></span><Settings size={19}/></Link></aside></div>,document.body);
+ <Link href="/settings" onClick={onClose} className="oyi-mobile-account"><OyiUserAvatar name={name} url={user?.avatar_url||user?.profile_image_url} className="h-10 w-10"/><span><strong>{name}</strong><small>Settings</small></span><Settings size={19}/></Link></>}</aside></div>,document.body);
 }
 export default function ConsumerMobileHeader({title}:{title:string}){
  const [open,setOpen]=useState(false);const trigger=useRef<HTMLButtonElement>(null);const pathname=usePathname();useEffect(()=>setOpen(false),[pathname]);

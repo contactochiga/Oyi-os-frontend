@@ -23,6 +23,10 @@ export default function ViewportKeyboardFix() {
       // Fallbacks
       const vvHeight = vv?.height ?? window.innerHeight;
       root.style.setProperty("--vvh", `${Math.round(vvHeight)}px`);
+      // iOS can pan the visual viewport when focusing a textarea without
+      // moving the fixed layout viewport. Re-anchor consumers at that offset.
+      const visualTop = vv?.scale === 1 ? Math.max(0, vv.offsetTop) : 0;
+      root.style.setProperty("--oyi-vv-top", `${Math.round(visualTop)}px`);
 
       // Keyboard offset: how much visual viewport shrank from layout viewport
       // This is what makes “fixed bottom” elements float correctly above keyboard.

@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Check, CircleDashed, Clock3, Copy, Menu, Plus, Search, ThumbsUp, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench, LayoutGrid, ShieldCheck, Users, Ellipsis, ChevronUp, AirVent, Fan, Tv, Plug, Lock, Cpu } from "lucide-react";
 
 import useAuth from "@/hooks/useAuth";
@@ -732,7 +733,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const pathname = usePathname();
   const routeSearchParams = useSearchParams();
   const searchParams = useMemo(() => { if (!embedded) return routeSearchParams; const params = new URLSearchParams(); if (selectedDeviceId) params.set("deviceId", selectedDeviceId); else if (embeddedModule === "maintenance" && selectedMaintenanceId) params.set("ticketId", selectedMaintenanceId); else if (embeddedModule === "wallet" && selectedServiceId) params.set("serviceId", selectedServiceId); else if (embeddedModule === "wallet" && selectedTransactionId) params.set("transactionId", selectedTransactionId); else if (embeddedModule === "community" && selectedPostId) params.set("postId", selectedPostId); else if (embeddedModule === "cameras" && selectedCameraId) params.set("cameraId", selectedCameraId); else if (embeddedModule === "visitors" && selectedVisitorId) params.set("visitorId", selectedVisitorId); return params; }, [embedded, selectedDeviceId, selectedVisitorId, selectedCameraId, selectedPostId, selectedTransactionId, selectedServiceId, selectedMaintenanceId, embeddedModule, routeSearchParams]);
-  const { user, token } = useAuth() as any;
+  const { user, token, ready: authReady } = useAuth();
   const voiceAllowed = useSystemPreferences(s => s.owner === String(user?.id || "") && s.status === "ready" && s.preferences?.voice_enabled === true);
   const activeContext = useActiveContext();
   const resumeScope=activeContext.ready&&user?.id&&token?JSON.stringify([user.id,token,activeContext.contextKey]):"";
@@ -754,6 +755,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const [activeConversation, setActiveConversation] = useState<ActiveConversationState>({ threadId: null, status: "blank", source: "new" });
   const [historyOpen, setHistoryOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const mobileNavigationTrigger = useRef<HTMLButtonElement>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [homeSwitchError, setHomeSwitchError] = useState<string | null>(null);
   const [homeSwitchBusy, setHomeSwitchBusy] = useState(false);
@@ -1584,6 +1586,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const navigation = surfaceAdapter.navigation();
   const moduleLink = (key: string) => navigation.find((item) => item.key === key)?.href;
   const desktop = layout === "desktop";
+  const mobileHomeNeedsContext = !desktop && !embedded && !resumeScope;
   const isHomeWelcome = !embedded && ["ai","home"].includes(moduleContext) && !chatMode && !recording && !liveOpen && !restoringThreadId;
   const greetingHour = new Date(suggestionClock).getHours();
   const greetingName = String(user?.full_name || "").trim().split(/\s+/)[0];
@@ -1714,11 +1717,13 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                   );
                 };
 
-  const sharedComposer = (<div className="oyi-latest-dock">{awayFromLatest&&messages.length>0?<button type="button" className="oyi-jump-latest" aria-label="Scroll to latest message" onClick={jumpLatest}><ChevronDown size={19}/></button>:null}<OyiComposer
+  const sharedComposer = (<div className="oyi-latest-dock">{mobileHomeNeedsContext ? <div className="oyi-mobile-session-status" role="status">
+    {!authReady ? "Restoring your session…" : !user?.id || !token ? <Link href="/auth/login?next=%2Fai">Sign in to message Oyi</Link> : activeContext.loading || activeContext.switching ? "Loading your home…" : <Link href="/settings">Connect or select a home in Settings to message Oyi</Link>}
+  </div> : null}{awayFromLatest&&messages.length>0?<button type="button" className="oyi-jump-latest" aria-label="Scroll to latest message" onClick={jumpLatest}><ChevronDown size={19}/></button>:null}<OyiComposer
           controlsLayout="expanded"
           capabilitySlot={<span title="Attachments are not supported in Oyi conversations yet."><button type="button" className="oyi-icon-button" disabled aria-label="Attachments unavailable" aria-describedby="oyi-attachment-help"><Plus size={20} /></button><span id="oyi-attachment-help" className="oyi-visually-hidden">Files and images cannot be attached to Oyi conversations yet. No file will be selected or uploaded.</span></span>}
           value={input} onChange={setInput} onSubmit={(value) => { void handleSend(value); }}
-          turnInFlight={busy} disabled={!interaction.online || Boolean(restoringThreadId) || homeSwitchBusy || homeSwitchBlocked || activeContext.switching}
+          turnInFlight={busy} disabled={mobileHomeNeedsContext || !interaction.online || Boolean(restoringThreadId) || homeSwitchBusy || homeSwitchBlocked || activeContext.switching}
           confirmationPending={Boolean(interaction.action?.awaiting_user) || interaction.canonical?.kind === "confirmation"}
           voiceAvailable={voiceAllowed && voiceAvailable} voiceActive={recording} voiceInterim={transcript} voiceLevels={audioLevels}
           voiceStatusLabel={voiceStarting ? "Allow microphone…" : voiceStopping ? "Finalizing…" : "Recording"}
@@ -1746,7 +1751,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   return (
     <div className="oyi-reference" data-has-conversation={chatMode} data-consumer-desktop={desktop} data-welcome-layout={welcomeLayout}>
       {desktop ? <ConsumerDesktopRail active="Home" collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} toggleLabel="Toggle conversations"/> : null}
-      {!desktop?<MobileDrawer open={sidebarOpen} onClose={closeDrawers} blocked={controlsBusy} onNew={newConversation} onThread={id=>{void restoreThreadById(id,"history");}}/>:null}
+      {!desktop?<MobileDrawer open={sidebarOpen} onClose={() => { closeDrawers(); mobileNavigationTrigger.current?.focus(); }} blocked={controlsBusy} onNew={newConversation} onThread={id=>{void restoreThreadById(id,"history");}}/>:null}
       <OyiShell
         label="Oyi conversation"
         sidebarOpen={desktop&&sidebarOpen}
@@ -1756,7 +1761,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         onDismissHistory={() => setHistoryOpen(false)}
         contextSelector={desktop && surfaceAdapter.context().scopeLabel ? <details className="oyi-home-switcher" onKeyDown={(event) => { if (event.key === "Escape" && !homeSwitchBusy) { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary className="oyi-desktop-home-context" aria-label="Switch home">{surfaceAdapter.context().scopeLabel}<ChevronDown size={14} /></summary><div className="oyi-home-switcher-menu"><h3>Choose your home</h3>{activeContext.loading ? <p>Loading linked homes…</p> : activeContext.available_contexts.length ? activeContext.available_contexts.map((home) => { const selected = home.home_id === activeContext.home_id && home.estate_id === activeContext.estate_id; return <button type="button" key={`${home.estate_id}:${home.home_id}`} disabled={controlsBusy || recording || liveOpen || Boolean(interaction.action?.awaiting_user) || interaction.canonical?.kind === "confirmation" || !interaction.online || selected} onClick={() => void switchConversationHome(home)}><Building2 size={17} /><span><strong>{home.home_name || [home.block, home.unit].filter(Boolean).join(" / ") || "Home"}</strong><small>{home.estate_name || "Estate"}</small></span>{selected ? <Check size={15} /> : null}</button>; }) : <p>No linked homes available.</p>}{homeSwitchBusy ? <p role="status">Switching home…</p> : null}{homeSwitchError ? <p role="alert">{homeSwitchError} <button type="button" onClick={() => window.location.replace("/ai?module=home")}>Reload</button></p> : null}</div></details> : null}
         topRail={!desktop ? <>
-          <button type="button" className="oyi-icon-button" aria-label="Open navigation" aria-expanded={sidebarOpen} onClick={() => {
+          <button ref={mobileNavigationTrigger} type="button" className="oyi-icon-button" aria-label="Open navigation" aria-expanded={sidebarOpen} onClick={() => {
             setHistoryOpen(false);
             setSidebarOpen((value) => !value);
           }}><Menu size={20} /></button>
