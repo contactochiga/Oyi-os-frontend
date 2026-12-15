@@ -274,7 +274,7 @@ export default function MaintenancePage() {
   const sections = [{key:"overview",label:"Overview",Icon:LayoutDashboard},{key:"requests",label:"Requests",Icon:ClipboardList},{key:"history",label:"History",Icon:History}] as const;
   const nav=(mobile=false)=><nav aria-label="Maintenance sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{sections.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setQuery("");setSelectedTicket(null);setAskTarget(null);}} className={mobile?"shrink-0 rounded-full border border-[var(--ois-line-100)] px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-[color:var(--ois-ink-600)]"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
   const matches=(ticket:MaintenanceTicket)=>[ticket.title,ticket.description,ticket.category,ticket.status].join(" ").toLowerCase().includes(query.toLowerCase());
-  async function load() {
+  async function load(silent=false) {
     if(createLock.current)return;
     if (!contextReady || !activeContext.home_id) {
       setTickets([]);
@@ -284,7 +284,7 @@ export default function MaintenancePage() {
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
+    if(!silent)setLoading(true);
     setErr(null);
 
     try {
@@ -294,7 +294,7 @@ export default function MaintenancePage() {
       setTickets(Array.isArray(res) ? res : []);
     } catch (e: any) {
       if (requestId !== requestRef.current) return;
-      setTickets([]);
+      if(!silent)setTickets([]);
       setErr(pickErr(e, "Failed to load maintenance"));
     } finally {
       if (requestId === requestRef.current) setLoading(false);
@@ -374,16 +374,16 @@ export default function MaintenancePage() {
 
   useEffect(()=>{
     if(!contextReady||!activeContext.home_id)return;
-    const refresh=()=>{if(document.visibilityState!=="visible"||createLock.current||reviewLock.current||appointmentLock.current||showNew)return;void load();if(selectedTicket?.id)setDetailRevision(v=>v+1);};
-    const onVisible=()=>{if(document.visibilityState==="visible")refresh()};
+    const gate=createResumeRevalidation(()=>load(true),20_000,()=>document.visibilityState==="visible"&&navigator.onLine!==false&&!createLock.current&&!reviewLock.current&&!appointmentLock.current&&!showNew);
+    const refresh=()=>{void gate.refresh();};
+    const unsubscribe=subscribeConsumerResume(refresh);
     const socket=getSocket();
     let timer:ReturnType<typeof setTimeout>|undefined;
-    const queueRefresh=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>{if(createLock.current||reviewLock.current||appointmentLock.current){queueRefresh();return}refresh()},250)};
+    const queueRefresh=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>{if(createLock.current||reviewLock.current||appointmentLock.current){queueRefresh();return}void gate.refresh(true);if(selectedTicket?.id)setDetailRevision(v=>v+1);},250)};
     const onMaintenance=(payload:any)=>{const estate=payload?.estate_id||payload?.payload?.estate_id;const home=payload?.home_id||payload?.payload?.home_id;if(estate!==activeContext.estate_id||home!==activeContext.home_id)return;queueRefresh()};
     const onNotification=(payload:any)=>{if(payload?.type==="maintenance")onMaintenance(payload)};
     socket?.on("maintenance.updated",onMaintenance);socket?.on("notification:new",onNotification);socket?.on("connect",queueRefresh);
-    window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",onVisible);
-    return()=>{if(timer)clearTimeout(timer);socket?.off("maintenance.updated",onMaintenance);socket?.off("notification:new",onNotification);socket?.off("connect",queueRefresh);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",onVisible)};
+    return()=>{if(timer)clearTimeout(timer);socket?.off("maintenance.updated",onMaintenance);socket?.off("notification:new",onNotification);socket?.off("connect",queueRefresh);gate.dispose();unsubscribe()};
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[contextReady,activeContext.contextKey,activeContext.home_id,selectedTicket?.id,showNew]);
 
