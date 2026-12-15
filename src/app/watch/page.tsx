@@ -1,4 +1,5 @@
 "use client";
+import MobileAccountComposer from "@/app/components/MobileAccountComposer";
 
 import { Bell, Check, Heart, Home, Lock, Mic, Package, Shield, Thermometer, Zap } from "lucide-react";
 import { OyiOrb } from "oyi-interaction";
@@ -130,6 +131,6 @@ export default function OyiWatchPage() {
           </div>
         </section>
       </div>
-    </ConsumerShell></div></PhysicalWorkspaceChrome>
+    </ConsumerShell><MobileAccountComposer workspace="Watch"/></div></PhysicalWorkspaceChrome>
   );
 }
