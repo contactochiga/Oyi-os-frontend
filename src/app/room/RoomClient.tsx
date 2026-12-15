@@ -349,147 +349,150 @@ export default function RoomClient() {
   const subtitle = loading ? "Updating room state…" : `${summary.total} assigned ${summary.total === 1 ? "device" : "devices"}`;
 
   return (
-    <ConsumerShell title={title} subtitle={subtitle} backHref="/spaces" hideStrip>
-      {!roomId ? (
-        <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/70">
-          Missing roomId.
-        </div>
-      ) : null}
-
-      {err ? (
-        <div className="mt-4 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-          {err}
-        </div>
-      ) : null}
-
-      <section className="mt-4 rounded-[22px] border border-white/[0.08] bg-white/[0.025] px-4 py-4 shadow-[0_14px_40px_rgba(0,0,0,0.24)] backdrop-blur-xl">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 text-sm text-white/60 truncate">
-            {loading ? "Syncing room…" : `${summary.online} online${summary.offline ? ` · ${summary.offline} offline` : ""}${summary.anyOn ? ` · ${summary.anyOn} active` : ""}`}
+    <>
+      <ConsumerShell title={title} subtitle={subtitle} backHref="/spaces" hideStrip>
+        {!roomId ? (
+          <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/70">
+            Missing roomId.
           </div>
-          <button
-              type="button"
-              onClick={() => toggleAll(summary.anyOn === 0)}
-              disabled={busyId === "room-all" || loading || compatibleCount === 0}
-              aria-label={summary.anyOn > 0 ? `Turn off ${title}` : `Turn on ${title}`}
-              aria-pressed={summary.anyOn > 0}
-              className="flex min-w-[84px] shrink-0 items-center justify-end gap-2 disabled:opacity-35"
-            >
-              <span className={`text-[11px] font-medium tracking-wide ${summary.anyOn > 0 ? "text-sky-200" : "text-white/45"}`}>
-                {summary.anyOn > 0 ? "ON" : "OFF"}
-              </span>
-              <span
-                className={`relative h-8 w-14 overflow-hidden rounded-full border transition ${
-                  summary.anyOn > 0 ? "border-sky-300/40 bg-sky-400/30" : "border-white/12 bg-white/[0.06]"
-                }`}
+        ) : null}
+
+        {err ? (
+          <div className="mt-4 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+            {err}
+          </div>
+        ) : null}
+
+        <section className="mt-4 rounded-[22px] border border-white/[0.08] bg-white/[0.025] px-4 py-4 shadow-[0_14px_40px_rgba(0,0,0,0.24)] backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 text-sm text-white/60 truncate">
+              {loading ? "Syncing room…" : `${summary.online} online${summary.offline ? ` · ${summary.offline} offline` : ""}${summary.anyOn ? ` · ${summary.anyOn} active` : ""}`}
+            </div>
+            <button
+                type="button"
+                onClick={() => toggleAll(summary.anyOn === 0)}
+                disabled={busyId === "room-all" || loading || compatibleCount === 0}
+                aria-label={summary.anyOn > 0 ? `Turn off ${title}` : `Turn on ${title}`}
+                aria-pressed={summary.anyOn > 0}
+                className="flex min-w-[84px] shrink-0 items-center justify-end gap-2 disabled:opacity-35"
               >
+                <span className={`text-[11px] font-medium tracking-wide ${summary.anyOn > 0 ? "text-sky-200" : "text-white/45"}`}>
+                  {summary.anyOn > 0 ? "ON" : "OFF"}
+                </span>
                 <span
-                  className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${
-                    summary.anyOn > 0 ? "translate-x-6" : "translate-x-0"
+                  className={`relative h-8 w-14 overflow-hidden rounded-full border transition ${
+                    summary.anyOn > 0 ? "border-sky-300/40 bg-sky-400/30" : "border-white/12 bg-white/[0.06]"
                   }`}
-                />
-              </span>
-            </button>
-        </div>
-        <button onClick={loadRoom} disabled={loading} className="mt-2 rounded-md border border-white/10 px-2.5 py-1.5 text-xs text-white/72 hover:bg-white/[0.06] disabled:opacity-50" type="button">Refresh</button>
-      </section>
-
-      {!loading && devices.length === 0 ? (
-        <div className="mt-4 rounded-xl border border-dashed border-white/12 px-4 py-5 text-sm text-white/60">
-          No devices in this room yet.
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              className="rounded-md px-3 py-2 text-sm bg-white text-black hover:opacity-90 transition"
-              onClick={() => router.push("/devices")}
-            >
-              Add devices
-            </button>
-            <button
-              type="button"
-              className="rounded-md px-3 py-2 text-sm bg-white/10 text-white hover:bg-white/15 border border-white/10 transition"
-              onClick={() => router.push("/spaces")}
-            >
-              Back to spaces
-            </button>
+                >
+                  <span
+                    className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${
+                      summary.anyOn > 0 ? "translate-x-6" : "translate-x-0"
+                    }`}
+                  />
+                </span>
+              </button>
           </div>
-        </div>
-      ) : null}
+          <button onClick={loadRoom} disabled={loading} className="mt-2 rounded-md border border-white/10 px-2.5 py-1.5 text-xs text-white/72 hover:bg-white/[0.06] disabled:opacity-50" type="button">Refresh</button>
+        </section>
 
-      {devices.length > 0 ? (
-        <section className="mt-4"><h2 className="mb-2 text-sm font-medium text-white">Devices</h2><div className="divide-y divide-white/[0.07] rounded-xl border border-white/[0.08] bg-white/[0.025]">
-          {devices.map((d) => {
-            const id = pickId(d);
-            const sid = id ? String(id) : "";
-            const runtime = runtimeMap[sid] || null;
-            const name = pickName(d);
-            const online = isOnline(d, runtime);
-            const Icon = getDeviceIcon(runtime ? { ...d, ...runtime } : d);
-
-            const cachedState = sid ? stateMap[sid] : {};
-            const gangCount = guessGangCount(d, cachedState, runtime);
-            const controllable = canPowerControl(d, runtime, cachedState);
-
-            const isBusy = busyId === sid || busyId === "room-all";
-
-            const ringValues =
-              Object.keys(cachedState || {}).length > 0
-                ? readGangValues(gangCount, cachedState)
-                : gangCount === 1
-                ? [onMap[sid] ?? null]
-                : Array.from({ length: gangCount }, () => null);
-
-            const openDevice = () => sid && openCanonicalDevice(router, sid);
-
-            return (
-              <div
-                key={String(id || name)}
-                role="button"
-                tabIndex={0}
-                onClick={openDevice}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    openDevice();
-                  }
-                }}
-                onMouseEnter={() => warmState(d)}
-                onFocus={() => warmState(d)}
-                className="flex w-full cursor-pointer items-start justify-between gap-4 px-3 py-3 text-left transition hover:bg-white/[0.04]"
+        {!loading && devices.length === 0 ? (
+          <div className="mt-4 rounded-xl border border-dashed border-white/12 px-4 py-5 text-sm text-white/60">
+            No devices in this room yet.
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                className="rounded-md px-3 py-2 text-sm bg-white text-black hover:opacity-90 transition"
+                onClick={() => router.push("/devices")}
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border `}><Icon className="h-4.5 w-4.5" /></span>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-white">{name}</div>
-                      <div className="mt-0.5 text-[11px] text-white/35">{online === false ? "Offline" : "Ready"}</div>
+                Add devices
+              </button>
+              <button
+                type="button"
+                className="rounded-md px-3 py-2 text-sm bg-white/10 text-white hover:bg-white/15 border border-white/10 transition"
+                onClick={() => router.push("/spaces")}
+              >
+                Back to spaces
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {devices.length > 0 ? (
+          <section className="mt-4"><h2 className="mb-2 text-sm font-medium text-white">Devices</h2><div className="divide-y divide-white/[0.07] rounded-xl border border-white/[0.08] bg-white/[0.025]">
+            {devices.map((d) => {
+              const id = pickId(d);
+              const sid = id ? String(id) : "";
+              const runtime = runtimeMap[sid] || null;
+              const name = pickName(d);
+              const online = isOnline(d, runtime);
+              const Icon = getDeviceIcon(runtime ? { ...d, ...runtime } : d);
+
+              const cachedState = sid ? stateMap[sid] : {};
+              const gangCount = guessGangCount(d, cachedState, runtime);
+              const controllable = canPowerControl(d, runtime, cachedState);
+
+              const isBusy = busyId === sid || busyId === "room-all";
+
+              const ringValues =
+                Object.keys(cachedState || {}).length > 0
+                  ? readGangValues(gangCount, cachedState)
+                  : gangCount === 1
+                  ? [onMap[sid] ?? null]
+                  : Array.from({ length: gangCount }, () => null);
+
+              const openDevice = () => sid && openCanonicalDevice(router, sid);
+
+              return (
+                <div
+                  key={String(id || name)}
+                  role="button"
+                  tabIndex={0}
+                  onClick={openDevice}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      openDevice();
+                    }
+                  }}
+                  onMouseEnter={() => warmState(d)}
+                  onFocus={() => warmState(d)}
+                  className="flex w-full cursor-pointer items-start justify-between gap-4 px-3 py-3 text-left transition hover:bg-white/[0.04]"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border `}><Icon className="h-4.5 w-4.5" /></span>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium text-white">{name}</div>
+                        <div className="mt-0.5 text-[11px] text-white/35">{online === false ? "Offline" : "Ready"}</div>
+                      </div>
                     </div>
+
+                    <div className="mt-1 text-xs text-white/40">{online === false ? "Offline" : online === true ? "Online" : "Status unknown"}{gangCount > 1 ? ` · ${gangCount} controls` : ""}</div>
                   </div>
 
-                  <div className="mt-1 text-xs text-white/40">{online === false ? "Offline" : online === true ? "Online" : "Status unknown"}{gangCount > 1 ? ` · ${gangCount} controls` : ""}</div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {controllable ? (
+                      <span onClick={(event) => event.stopPropagation()}>
+                        <GangRingSwitch
+                          gangCount={gangCount}
+                          online={online}
+                          values={ringValues}
+                          busy={isBusy}
+                          onToggleGang={(gangIndex, next) => toggleGang(d, gangIndex, next)}
+                          size={64}
+                        />
+                      </span>
+                    ) : null}
+                    <ChevronRight className="h-4 w-4 text-white/32" />
+                  </div>
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  {controllable ? (
-                    <span onClick={(event) => event.stopPropagation()}>
-                      <GangRingSwitch
-                        gangCount={gangCount}
-                        online={online}
-                        values={ringValues}
-                        busy={isBusy}
-                        onToggleGang={(gangIndex, next) => toggleGang(d, gangIndex, next)}
-                        size={64}
-                      />
-                    </span>
-                  ) : null}
-                  <ChevronRight className="h-4 w-4 text-white/32" />
-                </div>
-              </div>
-            );
-          })}
-        </div></section>
-      ) : null}
-      {room ? <div className="mt-4"><ContextualOyiButton label={`Ask about ${title}`} /></div> : null}
-    </ConsumerShell><MobileAccountComposer workspace="Spaces"/>
+              );
+            })}
+          </div></section>
+        ) : null}
+        {room ? <div className="mt-4"><ContextualOyiButton label={`Ask about ${title}`} /></div> : null}
+      </ConsumerShell>
+      <MobileAccountComposer workspace="Spaces" />
+    </>
   );
 }
