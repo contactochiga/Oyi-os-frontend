@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Check, CircleDashed, Clock3, Copy, MessagesSquare, Menu, Plus, Search, ThumbsUp, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench, LayoutGrid, ShieldCheck, Users, Ellipsis, ChevronUp, AirVent, Fan, Tv, Plug, Lock, Cpu } from "lucide-react";
+import { Check, CircleDashed, Clock3, Copy, Menu, Plus, Search, ThumbsUp, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench, LayoutGrid, ShieldCheck, Users, Ellipsis, ChevronUp, AirVent, Fan, Tv, Plug, Lock, Cpu } from "lucide-react";
 
 import useAuth from "@/hooks/useAuth";
 import {MobileDrawer,MobileHeaderActions} from "./ConsumerMobileNavigation";
@@ -1583,15 +1583,6 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   }], { activeThreadId: canonicalActiveThreadId || conversationId, source: conversation.backendThreadId ? "backend" : "local" }));
   const navigation = surfaceAdapter.navigation();
   const moduleLink = (key: string) => navigation.find((item) => item.key === key)?.href;
-  const mobilePrimary = [
-    {label:"Home",href:moduleLink("intelligence") || moduleLink("home"),Icon:Home},
-    {label:"Devices",href:moduleLink("devices") || moduleLink("rooms"),Icon:LayoutGrid},
-    {label:"Access",href:moduleLink("security") || (moduleLink("visitors") ? "/security?section=visitors" : undefined),Icon:ShieldCheck},
-    {label:"Community",href:moduleLink("community"),Icon:Users},
-    {label:"Wallet",href:moduleLink("wallet"),Icon:Wallet},
-    {label:"Maintenance",href:moduleLink("maintenance"),Icon:Wrench},
-  ];
-  const mobileMore = consumerMoreModules(moduleLink);
   const desktop = layout === "desktop";
   const isHomeWelcome = !embedded && ["ai","home"].includes(moduleContext) && !chatMode && !recording && !liveOpen && !restoringThreadId;
   const greetingHour = new Date(suggestionClock).getHours();
