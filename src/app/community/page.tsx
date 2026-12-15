@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import OyiUserAvatar from "@/app/components/OyiUserAvatar";
 import {
   Bell,
@@ -226,7 +226,9 @@ export default function CommunityPage() {
   const lifetime=useRef({key:authorityKey,generation:0});
   if(lifetime.current.key!==authorityKey)lifetime.current={key:authorityKey,generation:lifetime.current.generation+1};
   const generation=lifetime.current.generation;
-  const isCurrent=(expected:number)=>Boolean(lifetime.current.key&&lifetime.current.generation===expected);
+  const mounted=useRef(true);
+  useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+  const isCurrent=(expected:number)=>Boolean(mounted.current&&lifetime.current.key&&lifetime.current.generation===expected);
 
   const [tab, setTab] = useState<TabKey>("all");
   const scopeRef=useRef(scopeKey);
@@ -263,7 +265,8 @@ export default function CommunityPage() {
   }
 
   async function load(silent = false) {
-    if (!contextReady || !estateId) {
+    if (!isCurrent(generation)||!contextReady || !estateId) {
+      if(contextReady)return;
       setItems([]);
       setLoading(activeContext.loading || activeContext.switching);
       return;
@@ -288,13 +291,13 @@ export default function CommunityPage() {
     }
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     loadRequestRef.current += 1;
     setItems([]);
     setComments({});
     setOpenPost(null);
     setDraft("");setAttachments([]);setUploadFailed(false);setCommentDrafts({});setLiveComposerOpen(false);setBusyPost({});
-    setErr(null);
+    setErr(accessLost?"Community access is no longer available.":null);
     setPosting(false);setUploading(false);setTab("all");setLocalReadIds(new Set());
     if(imageInputRef.current)imageInputRef.current.value="";
     if(videoInputRef.current)videoInputRef.current.value="";
@@ -325,7 +328,7 @@ export default function CommunityPage() {
       const expectedScope = scopeRef.current;
       const expected=generation;
       if (postId) void communityService.listComments(postId).then(rows => {
-        if (!cancelled && scopeRef.current === expectedScope && openPostRef.current === postId) setComments(prev => ({ ...prev, [postId]: rows }));
+        if (!cancelled && isCurrent(expected) && scopeRef.current === expectedScope && openPostRef.current === postId) setComments(prev => ({ ...prev, [postId]: rows }));
       }).catch(() => {});
     };
     const timer = window.setInterval(refresh, 20000);
@@ -364,7 +367,7 @@ export default function CommunityPage() {
   }, [decorated.length]);
 
   async function pickMedia(kind: "image" | "video", files: FileList | null) {
-    if (!files?.length || !canPost) return;
+    if (!files?.length || !canPost || !isCurrent(generation)) return;
     const expectedScope=scopeKey;
     const expected=generation;
     setUploading(true);
@@ -388,7 +391,7 @@ export default function CommunityPage() {
   }
 
   async function createPost() {
-    if(!canPost||posting||uploading||uploadFailed||!contextReady)return;
+    if(!canPost||posting||uploading||uploadFailed||!contextReady||!isCurrent(generation))return;
     const expectedScope=scopeKey;
     const expected=generation;
     const content = draft.trim();
