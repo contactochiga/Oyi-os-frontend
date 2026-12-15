@@ -1,4 +1,5 @@
 "use client";
+import MobileAccountComposer from "@/app/components/MobileAccountComposer";
 import { formatTemperature, formatTemperatureLabel } from "@/lib/temperaturePresentation";
 import { useTemperatureUnit } from "@/hooks/useTemperatureUnit";
 
@@ -1550,6 +1551,7 @@ export default function DeviceClient() {
         {stateOpen ? <DetailsModal title={stateTitle} meta={stateMeta} loading={stateLoading} onClose={() => setStateOpen(false)} /> : null}
         <div className="oyi-physical-legacy-nav"><BottomNav /></div>
       </main>
+      <MobileAccountComposer workspace="Devices"/>
       </PhysicalWorkspaceChrome>
     </LayoutWrapper>
   );
