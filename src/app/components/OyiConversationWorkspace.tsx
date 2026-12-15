@@ -731,9 +731,12 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const pathname = usePathname();
   const routeSearchParams = useSearchParams();
   const searchParams = useMemo(() => { if (!embedded) return routeSearchParams; const params = new URLSearchParams(); if (selectedDeviceId) params.set("deviceId", selectedDeviceId); else if (embeddedModule === "maintenance" && selectedMaintenanceId) params.set("ticketId", selectedMaintenanceId); else if (embeddedModule === "wallet" && selectedServiceId) params.set("serviceId", selectedServiceId); else if (embeddedModule === "wallet" && selectedTransactionId) params.set("transactionId", selectedTransactionId); else if (embeddedModule === "community" && selectedPostId) params.set("postId", selectedPostId); else if (embeddedModule === "cameras" && selectedCameraId) params.set("cameraId", selectedCameraId); else if (embeddedModule === "visitors" && selectedVisitorId) params.set("visitorId", selectedVisitorId); return params; }, [embedded, selectedDeviceId, selectedVisitorId, selectedCameraId, selectedPostId, selectedTransactionId, selectedServiceId, selectedMaintenanceId, embeddedModule, routeSearchParams]);
-  const { user } = useAuth() as any;
+  const { user, token } = useAuth() as any;
   const voiceAllowed = useSystemPreferences(s => s.owner === String(user?.id || "") && s.status === "ready" && s.preferences?.voice_enabled === true);
   const activeContext = useActiveContext();
+  const resumeScope=activeContext.ready&&user?.id&&token?JSON.stringify([user.id,token,activeContext.contextKey]):"";
+  const scopeEpoch=useRef({key:resumeScope,id:0});
+  if(scopeEpoch.current.key!==resumeScope)scopeEpoch.current={key:resumeScope,id:scopeEpoch.current.id+1};
   const notificationScope = contextScopeKey({ userId: user?.id || null, estateId: activeContext.estate_id, homeId: activeContext.home_id });
   const unreadNotifications = useNotificationStore((state) => state.scopeKey === notificationScope ? state.unreadCount : 0);
   const scopedNotifications=useNotificationStore(state=>state.scopeKey===notificationScope?state.items:null);
@@ -994,9 +997,9 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     async function loadConversations() {
       setHistoryLoading(true);
       setHistoryError(null);
-      const localFallback = loadJson<Conversation[]>(CONVERSATIONS_KEY, []);
-      if (!(user as any)?.id) {
-        setConversations(localFallback);
+      const localFallback:Conversation[] = user?.id ? [] : loadJson<Conversation[]>(CONVERSATIONS_KEY, []);
+      if (!(user as any)?.id || !resumeScope) {
+        setConversations([]);
         setHistoryLoading(false);
         return;
       }
@@ -1033,7 +1036,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     }
     void loadConversations();
     return () => { cancelled = true; };
-  }, [user, context.estate_id, context.home_id, historyReload]);
+  }, [resumeScope, context.estate_id, context.home_id, historyReload]);
 
   useEffect(() => {
     if (embedded || typeof window === "undefined") return;
@@ -1149,7 +1152,9 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
 
   async function handleSend(text?: string, options?: { usageLabel?: string; fromVoice?: boolean; preserveDraft?: boolean; workflowOverride?: OyiActiveWorkflow | null; threadIdOverride?: string | null; displayLabel?: string }) {
     const command = (text ?? input).trim();
-    if (!command || busy || turnSendingRef.current || (embedded && (!user?.id || !activeContext.ready || activeContext.switching || !activeContext.home_id || !activeContext.estate_id))) return;
+    const epoch=scopeEpoch.current.id;
+    const current=()=>scopeEpoch.current.id===epoch&&Boolean(scopeEpoch.current.key);
+    if (!current() || !command || busy || turnSendingRef.current || (embedded && (!user?.id || !activeContext.ready || activeContext.switching || !activeContext.home_id || !activeContext.estate_id))) return;
     followLatestRef.current=true;
     turnSendingRef.current = true;
     if(embedded)setConversationExpanded(true);
@@ -1182,9 +1187,11 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         active_workflow: workflowForTurn || undefined,
         conversation_context: conversationContext,
       }, (event) => {
+        if(!current())return;
         dispatchInteraction({ type: "turn.stage", turnId, stage: event.stage, sequence: event.sequence });
         setMessages(current => current.map(item => item.id === pendingId && item.pending ? { ...item, content: canonicalProgressLabel(event.stage) } : item));
       });
+      if(!current())return;
       const nextThreadId = resp.thread_id || turnThreadId || null;
       const responseWorkflow = workflowFromChatResponse(resp);
       const nextActiveWorkflow = responseWorkflow && !isTerminalOyiWorkflowStatus(responseWorkflow.status)
@@ -1213,7 +1220,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       persistConversation(nextMessages, nextThreadId || undefined, nextActiveWorkflow);
       if (navigationRoute && !resp.approvalRequired && !resp.requiresConfirmation) {
         window.setTimeout(() => {
-          if (!cancelledNavigationRef.current.has(pendingId)) router.push(navigationRoute);
+          if (current()&&!cancelledNavigationRef.current.has(pendingId)) router.push(navigationRoute);
         }, 1400);
       }
       let speaking = false;
@@ -1225,15 +1232,16 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       if (!speaking) dispatchInteraction({ type: "turn.presented", turnId });
       return content;
     } catch {
+      if(!current())return;
       dispatchInteraction({ type: "turn.failed", turnId, reason: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "network" });
       const nextMessages = baseMessages.map((item) => item.id === pendingId ? { ...item, pending: false, state: "failed" as const, content: "I couldn’t confirm the outcome of this request. Check the conversation or relevant service before retrying." } : item);
       setMessages(nextMessages);
       persistConversation(nextMessages);
       if (options?.fromVoice) setVoiceStatus("Failed");
     } finally {
-      turnSendingRef.current = false;
+      if(current()){turnSendingRef.current = false;
       setBusy(false);
-      if (options?.fromVoice) window.setTimeout(() => setVoiceMode("idle"), 900);
+      if (options?.fromVoice) window.setTimeout(() => {if(current())setVoiceMode("idle");}, 900);}
     }
   }
 
@@ -1537,6 +1545,16 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     clearPersistedActiveIntelligenceContext();
     setThreadRoute(null);
   }
+
+  const lastVerifiedScope=useRef("");
+  useEffect(()=>{
+    if(lastVerifiedScope.current && lastVerifiedScope.current!==resumeScope){
+      startNewConversation();
+      turnSendingRef.current=false;setBusy(false);setConversations([]);
+      routeThreadRestoreRef.current=null;
+    }
+    lastVerifiedScope.current=resumeScope;
+  },[resumeScope]);
 
   useEffect(() => {
     if (embedded) return;
