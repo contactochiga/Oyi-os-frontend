@@ -286,7 +286,7 @@ export default function WalletPage() {
   }
 
 
-  const nav=(mobile=false)=><nav aria-label="Wallet sections" className={mobile?"flex gap-2 overflow-x-auto lg:hidden":undefined}>{SECTIONS.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setAskTarget(null);setSelectedServiceId(null);setSelectedPayment(null);setSelectedLedger(null);setQuery("");}} className={mobile?"shrink-0 rounded-full border border-[var(--ois-line-100)] px-3 py-2 text-xs "+(view===key?"bg-sky-900/50 text-sky-200":"text-[color:var(--ois-ink-600)]"):"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
+  const nav=(mobile=false)=><nav aria-label="Wallet sections" className={mobile?"oyi-mobile-module-tabs lg:hidden":undefined}>{SECTIONS.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setAskTarget(null);setSelectedServiceId(null);setSelectedPayment(null);setSelectedLedger(null);setQuery("");}} className={mobile?"oyi-mobile-module-tab":"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
   const sectionClass="rounded-[24px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-4";
   return (
     <PhysicalWorkspaceChrome view="Wallet" switchDisabled={funding||Boolean(amount)||Boolean(checkingReference)} sidebar={nav()}>

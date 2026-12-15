@@ -1,4 +1,5 @@
 "use client";
+import MobileAccountComposer from "@/app/components/MobileAccountComposer";
 import { formatTemperature, formatTemperatureLabel } from "@/lib/temperaturePresentation";
 import { useTemperatureUnit } from "@/hooks/useTemperatureUnit";
 
@@ -531,6 +532,7 @@ export default function RoomsClient() {
           />
         ) : null}
       </main>
+      <MobileAccountComposer workspace="Spaces"/>
       </PhysicalWorkspaceChrome>
     </LayoutWrapper>
   );

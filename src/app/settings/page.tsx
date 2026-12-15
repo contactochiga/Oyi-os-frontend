@@ -25,6 +25,7 @@ import NotificationPreferences from "./NotificationPreferences";
 import HomeMembersWorkspace from "@/app/components/HomeMembersWorkspace";
 import SettingsSidebar from "./SettingsSidebar";
 import AccountConversation from "@/app/components/AccountConversation";
+import {MobileShortcutSettings} from "@/app/components/ConsumerMobileNavigation";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import useAuth from "@/hooks/useAuth";
@@ -412,6 +413,7 @@ export default function ProfilePage() {
             {panel === "notifications" ? (ready && user?.id ? <NotificationPreferences key={String(user.id)}/> : <p className="text-sm text-[color:var(--ois-ink-550)]">Sign in to manage notification preferences.</p>) : null}
             {panel === "preferences" ? (
               <>
+                <MobileShortcutSettings/>
                 <p className="text-xs text-[color:var(--ois-ink-500)]">Language remains informational until its runtime integration is complete. Measurement units currently apply to proximity distance.</p>
                 <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><span><span className="block text-xs uppercase tracking-widest text-[color:var(--ois-ink-500)]">Appearance</span><span className="text-xs text-[color:var(--ois-ink-500)]">Follows your account · System default follows your device</span></span><select aria-label="Appearance" disabled={!preferenceReady || system.saving || !system.preferences?.appearance} value={preferenceReady ? system.preferences?.appearance || "" : ""} onChange={e=>{const v=e.target.value;if(v==="dark"||v==="light"||v==="system")void system.updateAppearance(preferenceOwner,v);}} className="rounded-lg border border-[var(--ois-line-150)] bg-[var(--ois-settings-control)] px-3 py-2 text-sm text-[color:var(--ois-workspace-text)] disabled:opacity-40"><option value="" disabled>Unavailable</option><option value="dark">Dark</option><option value="light">Light</option><option value="system">System default</option></select></label>
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ois-line-100)] p-3"><div><p className="font-medium">Oyi voice input</p><p className="text-xs text-[color:var(--ois-ink-500)]">Recording and Live Voice</p></div><button type="button" role="switch" aria-checked={preferenceReady && system.preferences?.voice_enabled === true} disabled={!preferenceReady || system.saving} onClick={()=>void system.updateVoice(preferenceOwner,!system.preferences?.voice_enabled)} className="rounded-full border border-[var(--ois-line-150)] px-3 py-2 text-xs disabled:opacity-40">{system.saving?"Saving…":preferenceReady?(system.preferences?.voice_enabled?"On":"Off"):"Unavailable"}</button></div>
@@ -461,7 +463,7 @@ export default function ProfilePage() {
               </div>
             </section>
 
-            <div className="mt-4 rounded-xl border border-[var(--ois-line-100)] p-3 text-sm">Active home: {currentHome}</div>
+            <div className="mt-4 rounded-xl border border-[var(--ois-line-100)] p-3 text-sm">Active home: {currentHome}<div className="oyi-mobile-only mt-2"><label>Switch home<select aria-label="Switch home in Settings" value={active.home_id||""} disabled={!active.ready||active.switching||Boolean(editOpen||editBusy||avatarBusy||deleteOpen||deleteBusy||accessBusy)} onChange={async e=>{const home=active.available_contexts.find(h=>h.home_id===e.target.value);if(!home)return;const result=await active.selectContext(home,{requireBackendConfirmation:true});if(result.ok)window.location.replace("/settings");else window.alert("Home switch could not be verified. Reload Settings before continuing.");}} className="block w-full rounded-lg border border-[var(--ois-line-100)] bg-[var(--ois-settings-control)] p-2"><option value="" disabled>Select home</option>{active.available_contexts.map(h=><option key={h.estate_id+":"+h.home_id} value={h.home_id}>{h.home_name||h.unit||"Home"} · {h.estate_name||"Estate"}</option>)}</select></label></div></div>
 
             <section className="mt-4 overflow-hidden rounded-[24px] border border-[var(--ois-line-70)] bg-[linear-gradient(145deg,rgba(255,255,255,0.042),rgba(255,255,255,0.012))] p-3 shadow-[0_14px_48px_rgba(0,0,0,0.29)] backdrop-blur-2xl lg:grid lg:grid-cols-2 lg:gap-x-4">
               {menu.map((item, index) => {

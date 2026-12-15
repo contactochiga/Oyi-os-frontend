@@ -55,7 +55,11 @@ for(const [role,fg,bg] of lightPalette){assert.ok(devicePaletteSource.includes("
 const sharedMore=fs.readFileSync("src/app/components/ConsumerMoreMenu.tsx","utf8");
 assert.ok(sharedMore.includes("createPortal"));assert.ok(sharedMore.includes('Icon:Zap'));assert.ok(sharedMore.includes('Icon:Watch'));
 assert.ok(fs.readFileSync("src/app/components/ConsumerDesktopRail.tsx","utf8").includes("<ConsumerMoreMenu"));
-assert.ok(fs.readFileSync("src/app/components/OyiConversationWorkspace.tsx","utf8").includes("consumerMoreModules(moduleLink)"));
+const workspace=fs.readFileSync("src/app/components/OyiConversationWorkspace.tsx","utf8");
+const mobileNavigation=fs.readFileSync("src/app/components/ConsumerMobileNavigation.tsx","utf8");
+assert.ok(workspace.includes("<ConsumerDesktopRail") && workspace.includes("<MobileDrawer"),"Home uses the shared desktop rail and mobile drawer");
+assert.ok(mobileNavigation.includes('aria-controls="oyi-mobile-more-modules"') && mobileNavigation.includes('id="oyi-mobile-more-modules" hidden={!more}') && mobileNavigation.includes("rest.map(link)"),"Mobile More exposes the remaining modules inside the shared drawer");
+assert.ok(workspace.includes("<MobileHeaderActions") && mobileNavigation.includes("<UnreadBadge"),"The shared mobile header preserves notification badges");
 
 const unreadBadge=fs.readFileSync("src/app/components/UnreadBadge.tsx","utf8");
 assert.ok(unreadBadge.includes('count>99?"99+":count'));assert.ok(unreadBadge.includes('count<=0'));

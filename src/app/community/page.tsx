@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import OyiUserAvatar from "@/app/components/OyiUserAvatar";
 import {
   Bell,
@@ -31,6 +31,7 @@ import CommunityCard from "@/app/components/community/CommunityCard";
 import LiveBroadcastComposer from "@/app/components/community/LiveBroadcastComposer";
 import LiveSessionPlayer from "@/app/components/community/LiveSessionPlayer";
 import useAuth from "@/hooks/useAuth";
+import {createResumeRevalidation,subscribeConsumerResume} from "@/lib/resumeRevalidation";
 import useActiveContext from "@/hooks/useActiveContext";
 import { communityService, type CommunityComment, type CommunityPost } from "@/services/communityService";
 import { useNotificationStore } from "@/store/useNotificationStore";
@@ -210,15 +211,25 @@ async function toDataUrl(file: File) {
 }
 
 export default function CommunityPage() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const activeContext = useActiveContext();
   const { estate, home } = activeContext;
   const notificationItems = useNotificationStore((state) => state.items);
   const markBucketViewed = useNotificationStore((state) => state.markBucketViewed);
   const markNotificationsRead = useNotificationStore((state) => state.markNotificationsRead);
   const estateId = useMemo(() => String(activeContext.estate_id || ""), [activeContext.estate_id]);
-  const contextReady = Boolean(user?.id && activeContext.ready && !activeContext.switching && estateId);
+  const [accessLost,setAccessLost]=useState(false);
+  const contextReady = Boolean(!accessLost && token && user?.id && activeContext.ready && !activeContext.switching && estateId);
   const scopeKey=JSON.stringify([user?.id,estateId,activeContext.home_id,activeContext.contextKey]);
+  const canPost = contextReady && canUseCommunityWrite(user);
+  const canBroadcast = contextReady && canUseCommunityBroadcast(user);
+  const authorityKey=contextReady?JSON.stringify([scopeKey,token,canPost,canBroadcast]):"";
+  const lifetime=useRef({key:authorityKey,generation:0});
+  if(lifetime.current.key!==authorityKey)lifetime.current={key:authorityKey,generation:lifetime.current.generation+1};
+  const generation=lifetime.current.generation;
+  const mounted=useRef(true);
+  useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+  const isCurrent=(expected:number)=>Boolean(mounted.current&&lifetime.current.key&&lifetime.current.generation===expected);
 
   const [tab, setTab] = useState<TabKey>("all");
   const scopeRef=useRef(scopeKey);
@@ -243,8 +254,6 @@ export default function CommunityPage() {
   const videoInputRef = useRef<HTMLInputElement>(null);
   const loadRequestRef = useRef(0);
 
-  const canPost = contextReady && canUseCommunityWrite(user);
-  const canBroadcast = contextReady && canUseCommunityBroadcast(user);
   const readStorageKey = useMemo(() => `oyi:community:read:${String((user as any)?.id || "user")}:${estateId || "estate"}:${String(activeContext.home_id || "home")}`, [user, estateId, activeContext.home_id]);
   const latestInsights = useRuntimeIntelligenceStore((state) => state.latestInsights);
   const unread = useMemo(() => notificationItems.filter((item: any) => {
@@ -257,37 +266,46 @@ export default function CommunityPage() {
   }
 
   async function load(silent = false) {
-    if (!contextReady || !estateId) {
+    if (!isCurrent(generation)||!contextReady || !estateId) {
+      if(contextReady)return;
       setItems([]);
       setLoading(activeContext.loading || activeContext.switching);
       return;
     }
+    const expected=generation;
     const requestId = ++loadRequestRef.current;
     if (!silent) setLoading(true);
     setErr(null);
     try {
       const rows = await communityService.listByEstate(estateId);
-      if (requestId !== loadRequestRef.current) return;
+      if (!isCurrent(expected)||requestId !== loadRequestRef.current) return;
       setItems(Array.isArray(rows) ? applyLocalReadState(rows.filter(row=>String(row.estate_id||"")===estateId)) : []);
     } catch (error: any) {
-      if (requestId !== loadRequestRef.current) return;
+      if (!isCurrent(expected)||requestId !== loadRequestRef.current) return;
       setErr(error?.message || "Failed to load community updates");
-      setItems([]);
+      if ([401,403].includes(Number(error?.status))) {
+        lifetime.current={key:"",generation:lifetime.current.generation+1};
+        setAccessLost(true);
+      } else if (!silent) setItems([]);
     } finally {
-      if (requestId === loadRequestRef.current) setLoading(false);
+      if (isCurrent(expected)&&requestId === loadRequestRef.current) setLoading(false);
     }
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     loadRequestRef.current += 1;
     setItems([]);
     setComments({});
     setOpenPost(null);
     setDraft("");setAttachments([]);setUploadFailed(false);setCommentDrafts({});setLiveComposerOpen(false);setBusyPost({});
-    setErr(null);
-  }, [scopeKey,contextReady]);
+    setErr(accessLost?"Community access is no longer available.":null);
+    setPosting(false);setUploading(false);setTab("all");setLocalReadIds(new Set());
+    if(imageInputRef.current)imageInputRef.current.value="";
+    if(videoInputRef.current)videoInputRef.current.value="";
+  }, [generation]);
+  useEffect(()=>{setAccessLost(false);},[scopeKey,token]);
 
-  useEffect(() => { void load(); }, [contextReady, activeContext.contextKey]);
+  useEffect(() => { void load(); }, [contextReady, generation]);
   useEffect(() => { markBucketViewed("community"); }, [markBucketViewed]);
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -304,27 +322,29 @@ export default function CommunityPage() {
   useEffect(() => {
     if (!contextReady || !estateId) return;
     let cancelled = false;
-    const refresh = () => {
-      if (cancelled || document.visibilityState !== "visible") return;
-      void load(true);
+    const gate=createResumeRevalidation(async () => {
+      if (cancelled || !isCurrent(generation)) return;
+      await load(true);
+      if(cancelled||!isCurrent(generation))return;
       const postId = openPostRef.current;
       const expectedScope = scopeRef.current;
-      if (postId) void communityService.listComments(postId).then(rows => {
-        if (!cancelled && scopeRef.current === expectedScope && openPostRef.current === postId) setComments(prev => ({ ...prev, [postId]: rows }));
+      const expected=generation;
+      if (postId) await communityService.listComments(postId).then(rows => {
+        if (!cancelled && isCurrent(expected) && scopeRef.current === expectedScope && openPostRef.current === postId) setComments(prev => ({ ...prev, [postId]: rows }));
       }).catch(() => {});
-    };
+    },20_000,()=>document.visibilityState==="visible"&&navigator.onLine!==false&&isCurrent(generation),Date.now,true);
+    const refresh=()=>{void gate.refresh();};
+    const interactionRefresh=()=>{void gate.refresh(true);};
+    const unsubscribe=subscribeConsumerResume(refresh);
     const timer = window.setInterval(refresh, 20000);
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("oyi:community-interaction", refresh);
+    window.addEventListener("oyi:community-interaction", interactionRefresh);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("oyi:community-interaction", refresh);
+      gate.dispose();unsubscribe();
+      window.removeEventListener("oyi:community-interaction", interactionRefresh);
     };
-  }, [contextReady, activeContext.contextKey]);
+  }, [contextReady, generation]);
 
   const decorated = useMemo(() => items.map((post: any) => ({ post, tab: categoryFor(post), parsed: parseBody(post), author: authorName(post, user), official: officialIdentity(post), id: pickPostId(post) })).sort((a, b) => {
     return new Date(b.post?.scheduled_at || b.post?.created_at || 0).getTime() - new Date(a.post?.scheduled_at || a.post?.created_at || 0).getTime();
@@ -349,8 +369,9 @@ export default function CommunityPage() {
   }, [decorated.length]);
 
   async function pickMedia(kind: "image" | "video", files: FileList | null) {
-    if (!files?.length || !canPost) return;
+    if (!files?.length || !canPost || !isCurrent(generation)) return;
     const expectedScope=scopeKey;
+    const expected=generation;
     setUploading(true);
     setUploadFailed(false);
     setErr(null);
@@ -358,21 +379,23 @@ export default function CommunityPage() {
       const next: PostAttachment[] = [];
       for (const file of Array.from(files).slice(0, 3)) {
         const dataUrl = await toDataUrl(file);
+        if(!isCurrent(expected))return;
         const res: any = await communityService.uploadMedia({ base64: dataUrl, mime: file.type, filename: file.name, mediaType: kind, estateId });
         if (res?.error || !res?.url) throw new Error(res?.error || "Media upload failed");
         next.push({ id: `${Date.now()}-${file.name}`, type: kind, url: String(res.url), previewUrl: String(res.preview_url || res.url), name: file.name });
       }
-      if(scopeRef.current===expectedScope)setAttachments((prev) => [...prev, ...next].slice(0, 4));
+      if(isCurrent(expected)&&scopeRef.current===expectedScope)setAttachments((prev) => [...prev, ...next].slice(0, 4));
     } catch (error: any) {
-      if(scopeRef.current===expectedScope){setUploadFailed(true);setErr(error?.message || "Media upload failed");}
+      if(isCurrent(expected)&&scopeRef.current===expectedScope){setUploadFailed(true);setErr(error?.message || "Media upload failed");}
     } finally {
-      setUploading(false);
+      if(isCurrent(expected))setUploading(false);
     }
   }
 
   async function createPost() {
-    if(!canPost||posting||uploading||uploadFailed||!contextReady)return;
+    if(!canPost||posting||uploading||uploadFailed||!contextReady||!isCurrent(generation))return;
     const expectedScope=scopeKey;
+    const expected=generation;
     const content = draft.trim();
     if (!content && !attachments.length) return setErr("Write a short update or attach media.");
     if (!estateId) return setErr("Join an estate to receive updates, alerts and community notices.");
@@ -382,7 +405,7 @@ export default function CommunityPage() {
       const title = content ? content.slice(0, 72) : "Community media update";
       const res: any = await communityService.createPost({ estateId, title, content, media: attachments.map(({previewUrl,...item})=>item), category: createCategoryForTab(tab) });
       if (res?.error) throw new Error(res.error);
-      if(scopeRef.current!==expectedScope)return;
+      if(!isCurrent(expected)||scopeRef.current!==expectedScope)return;
       if(String(res?.estate_id||"")!==estateId)throw new Error("Post scope could not be verified");
       if(attachments.some(a=>!mediaFromPost(res).some(m=>m.url===a.url)))throw new Error("Post saved without all attachments. Check the saved post before retrying.");
       setItems((prev) => [res as CommunityPost, ...prev]);
@@ -391,9 +414,9 @@ export default function CommunityPage() {
       setAttachments([]);
       await load(true);
     } catch (error: any) {
-      setErr(error?.message || "Failed to post update");
+      if(isCurrent(expected))setErr(error?.message || "Failed to post update");
     } finally {
-      setPosting(false);
+      if(isCurrent(expected))setPosting(false);
     }
   }
 
@@ -414,8 +437,9 @@ export default function CommunityPage() {
     markBucketViewed("community");
     void communityService.markPostRead(postId);
     const expectedScope=scopeKey;
+    const expected=generation;
     void communityService.trackView(postId).then(result=>{
-      if(scopeRef.current!==expectedScope||result?.error||result?.fallback||result?.ok!==true||result?.viewed_by_me!==true||typeof result?.view_count!=="number")return;
+      if(!isCurrent(expected)||scopeRef.current!==expectedScope||result?.error||result?.fallback||result?.ok!==true||result?.viewed_by_me!==true||typeof result?.view_count!=="number")return;
       setItems(prev=>prev.map(post=>pickPostId(post)===postId?{...post,view_count:result.view_count,views:result.view_count,viewed_by_me:true}:post));
     }).catch(()=>{ /* Read state remains independent of view telemetry. */ });
   }
@@ -423,6 +447,7 @@ export default function CommunityPage() {
   async function toggleComments(postId: string) {
     if(!contextReady||!decorated.some(item=>item.id===postId))return;
     const expectedScope=scopeKey;
+    const expected=generation;
     const next = openPost === postId ? null : postId;
     setOpenPost(next);
     if (next) void markPostReadLocal(next);
@@ -430,24 +455,25 @@ export default function CommunityPage() {
     setBusyPost((prev) => ({ ...prev, [next]: true }));
     try {
       const rows = await communityService.listComments(next);
-      if(scopeRef.current===expectedScope)setComments((prev) => ({ ...prev, [next]: Array.isArray(rows) ? rows : [] }));
+      if(isCurrent(expected)&&scopeRef.current===expectedScope)setComments((prev) => ({ ...prev, [next]: Array.isArray(rows) ? rows : [] }));
     } catch (error: any) {
-      setErr(error?.message || "Failed to load comments");
+      if(isCurrent(expected))setErr(error?.message || "Failed to load comments");
     } finally {
-      setBusyPost((prev) => ({ ...prev, [next]: false }));
+      if(isCurrent(expected))setBusyPost((prev) => ({ ...prev, [next]: false }));
     }
   }
 
   async function likePost(postId: string) {
     if (!canPost || !postId || busyPost[postId] || !decorated.some(item=>item.id===postId)) return;
     const expectedScope=scopeKey;
+    const expected=generation;
     setBusyPost((prev) => ({ ...prev, [postId]: true }));
     try {
       const result=await communityService.reactToPost(postId, "like");
       if(result?.error||result?.fallback)throw new Error(result?.error||"Reaction could not be confirmed");
-      if(scopeRef.current===expectedScope)await load(true);
-    } catch(error:any){if(scopeRef.current===expectedScope)setErr(error?.message||"Reaction failed");} finally {
-      setBusyPost((prev) => ({ ...prev, [postId]: false }));
+      if(isCurrent(expected)&&scopeRef.current===expectedScope)await load(true);
+    } catch(error:any){if(isCurrent(expected)&&scopeRef.current===expectedScope)setErr(error?.message||"Reaction failed");} finally {
+      if(isCurrent(expected))setBusyPost((prev) => ({ ...prev, [postId]: false }));
     }
   }
 
@@ -455,20 +481,21 @@ export default function CommunityPage() {
     const content = String(commentDrafts[postId] || "").trim();
     if (!canPost || !postId || !content || busyPost[postId] || !decorated.some(item=>item.id===postId)) return;
     const expectedScope=scopeKey;
+    const expected=generation;
     setBusyPost((prev) => ({ ...prev, [postId]: true }));
     try {
       const res: any = await communityService.createComment(postId, { content });
       if (!res || res.error || res.fallback) throw new Error(res?.error || "Comment could not be confirmed");
-      if(scopeRef.current!==expectedScope)return;
+      if(!isCurrent(expected)||scopeRef.current!==expectedScope)return;
       setCommentDrafts((prev) => ({ ...prev, [postId]: "" }));
       const rows = await communityService.listComments(postId);
-      if(scopeRef.current!==expectedScope)return;
+      if(!isCurrent(expected)||scopeRef.current!==expectedScope)return;
       setComments((prev) => ({ ...prev, [postId]: rows }));
       await load(true);
     } catch (error: any) {
-      setErr(error?.message || "Failed to send comment");
+      if(isCurrent(expected))setErr(error?.message || "Failed to send comment");
     } finally {
-      setBusyPost((prev) => ({ ...prev, [postId]: false }));
+      if(isCurrent(expected))setBusyPost((prev) => ({ ...prev, [postId]: false }));
     }
   }
 
@@ -482,7 +509,7 @@ export default function CommunityPage() {
   ];
   const subtitle = latestInsights[0]?.summary ? String(latestInsights[0].summary) : undefined;
 
-  const selectedPost=contextReady&&!err&&decorated.some(item=>item.id===openPost)?openPost:null;
+  const selectedPost=contextReady&&decorated.some(item=>item.id===openPost)?openPost:null;
   return (
     <PhysicalWorkspaceChrome view="Community" switchDisabled={posting||uploading||liveComposerOpen||Boolean(draft.trim()||attachments.length)} sidebar={<nav aria-label="Community sections">{TABS.filter(item=>item.key!=="urgent").map(({key,label,icon:Icon})=><button type="button" className="oyi-security-section-link flex items-center gap-2" key={key} aria-current={tab===key?"page":undefined} onClick={()=>{setTab(key);setOpenPost(null);}}><Icon size={16}/>{label}{Boolean(unreadCounts[key])?<span aria-label={`${unreadCounts[key]} unread`} className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400"/>:null}</button>)}</nav>}>
     <div className="oyi-security-shell"><ConsumerShell title="Community" subtitle={subtitle} strip={strip} hideStrip onRefresh={()=>load()} refreshDisabled={loading||posting||uploading}>
@@ -509,8 +536,8 @@ export default function CommunityPage() {
                     ))}
                   </div>
                 ) : null}
-                <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(event) => void pickMedia("image", event.target.files)} />
-                <input ref={videoInputRef} type="file" accept="video/*" multiple className="hidden" onChange={(event) => void pickMedia("video", event.target.files)} />
+                <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(event) => {void pickMedia("image",event.currentTarget.files);event.currentTarget.value="";}} />
+                <input ref={videoInputRef} type="file" accept="video/*" multiple className="hidden" onChange={(event) => {void pickMedia("video",event.currentTarget.files);event.currentTarget.value="";}} />
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--ois-line-55)] pt-2">
                   <div className="flex items-center gap-2">
                     <button type="button" onClick={() => imageInputRef.current?.click()} disabled={uploading} className="grid h-9 w-9 place-items-center rounded-full border border-[var(--ois-line-80)] bg-[var(--ois-wash-45)] text-[color:var(--ois-ink-720)]"><ImagePlus className="h-4 w-4" /></button>
@@ -544,7 +571,7 @@ export default function CommunityPage() {
               })}
             </div>
 
-            <LiveBroadcastComposer open={liveComposerOpen} estateId={estateId || null} draft={draft} onClose={() => setLiveComposerOpen(false)} onStarted={(post) => { setItems((prev) => [post, ...prev]); setLiveComposerOpen(false); void load(true); }} onStopped={() => void load(true)} />
+            <LiveBroadcastComposer open={liveComposerOpen} estateId={estateId || null} draft={draft} onClose={() => setLiveComposerOpen(false)} onStarted={(post) => { if(!isCurrent(generation))return;setItems((prev) => [post, ...prev]); setLiveComposerOpen(false); void load(true); }} onStopped={() => {if(isCurrent(generation))void load(true);}} />
 
             {err ? <div className="rounded-[16px] border border-red-300/15 bg-red-500/10 px-3.5 py-2.5 text-[12px] text-[color:var(--ois-semantic-danger)]">{err}</div> : null}
 

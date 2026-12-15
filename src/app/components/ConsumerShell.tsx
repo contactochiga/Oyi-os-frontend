@@ -9,6 +9,7 @@ import LayoutWrapper from "./LayoutWrapper";
 import InviteSuggestionBridge from "./InviteSuggestionBridge";
 import MessagesInboxButton from "./MessagesInboxButton";
 import BottomNav from "./BottomNav";
+import ConsumerMobileHeader from "./ConsumerMobileNavigation";
 import useActiveContext from "@/hooks/useActiveContext";
 import { useRuntimeIntelligenceStore } from "@/store/useRuntimeIntelligenceStore";
 
@@ -96,13 +97,14 @@ export default function ConsumerShell({
 
   return (
     <LayoutWrapper>
-      <main className="fixed inset-0 flex flex-col overflow-hidden bg-[var(--ois-mobile-canvas)] text-[color:var(--ois-foreground)] md:left-[108px]">
+      <main className="oyi-consumer-shell fixed inset-0 flex flex-col overflow-hidden bg-[var(--ois-mobile-canvas)] text-[color:var(--ois-foreground)] md:left-[108px]">
         <div className="oyi-ambient-bg" />
         <InviteSuggestionBridge />
 
         <div ref={headerRef} className="fixed inset-x-0 z-[80] px-4 md:left-[108px] md:px-8" style={{ top: "calc(8px + var(--sat))" }}>
           <div className={`mx-auto w-full ${wide ? "max-w-[860px] lg:max-w-[1180px] xl:max-w-[1400px]" : "max-w-[860px] lg:max-w-[920px] xl:max-w-[980px]"}`}>
-            <div className="flex items-center justify-between gap-3">
+            <div className="oyi-mobile-only oyi-shell-local-mobile-header"><ConsumerMobileHeader title={title||"Oyi Home"}/></div>
+            <div className="oyi-shell-desktop-header flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 {backHref ? (
                   <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-30)] shadow-[0_8px_26px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
