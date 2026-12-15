@@ -1,4 +1,5 @@
 "use client";
+import MobileAccountComposer from "@/app/components/MobileAccountComposer";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -489,6 +490,6 @@ export default function RoomClient() {
         </div></section>
       ) : null}
       {room ? <div className="mt-4"><ContextualOyiButton label={`Ask about ${title}`} /></div> : null}
-    </ConsumerShell>
+    </ConsumerShell><MobileAccountComposer workspace="Spaces"/>
   );
 }
