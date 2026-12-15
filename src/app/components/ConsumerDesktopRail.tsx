@@ -13,6 +13,7 @@ import { CONSUMER_MODULES, visibleModules } from "@/lib/moduleRegistry";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
 import MessagesInboxButton from "./MessagesInboxButton";
 import UnreadBadge from "./UnreadBadge";
+import ConsumerMobileHeader from "./ConsumerMobileNavigation";
 
 export function ConsumerDesktopRail({ active, collapsed, onToggle, toggleLabel = "Toggle workspace sidebar" }: { active: string; collapsed: boolean; onToggle: () => void; toggleLabel?: string }) {
   const { user, logout } = useAuth();
@@ -80,6 +81,7 @@ export function PhysicalWorkspaceChrome({ view, children, sidebar, switchDisable
     finally { setSwitchBusy(false); }
   }
   return <div className="oyi-physical-workspace" data-sidebar-collapsed={collapsed}>
+    <div className="oyi-mobile-only oyi-mobile-physical-header"><ConsumerMobileHeader title={view==="Security"?"Access & Security":view}/></div>
     <div className="oyi-physical-chrome">
       <ConsumerDesktopRail active={(communication || account) ? view : automation ? "Automation" : maintenance ? "Maintenance" : wallet ? "Wallet" : community ? "Community" : security ? "Access" : "Devices"} collapsed={collapsed} onToggle={() => setCollapsed(v => !v)}/>
       {!collapsed ? <aside className="oyi-physical-sidebar" aria-label={(communication || account) ? view : automation ? "Automation" : maintenance ? "Maintenance" : wallet ? "Wallet" : community ? "Community" : security ? "Access and security" : "Physical environment"}><h2>{(communication || account) ? view : automation ? "Automation" : maintenance ? "Maintenance" : wallet ? "Wallet" : community ? "Community" : security ? "Access & Security" : "Spaces & Devices"}</h2>{account || communication || security || community || wallet || maintenance || automation ? sidebar : <><nav aria-label="Physical views">{allowed("devices") ? <Link href="/devices" aria-current={view === "Devices" ? "page" : undefined}>All devices</Link> : null}{allowed("rooms") ? <Link href="/spaces" aria-current={view === "Spaces" ? "page" : undefined}>Spaces</Link> : null}{allowed("scenes") ? <Link href="/scenes" aria-current={view === "Scenes" ? "page" : undefined}>Scenes</Link> : null}</nav>{sidebar}</>}</aside> : null}
