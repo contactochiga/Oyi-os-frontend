@@ -325,10 +325,11 @@ export default function CommunityPage() {
     const gate=createResumeRevalidation(async () => {
       if (cancelled || !isCurrent(generation)) return;
       await load(true);
+      if(cancelled||!isCurrent(generation))return;
       const postId = openPostRef.current;
       const expectedScope = scopeRef.current;
       const expected=generation;
-      if (postId) void communityService.listComments(postId).then(rows => {
+      if (postId) await communityService.listComments(postId).then(rows => {
         if (!cancelled && isCurrent(expected) && scopeRef.current === expectedScope && openPostRef.current === postId) setComments(prev => ({ ...prev, [postId]: rows }));
       }).catch(() => {});
     },20_000,()=>document.visibilityState==="visible"&&navigator.onLine!==false&&isCurrent(generation));
