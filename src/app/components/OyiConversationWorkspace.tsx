@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Check, CircleDashed, Clock3, Copy, MessagesSquare, Menu, Plus, Search, ThumbsUp, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench, LayoutGrid, ShieldCheck, Users, Ellipsis, ChevronUp, AirVent, Fan, Tv, Plug, Lock, Cpu } from "lucide-react";
 
 import useAuth from "@/hooks/useAuth";
+import {createResumeRevalidation,subscribeConsumerResume} from "@/lib/resumeRevalidation";
 import { useSystemPreferences } from "@/store/useSystemPreferences";
 import { suggestionExpiry, isSuggestionCurrent, isSuggestionInScope } from "@/lib/automationSuggestionReview";
 import MessagesInboxButton from "@/app/components/MessagesInboxButton";
@@ -920,11 +921,10 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const [suggestionClock,setSuggestionClock] = useState(()=>Date.now());
   useEffect(()=>{
     if(!homeSuggestionScope)return;
-    let cancelled=false,loading=false;
+    let cancelled=false;
     const [actorId,estateId,homeId]=JSON.parse(homeSuggestionScope) as string[];
-    const refresh=async()=>{
-      if(cancelled||loading||document.visibilityState!=="visible")return;
-      loading=true;
+    const gate=createResumeRevalidation(async()=>{
+      if(cancelled)return;
       try{
         const result=await oyiService.homeSuggestions({estate_id:estateId,home_id:homeId});
         if(cancelled||homeSuggestionScopeRef.current!==homeSuggestionScope)return;
@@ -932,13 +932,14 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
         setHomeSuggestions({scope:homeSuggestionScope,items:valid?(result.suggestions||[]).filter(item=>typeof item.id==="string"&&typeof item.label==="string"&&typeof item.prompt==="string"&&Date.parse(item.expires_at)>Date.now()).slice(0,3).map(item=>({id:item.id,domain:item.domain,device_kind:item.device_kind,urgency:item.urgency,label:item.label,target:item.target?.target_type==="device"&&item.target.home_id===homeId&&item.target.estate_id===estateId&&typeof item.target.target_id==="string"&&/^[0-9a-f-]{36}$/i.test(item.target.target_id)?item.target:undefined,description:typeof item.description==="string"?item.description.trim().slice(0,200):undefined,prompt:item.prompt,expires_at:item.expires_at,tone:item.urgency==="urgent"||item.urgency==="act"?"amber":"blue"})):[]});
       }catch{
         // Retain only same-scope, unexpired suggestions during transient refresh failures.
-      }finally{loading=false;}
-    };
+      }
+    },30_000,()=>document.visibilityState==="visible"&&navigator.onLine!==false);
+    const refresh=()=>{void gate.refresh();};
     void refresh();
     const timer=window.setInterval(refresh,30_000);
     const clock=window.setInterval(()=>setSuggestionClock(Date.now()),1_000);
-    window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);
-    return()=>{cancelled=true;window.clearInterval(timer);window.clearInterval(clock);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh)};
+    const unsubscribe=subscribeConsumerResume(refresh);
+    return()=>{cancelled=true;gate.dispose();unsubscribe();window.clearInterval(timer);window.clearInterval(clock)};
   },[homeSuggestionScope]);
   const currentHomeSuggestions=homeSuggestionScope&&homeSuggestions.scope===homeSuggestionScope?homeSuggestions.items.filter(item=>Date.parse(item.expires_at)>suggestionClock):[];
   const suggestions = useMemo(() => {
