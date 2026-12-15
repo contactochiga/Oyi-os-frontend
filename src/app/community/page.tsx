@@ -31,6 +31,7 @@ import CommunityCard from "@/app/components/community/CommunityCard";
 import LiveBroadcastComposer from "@/app/components/community/LiveBroadcastComposer";
 import LiveSessionPlayer from "@/app/components/community/LiveSessionPlayer";
 import useAuth from "@/hooks/useAuth";
+import {createResumeRevalidation,subscribeConsumerResume} from "@/lib/resumeRevalidation";
 import useActiveContext from "@/hooks/useActiveContext";
 import { communityService, type CommunityComment, type CommunityPost } from "@/services/communityService";
 import { useNotificationStore } from "@/store/useNotificationStore";
@@ -321,26 +322,26 @@ export default function CommunityPage() {
   useEffect(() => {
     if (!contextReady || !estateId) return;
     let cancelled = false;
-    const refresh = () => {
-      if (cancelled || document.visibilityState !== "visible") return;
-      void load(true);
+    const gate=createResumeRevalidation(async () => {
+      if (cancelled || !isCurrent(generation)) return;
+      await load(true);
       const postId = openPostRef.current;
       const expectedScope = scopeRef.current;
       const expected=generation;
       if (postId) void communityService.listComments(postId).then(rows => {
         if (!cancelled && isCurrent(expected) && scopeRef.current === expectedScope && openPostRef.current === postId) setComments(prev => ({ ...prev, [postId]: rows }));
       }).catch(() => {});
-    };
+    },20_000,()=>document.visibilityState==="visible"&&navigator.onLine!==false&&isCurrent(generation));
+    const refresh=()=>{void gate.refresh();};
+    const interactionRefresh=()=>{void gate.refresh(true);};
+    const unsubscribe=subscribeConsumerResume(refresh);
     const timer = window.setInterval(refresh, 20000);
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("oyi:community-interaction", refresh);
+    window.addEventListener("oyi:community-interaction", interactionRefresh);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("oyi:community-interaction", refresh);
+      gate.dispose();unsubscribe();
+      window.removeEventListener("oyi:community-interaction", interactionRefresh);
     };
   }, [contextReady, generation]);
 
