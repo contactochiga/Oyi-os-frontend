@@ -263,6 +263,7 @@ export default function useActiveContext() {
   const sequence=useRef(0);
 
   const refresh = useCallback(async () => {
+    if(owner && owner===sessionOwner() && sharedOwner===owner && sharedContext && snapshotRef.current.owner===owner && snapshotRef.current.state===sharedContext && Date.now()-sharedContextLoadedAt<CONTEXT_CACHE_TTL_MS && !readSwitchingFlag())return;
     const request=++sequence.current;
     if (sharedOwner!==owner && owner===sessionOwner()) resetSharedContext(owner);
     if (!owner || owner!==sessionOwner()) {
@@ -334,13 +335,14 @@ export default function useActiveContext() {
     };
     const switchStart = () => {++sequence.current;setExternalSwitching(true);setSnapshot({owner,state:emptyState()});setLoading(false);setRevalidating(false);};
     const switchEnd = () => {setExternalSwitching(false);void refresh();};
-    const visible=()=>{if(document.visibilityState==="visible")handler();};
+    const visible=()=>{if(document.visibilityState==="visible"&&!isOffline())handler();};
 
     if (typeof window !== "undefined") {
       window.addEventListener("oyi:context-changed", handler);
       window.addEventListener("oyi:context-switch-start", switchStart);
       window.addEventListener("oyi:context-switch-end", switchEnd);
-      window.addEventListener("focus", handler);
+      window.addEventListener("focus", visible);
+      window.addEventListener("online", visible);
       document.addEventListener("visibilitychange",visible);
     }
 
@@ -349,7 +351,8 @@ export default function useActiveContext() {
         window.removeEventListener("oyi:context-changed", handler);
         window.removeEventListener("oyi:context-switch-start", switchStart);
         window.removeEventListener("oyi:context-switch-end", switchEnd);
-        window.removeEventListener("focus", handler);
+        window.removeEventListener("focus", visible);
+        window.removeEventListener("online", visible);
         document.removeEventListener("visibilitychange",visible);
       }
     };
