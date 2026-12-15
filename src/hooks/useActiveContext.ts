@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import API from "@/services/api";
 import useAuth from "@/hooks/useAuth";
+import { useSessionStore } from "@/store/useSessionStore";
 
 type EstateContext = {
   id: string;
@@ -133,6 +134,24 @@ const CONTEXT_CACHE_TTL_MS = 15_000;
 const CONTEXT_RETRY_BASE_MS = 1_500;
 const CONTEXT_RETRY_MAX_MS = 30_000;
 
+let sharedOwner = "";
+let sharedGeneration = 0;
+function sessionOwner() {
+  const {token,user}=useSessionStore.getState();
+  return token && user?.id ? JSON.stringify([user.id,token]) : "";
+}
+function resetSharedContext(owner: string) {
+  sharedOwner=owner; sharedGeneration++;
+  sharedContext=null; sharedContextLoadedAt=0; sharedContextRequest=null;
+  sharedContextFailureCount=0; sharedContextRetryAfter=0;
+}
+function currentOwner(owner: string, generation: number) {
+  return Boolean(owner && owner===sessionOwner() && owner===sharedOwner && generation===sharedGeneration);
+}
+function accessDenied(error: any) {
+  return [401,403].includes(Number(error?.response?.status || 0));
+}
+
 let sharedContext: ActiveContextState | null = null;
 let sharedContextLoadedAt = 0;
 let sharedContextRequest: Promise<ActiveContextState> | null = null;
@@ -190,7 +209,10 @@ async function fetchResolvedContextState(target?: AvailableHomeContext): Promise
   return target ? state : applyRememberedContext(state);
 }
 
-async function loadSharedContext(force = false): Promise<ActiveContextState> {
+async function loadSharedContext(owner: string, force = false): Promise<ActiveContextState> {
+  if (!owner || owner!==sessionOwner()) throw new Error("context_session_changed");
+  if (sharedOwner!==owner) resetSharedContext(owner);
+  const generation=sharedGeneration;
   const now = Date.now();
   if (!force && sharedContext && now - sharedContextLoadedAt < CONTEXT_CACHE_TTL_MS) {
     return sharedContext;
@@ -206,6 +228,7 @@ async function loadSharedContext(force = false): Promise<ActiveContextState> {
   if (!sharedContextRequest) {
     sharedContextRequest = fetchResolvedContextState()
       .then((state) => {
+        if (!currentOwner(owner,generation)) throw new Error("context_session_changed");
         sharedContext = state;
         sharedContextLoadedAt = Date.now();
         sharedContextFailureCount = 0;
@@ -213,12 +236,14 @@ async function loadSharedContext(force = false): Promise<ActiveContextState> {
         return state;
       })
       .catch((error) => {
+        if (!currentOwner(owner,generation)) throw error;
+        if (accessDenied(error)) { sharedContext=null; sharedContextLoadedAt=0; }
         sharedContextFailureCount += 1;
         sharedContextRetryAfter = Date.now() + Math.min(CONTEXT_RETRY_MAX_MS, CONTEXT_RETRY_BASE_MS * 2 ** Math.min(sharedContextFailureCount, 6));
         throw error;
       })
       .finally(() => {
-        sharedContextRequest = null;
+        if (currentOwner(owner,generation)) sharedContextRequest = null;
       });
   }
   return sharedContextRequest;
@@ -226,30 +251,39 @@ async function loadSharedContext(force = false): Promise<ActiveContextState> {
 
 export default function useActiveContext() {
   const { token, user } = useAuth();
-  const [context, setContext] = useState<ActiveContextState>(emptyState);
+  const owner=token && user?.id ? JSON.stringify([user.id,token]) : "";
+  const [snapshot,setSnapshot]=useState<{owner:string;state:ActiveContextState}>({owner:"",state:emptyState()});
+  const context=snapshot.owner===owner&&owner?snapshot.state:emptyState();
   const [loading, setLoading] = useState(false);
+  const [revalidating,setRevalidating]=useState(false);
   const [selecting, setSelecting] = useState(false);
   const [externalSwitching, setExternalSwitching] = useState(false);
+  const snapshotRef=useRef(snapshot);
+  snapshotRef.current=snapshot;
+  const sequence=useRef(0);
 
   const refresh = useCallback(async () => {
-    if (!token) {
-      sharedContext = null;
-      sharedContextLoadedAt = 0;
-      sharedContextRequest = null;
-      setContext(emptyState());
+    const request=++sequence.current;
+    if (sharedOwner!==owner && owner===sessionOwner()) resetSharedContext(owner);
+    if (!owner || owner!==sessionOwner()) {
+      setSnapshot({owner:"",state:emptyState()});setLoading(false);setRevalidating(false);
       return;
     }
-
-    setLoading(true);
+    if (readSwitchingFlag()) return;
+    const background=snapshotRef.current.owner===owner && hasResolvedContext(snapshotRef.current.state);
+    setLoading(!background);setRevalidating(background);
+    const generation=sharedGeneration;
     try {
-      const nextState = await loadSharedContext();
-      setContext(nextState);
-    } catch {
-      setContext(hasResolvedContext(sharedContext) ? sharedContext as ActiveContextState : emptyState());
+      const nextState = await loadSharedContext(owner);
+      if(request===sequence.current&&currentOwner(owner,generation))setSnapshot({owner,state:nextState});
+    } catch (error) {
+      if(request===sequence.current&&currentOwner(owner,generation)){
+        setSnapshot({owner,state:!accessDenied(error)&&hasResolvedContext(sharedContext)?sharedContext as ActiveContextState:emptyState()});
+      }
     } finally {
-      setLoading(false);
+      if(request===sequence.current){setLoading(false);setRevalidating(false);}
     }
-  }, [token]);
+  }, [owner]);
 
   useEffect(() => {
     void refresh();
@@ -257,36 +291,40 @@ export default function useActiveContext() {
 
   const selectContext = useCallback(
     async (next: AvailableHomeContext, _options?: { requireBackendConfirmation?: boolean }) => {
+      if (!owner || owner!==sessionOwner()) return {ok:false,error:"context_session_changed"};
       if (!next?.home_id || !next.estate_id) return { ok: false, error: "home_context_missing" };
       if (readSwitchingFlag()) return { ok: false, error: "context_switch_in_progress" };
+      ++sequence.current;
       setSelecting(true);
       setSwitchingFlag(true);
       try {
         // Drain the previous read before issuing the selection; never reuse it as confirmation.
         if (sharedContextRequest) await sharedContextRequest.catch(() => undefined);
+        if(owner!==sessionOwner())throw new Error("context_session_changed");
         const response = await API.post("/me/context/select", { home_id: next.home_id, estate_id: next.estate_id });
         const selected = response.data?.data ?? response.data;
         if (selected?.ok !== true || selected.home_id !== next.home_id || selected.estate_id !== next.estate_id) throw new Error("context_selection_mismatch");
         const verified = await fetchResolvedContextState(next);
         if (verified.home_id !== next.home_id || verified.estate_id !== next.estate_id) throw new Error("context_verification_mismatch");
+        if(owner!==sessionOwner())throw new Error("context_session_changed");
+        resetSharedContext(owner);
         rememberContext(next);
         sharedContext = verified;
         sharedContextLoadedAt = Date.now();
         sharedContextFailureCount = 0;
         sharedContextRetryAfter = 0;
-        setContext(verified);
+        setSnapshot({owner,state:verified});
         if (typeof window !== "undefined") window.dispatchEvent(new Event("oyi:context-changed"));
         return { ok: true };
       } catch (err: any) {
-        sharedContext = null;
-        sharedContextLoadedAt = 0;
+        if(owner===sessionOwner()){resetSharedContext(owner);setSnapshot({owner,state:emptyState()});}
         return { ok: false, error: err?.response?.data?.error || err?.message || "context_select_failed" };
       } finally {
         setSelecting(false);
         setSwitchingFlag(false);
       }
     },
-    [],
+    [owner],
   );
 
   useEffect(() => {
@@ -294,14 +332,16 @@ export default function useActiveContext() {
       setExternalSwitching(readSwitchingFlag());
       void refresh();
     };
-    const switchStart = () => setExternalSwitching(true);
-    const switchEnd = () => setExternalSwitching(false);
+    const switchStart = () => {++sequence.current;setExternalSwitching(true);setSnapshot({owner,state:emptyState()});setLoading(false);setRevalidating(false);};
+    const switchEnd = () => {setExternalSwitching(false);void refresh();};
+    const visible=()=>{if(document.visibilityState==="visible")handler();};
 
     if (typeof window !== "undefined") {
       window.addEventListener("oyi:context-changed", handler);
       window.addEventListener("oyi:context-switch-start", switchStart);
       window.addEventListener("oyi:context-switch-end", switchEnd);
       window.addEventListener("focus", handler);
+      document.addEventListener("visibilitychange",visible);
     }
 
     return () => {
@@ -310,9 +350,10 @@ export default function useActiveContext() {
         window.removeEventListener("oyi:context-switch-start", switchStart);
         window.removeEventListener("oyi:context-switch-end", switchEnd);
         window.removeEventListener("focus", handler);
+        document.removeEventListener("visibilitychange",visible);
       }
     };
-  }, [refresh]);
+  }, [refresh,owner]);
 
   const switching = selecting || externalSwitching;
   const contextKey = useMemo(() => `${context.estate_id || ""}:${context.home_id || ""}`, [context.estate_id, context.home_id]);
@@ -321,6 +362,7 @@ export default function useActiveContext() {
   return {
     ...context,
     loading,
+    revalidating,
     selecting,
     switching,
     ready,
