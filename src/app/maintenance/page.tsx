@@ -1,5 +1,6 @@
 // src/app/maintenance/page.tsx
 "use client";
+import {createResumeRevalidation,subscribeConsumerResume} from "@/lib/resumeRevalidation";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "../components/ConsumerShell";
@@ -382,14 +383,14 @@ export default function MaintenancePage() {
     const queueRefresh=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>{if(createLock.current||reviewLock.current||appointmentLock.current){queueRefresh();return}void gate.refresh(true);if(selectedTicket?.id)setDetailRevision(v=>v+1);},250)};
     const onMaintenance=(payload:any)=>{const estate=payload?.estate_id||payload?.payload?.estate_id;const home=payload?.home_id||payload?.payload?.home_id;if(estate!==activeContext.estate_id||home!==activeContext.home_id)return;queueRefresh()};
     const onNotification=(payload:any)=>{if(payload?.type==="maintenance")onMaintenance(payload)};
-    socket?.on("maintenance.updated",onMaintenance);socket?.on("notification:new",onNotification);socket?.on("connect",queueRefresh);
-    return()=>{if(timer)clearTimeout(timer);socket?.off("maintenance.updated",onMaintenance);socket?.off("notification:new",onNotification);socket?.off("connect",queueRefresh);gate.dispose();unsubscribe()};
+    socket?.on("maintenance.updated",onMaintenance);socket?.on("notification:new",onNotification);socket?.on("connect",refresh);
+    return()=>{if(timer)clearTimeout(timer);socket?.off("maintenance.updated",onMaintenance);socket?.off("notification:new",onNotification);socket?.off("connect",refresh);gate.dispose();unsubscribe()};
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[contextReady,activeContext.contextKey,activeContext.home_id,selectedTicket?.id,showNew]);
 
   return (
     <PhysicalWorkspaceChrome view="Maintenance" switchDisabled={loading||showNew||reviewBusy||appointmentBusy} sidebar={nav()}>
-    <div className="oyi-security-shell"><ConsumerShell title="Maintenance" hideStrip onRefresh={load} refreshDisabled={loading||!contextReady||showNew||!!selectedTicket||reviewBusy}>
+    <div className="oyi-security-shell"><ConsumerShell title="Maintenance" hideStrip onRefresh={()=>load()} refreshDisabled={loading||!contextReady||showNew||!!selectedTicket||reviewBusy}>
       <div className="oyi-living-page mx-auto w-full max-w-[860px] xl:max-w-[1100px] space-y-4 pb-24">
       {nav(true)}
       <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-[25px] font-semibold tracking-tight">{sections.find(s=>s.key===view)?.label}</h1><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">Manage your home’s maintenance and repairs.</p></div><button type="button" disabled={!contextReady||!activeContext.home_id||loading} onClick={()=>setShowNew(true)} className="rounded-xl border border-sky-300/20 bg-sky-400/10 px-4 py-2 text-sm text-sky-100 disabled:opacity-40">New request</button></header>
