@@ -1778,10 +1778,13 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     {voiceError ? <OyiNotice tone="warning">{voiceError}</OyiNotice> : null}
     {targetError ? <OyiNotice tone="warning">{targetError}</OyiNotice> : null}
   </> : null;
-  if (embedded) return <section ref={moduleDockRef} className="oyi-embedded-conversation" aria-label="Oyi contextual conversation" data-expanded={showEmbeddedReplies}>
+  const embeddedThread = <>
     {showEmbeddedToggle ? <div className="oyi-embedded-toggle-row flex justify-end px-2"><button type="button" aria-expanded={showEmbeddedReplies} aria-controls={embeddedRepliesId} aria-label={showEmbeddedReplies?"Minimize Oyi conversation":"Expand Oyi conversation"} onClick={()=>setConversationExpanded(v=>!v)} className="oyi-embedded-toggle inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[color:var(--ois-ink-550)]">{desktop ? <>{showEmbeddedReplies?"Minimize":"Expand"}{showEmbeddedReplies?<ChevronDown size={14}/>:<ChevronUp size={14}/>}</> : showEmbeddedReplies ? <Minimize2 size={17} aria-hidden="true"/> : <Maximize2 size={17} aria-hidden="true"/>}</button></div> : null}
-    {!desktop && !showEmbeddedReplies && embeddedNotice ? <div className="oyi-embedded-notice" role="status">{embeddedNotice}</div> : null}
     <div id={embeddedRepliesId} className="oyi-embedded-replies" aria-live="polite" hidden={!showEmbeddedReplies || !(messages.length || embeddedNotice)}>{showEmbeddedReplies ? <>{embeddedNotice}{messages.map(renderMessage)}<div ref={bottomRef}/></> : null}</div>
+  </>;
+  if (embedded) return <section ref={moduleDockRef} className="oyi-embedded-conversation" aria-label="Oyi contextual conversation" data-expanded={showEmbeddedReplies}>
+    {!desktop && !showEmbeddedReplies && embeddedNotice ? <div className="oyi-embedded-notice" role="status">{embeddedNotice}</div> : null}
+    {desktop ? embeddedThread : showEmbeddedToggle ? <div className="oyi-embedded-thread" data-expanded={showEmbeddedReplies}>{embeddedThread}</div> : null}
     {liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={endLiveVoice} onResume={() => { if (navigator.onLine && !controlsBusy) liveSessionRef.current?.resume(); }} /> : null}
     {sharedComposer}
   </section>;
