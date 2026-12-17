@@ -1551,7 +1551,7 @@ export default function DeviceClient() {
         {stateOpen ? <DetailsModal title={stateTitle} meta={stateMeta} loading={stateLoading} onClose={() => setStateOpen(false)} /> : null}
         <div className="oyi-physical-legacy-nav"><BottomNav /></div>
       </main>
-      <MobileAccountComposer workspace="Devices"/>
+      <MobileAccountComposer workspace="Devices" blocked={sheetOpen || Boolean(tool) || stateOpen}/>
       </PhysicalWorkspaceChrome>
     </LayoutWrapper>
   );
