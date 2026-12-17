@@ -63,6 +63,9 @@ assert.match(polish, /padding:4px 14px calc\(20px \+ max\(var\(--sab,0px\), env\
 assert.match(polish, /\.oyi-embedded-conversation \.oyi-embedded-replies \{[^}]*max-height:[^;]+;[^}]*overflow-y:auto/);
 assert.match(read("src/app/devices/DevicesClient.tsx"), /<MobileAccountComposer workspace="Devices" blocked=\{sheetOpen \|\| Boolean\(tool\) \|\| stateOpen\}/);
 assert.match(polish, /\.oyi-embedded-conversation \.oyi-embedded-replies \{[^}]*min-height:0;[^}]*max-height:min\(27dvh, 196px,/);
-assert.match(polish, /\.oyi-embedded-conversation \.oyi-embedded-replies \{[^}]*color-mix\(in srgb, var\(--ois-workspace-canvas\) 89%, transparent\)[^}]*backdrop-filter:blur\(8px\)/);
-assert.match(polish, /\.oyi-embedded-conversation\[data-expanded\] \{[^}]*background:transparent;[^}]*border:0/);
+assert.match(source, /observer\.observe\(dock\)/);
+assert.match(source, /workspace\.style\.setProperty\("--oyi-module-dock-inset", inset\)/);
+assert.match(css, /\.oyi-physical-scroll\{bottom:var\(--oyi-module-dock-inset,/);
+assert.match(css, /\.oyi-consumer-shell > \.relative\.z-10\{margin-bottom:var\(--oyi-module-dock-inset,0px\)/);
+assert.match(polish, /\.oyi-embedded-conversation \.oyi-embedded-replies \{[^}]*background:var\(--ois-composer-canvas,/);
 console.log("PASS mobile drawer and conversation source/layout contract (browser acceptance separate)");
