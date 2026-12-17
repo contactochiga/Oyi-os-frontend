@@ -56,6 +56,8 @@ assert.match(polish, /background:var\(--ois-composer-canvas\)/);
 assert.match(source, /const showEmbeddedToggle = desktop \|\| messages\.length > 0/);
 assert.match(source, /\{showEmbeddedToggle \? <div className="oyi-embedded-toggle-row/);
 assert.match(source, /aria-controls=\{embeddedRepliesId\}/);
+assert.match(source, /desktop \? <>.*Minimize2 size=\{17\} aria-hidden="true".*Maximize2 size=\{17\} aria-hidden="true"/);
+assert.match(polish, /\.oyi-embedded-conversation \.oyi-embedded-toggle \{[^}]*width:44px; height:44px;[^}]*background:transparent; border:0/);
 assert.match(source, /setMessages\(\[\]\);\s*setConversationExpanded\(false\)/);
 assert.match(polish, /padding:4px 14px calc\(20px \+ max\(var\(--sab,0px\), env\(safe-area-inset-bottom,0px\)\)\)/);
 assert.match(polish, /\.oyi-embedded-conversation \.oyi-embedded-replies \{[^}]*max-height:[^;]+;[^}]*overflow-y:auto/);
