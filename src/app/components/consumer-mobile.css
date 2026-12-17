@@ -92,7 +92,7 @@
  }
 
  /* One quiet surface: the active appearance owns the input and icon contrast. */
- .oyi-embedded-conversation {
+ .oyi-embedded-conversation[data-expanded] {
   bottom:var(--kb,0px)!important;
   padding:4px 14px calc(20px + max(var(--sab,0px), env(safe-area-inset-bottom,0px)));
   background:transparent;
@@ -111,13 +111,20 @@
   background:transparent; border:0; color:var(--ois-workspace-text);
  }
  .oyi-embedded-conversation .oyi-embedded-replies {
-  max-height:min(38dvh, max(72px, calc(var(--vvh,100dvh) - 220px)));
-  margin:0 0 6px; padding:8px 10px;
+  min-height:0;
+  max-height:min(27dvh, 196px, max(72px, calc(var(--vvh,100dvh) - 200px)));
+  margin:0 0 4px; padding:6px 10px;
   overflow-y:auto; overscroll-behavior:contain;
   background:var(--ois-workspace-canvas);
+  background:color-mix(in srgb, var(--ois-workspace-canvas) 89%, transparent);
+  -webkit-backdrop-filter:blur(8px);
+  backdrop-filter:blur(8px);
   border:1px solid var(--ois-workspace-border);
-  border-radius:14px; box-shadow:none;
+  border-color:color-mix(in srgb, var(--ois-workspace-border) 60%, transparent);
+  border-radius:12px; box-shadow:none;
  }
+ .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message { margin-bottom:8px; }
+ .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message:last-of-type { margin-bottom:0; }
  .oyi-embedded-conversation .oyi-embedded-notice { margin-bottom:6px; }
  .oyi-embedded-conversation .oyi-composer {
   background:var(--ois-composer-canvas);
