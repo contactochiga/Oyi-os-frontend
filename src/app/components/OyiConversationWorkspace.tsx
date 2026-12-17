@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Check, CircleDashed, Clock3, Copy, Menu, Plus, Search, ThumbsUp, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench, LayoutGrid, ShieldCheck, Users, Ellipsis, ChevronUp, AirVent, Fan, Tv, Plug, Lock, Cpu } from "lucide-react";
+import { Check, CircleDashed, Clock3, Copy, Menu, Plus, Search, ThumbsUp, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench, LayoutGrid, ShieldCheck, Users, Ellipsis, ChevronUp, Minimize2, Maximize2, AirVent, Fan, Tv, Plug, Lock, Cpu } from "lucide-react";
 
 import useAuth from "@/hooks/useAuth";
 import {MobileDrawer,MobileHeaderActions} from "./ConsumerMobileNavigation";
@@ -746,6 +746,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const clearActiveIntelligenceContext = useActiveIntelligenceContextStore((state) => state.clearContext);
   const [input, setInput] = useState("");
   const [conversationExpanded,setConversationExpanded]=useState(false);
+  const embeddedRepliesId = useId();
+  const moduleDockRef = useRef<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [usage, setUsage] = useState<Record<string, number>>({});
@@ -1534,6 +1536,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     setBackendThreadId(null);
     setActiveConversation({ threadId: null, status: "blank", source: "new", activeWorkflow: null });
     setMessages([]);
+    setConversationExpanded(false);
     stopVoiceCapture();
     setVoiceMode("idle");
     setSidebarOpen(false);
@@ -1586,6 +1589,32 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const navigation = surfaceAdapter.navigation();
   const moduleLink = (key: string) => navigation.find((item) => item.key === key)?.href;
   const desktop = layout === "desktop";
+  useEffect(() => {
+    const dock = moduleDockRef.current;
+    const workspace = dock?.closest<HTMLElement>(".oyi-physical-workspace");
+    if (!embedded || desktop || !dock || !workspace || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const height = Math.ceil(dock.getBoundingClientRect().height);
+      if (height === 0) {
+        workspace.style.removeProperty("--oyi-module-dock-inset");
+        workspace.style.removeProperty("--oyi-module-content-padding");
+        return;
+      }
+      const inset = `calc(${height}px + var(--kb,0px))`;
+      if (workspace.style.getPropertyValue("--oyi-module-dock-inset") !== inset) {
+        workspace.style.setProperty("--oyi-module-dock-inset", inset);
+        workspace.style.setProperty("--oyi-module-content-padding", "12px");
+      }
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(dock);
+    measure();
+    return () => {
+      observer.disconnect();
+      workspace.style.removeProperty("--oyi-module-dock-inset");
+      workspace.style.removeProperty("--oyi-module-content-padding");
+    };
+  }, [desktop, embedded]);
   const mobileHomeNeedsContext = !desktop && !embedded && !resumeScope;
   const isHomeWelcome = !embedded && ["ai","home"].includes(moduleContext) && !chatMode && !recording && !liveOpen && !restoringThreadId;
   const greetingHour = new Date(suggestionClock).getHours();
@@ -1742,9 +1771,20 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
           onSendVoice={() => finishVoiceCapture("send")}
           onCancelVoice={() => { stopVoiceCapture(); setTranscript(""); setAudioLevels([]); }}
         /></div>);
-  if (embedded) return <section className="oyi-embedded-conversation" aria-label="Oyi contextual conversation" data-expanded={conversationExpanded}>
-    <div className="flex justify-end px-2"><button type="button" aria-expanded={conversationExpanded} aria-label={conversationExpanded?"Minimize Oyi conversation":"Expand Oyi conversation"} onClick={()=>setConversationExpanded(v=>!v)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[color:var(--ois-ink-550)]">{conversationExpanded?"Minimize":"Expand"}{conversationExpanded?<ChevronDown size={14}/>:<ChevronUp size={14}/>}</button></div>
-    {conversationExpanded && (messages.length || voiceError || targetError || !interaction.online) ? <div className="oyi-embedded-replies" aria-live="polite">{!interaction.online ? <OyiNotice tone="offline">Reconnect to send a message.</OyiNotice> : null}{voiceError ? <OyiNotice tone="warning">{voiceError}</OyiNotice> : null}{targetError ? <OyiNotice tone="warning">{targetError}</OyiNotice> : null}{messages.map(renderMessage)}<div ref={bottomRef}/></div> : null}
+  const showEmbeddedToggle = desktop || messages.length > 0;
+  const showEmbeddedReplies = showEmbeddedToggle && conversationExpanded;
+  const embeddedNotice = !interaction.online || voiceError || targetError ? <>
+    {!interaction.online ? <OyiNotice tone="offline">Reconnect to send a message.</OyiNotice> : null}
+    {voiceError ? <OyiNotice tone="warning">{voiceError}</OyiNotice> : null}
+    {targetError ? <OyiNotice tone="warning">{targetError}</OyiNotice> : null}
+  </> : null;
+  const embeddedThread = <>
+    {showEmbeddedToggle ? <div className="oyi-embedded-toggle-row flex justify-end px-2"><button type="button" aria-expanded={showEmbeddedReplies} aria-controls={embeddedRepliesId} aria-label={showEmbeddedReplies?"Minimize Oyi conversation":"Expand Oyi conversation"} onClick={()=>setConversationExpanded(v=>!v)} className="oyi-embedded-toggle inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[color:var(--ois-ink-550)]">{desktop ? <>{showEmbeddedReplies?"Minimize":"Expand"}{showEmbeddedReplies?<ChevronDown size={14}/>:<ChevronUp size={14}/>}</> : showEmbeddedReplies ? <Minimize2 size={17} aria-hidden="true"/> : <Maximize2 size={17} aria-hidden="true"/>}</button></div> : null}
+    <div id={embeddedRepliesId} className="oyi-embedded-replies" aria-live="polite" hidden={!showEmbeddedReplies || !(messages.length || embeddedNotice)}>{showEmbeddedReplies ? <>{embeddedNotice}{messages.map(renderMessage)}<div ref={bottomRef}/></> : null}</div>
+  </>;
+  if (embedded) return <section ref={moduleDockRef} className="oyi-embedded-conversation" aria-label="Oyi contextual conversation" data-expanded={showEmbeddedReplies}>
+    {!desktop && !showEmbeddedReplies && embeddedNotice ? <div className="oyi-embedded-notice" role="status">{embeddedNotice}</div> : null}
+    {desktop ? embeddedThread : showEmbeddedToggle ? <div className="oyi-embedded-thread" data-expanded={showEmbeddedReplies}>{embeddedThread}</div> : null}
     {liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={endLiveVoice} onResume={() => { if (navigator.onLine && !controlsBusy) liveSessionRef.current?.resume(); }} /> : null}
     {sharedComposer}
   </section>;

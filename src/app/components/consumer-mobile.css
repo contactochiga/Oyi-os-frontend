@@ -34,7 +34,7 @@
  .oyi-mobile-physical-header{position:fixed;inset:calc(4px + var(--sat,0px)) 0 auto;z-index:81;padding-inline:16px;background:var(--ois-module-canvas)}
  .oyi-physical-workspace .oyi-physical-legacy-header{display:none}
  .oyi-physical-workspace .oyi-physical-main,.oyi-security-shell main,.oyi-consumer-shell{left:0!important}
- .oyi-physical-workspace .oyi-physical-scroll{bottom:calc(96px + var(--sab,0px) + var(--kb,0px))!important}
+ .oyi-physical-workspace .oyi-physical-scroll{bottom:var(--oyi-module-dock-inset,calc(96px + var(--sab,0px) + var(--kb,0px)))!important}
  .oyi-physical-workspace .oyi-spaces-scroll{padding-bottom:calc(112px + var(--sab,0px) + var(--kb,0px))!important}
  .oyi-reference .oyi-shell-rail{grid-template-columns:minmax(0,1fr) auto!important}
  .oyi-reference .oyi-shell-rail-center{display:none}
@@ -45,7 +45,7 @@
 @media(max-width:1023px){
  .oyi-shell-desktop-header{display:none}
  .oyi-physical-workspace:has(.oyi-consumer-shell) .oyi-mobile-physical-header{display:none}
- .oyi-consumer-shell > .relative.z-10{padding-bottom:calc(112px + var(--sab,0px) + var(--kb,0px))!important}
+ .oyi-consumer-shell > .relative.z-10{margin-bottom:var(--oyi-module-dock-inset,0px);padding-bottom:var(--oyi-module-content-padding,calc(112px + var(--sab,0px) + var(--kb,0px)))!important}
  .oyi-mobile-header-actions .oyi-header-unread{top:1px;right:0}
 }
 
@@ -92,13 +92,50 @@
  }
 
  /* One quiet surface: the active appearance owns the input and icon contrast. */
- .oyi-embedded-conversation {
+ .oyi-embedded-conversation[data-expanded] {
   bottom:var(--kb,0px)!important;
-  padding:4px 14px calc(8px + var(--sab,0px));
-  background:var(--ois-workspace-canvas);
+  padding:4px 14px calc(20px + max(var(--sab,0px), env(safe-area-inset-bottom,0px)));
+  background:var(--ois-module-canvas, var(--ois-workspace-canvas));
   color:var(--ois-workspace-text);
-  border-top:1px solid var(--ois-workspace-border);
+  border:0;
+  box-shadow:none;
+  pointer-events:none;
+  /* Separate the two scroll areas rather than letting rows bleed through. */
+  background:linear-gradient(to bottom, color-mix(in srgb, var(--ois-workspace-canvas) 97%, transparent), var(--ois-workspace-canvas));
  }
+ .oyi-embedded-conversation > :not(.oyi-embedded-toggle-row,.oyi-latest-dock),
+ .oyi-embedded-conversation :is(.oyi-composer,.oyi-embedded-toggle,.oyi-jump-latest) {
+  pointer-events:auto;
+ }
+ .oyi-embedded-conversation .oyi-embedded-thread {
+  display:grid; grid-template-columns:minmax(0,1fr) 44px;
+  align-items:start; width:100%; margin:0 0 4px;
+  background:var(--ois-composer-canvas, var(--ois-workspace-canvas));
+  border:1px solid var(--ois-workspace-border);
+  border-color:color-mix(in srgb, var(--ois-workspace-border) 60%, transparent);
+  border-radius:12px;
+ }
+ .oyi-embedded-conversation .oyi-embedded-thread[data-expanded="false"] {
+  grid-template-columns:0 44px; width:fit-content; margin-inline-start:auto;
+ }
+ .oyi-embedded-conversation .oyi-embedded-toggle-row {
+  grid-column:2; grid-row:1; justify-self:end; padding:0;
+ }
+ .oyi-embedded-conversation .oyi-embedded-toggle {
+  display:grid; place-items:center; width:44px; height:44px; padding:0;
+  background:transparent; border:0; color:var(--ois-workspace-text);
+ }
+ .oyi-embedded-conversation .oyi-embedded-replies {
+  min-height:0;
+  max-height:min(27dvh, 196px, max(72px, calc(var(--vvh,100dvh) - 200px)));
+  grid-column:1; grid-row:1; max-width:none; min-width:0;
+  margin:0; padding:6px 0 6px 10px;
+  overflow-y:auto; overscroll-behavior:contain;
+  background:transparent; border:0; box-shadow:none;
+ }
+ .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message { margin-bottom:6px; }
+ .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message:last-of-type { margin-bottom:0; }
+ .oyi-embedded-conversation .oyi-embedded-notice { margin-bottom:6px; }
  .oyi-embedded-conversation .oyi-composer {
   background:var(--ois-composer-canvas);
   color:var(--ois-workspace-text);
@@ -122,3 +159,5 @@
   outline:2px solid var(--ois-semantic-info); outline-offset:1px;
  }
 }
+
+.oyi-embedded-replies[hidden] { display:none; }
