@@ -94,11 +94,32 @@
  /* One quiet surface: the active appearance owns the input and icon contrast. */
  .oyi-embedded-conversation {
   bottom:var(--kb,0px)!important;
-  padding:4px 14px calc(8px + var(--sab,0px));
-  background:var(--ois-workspace-canvas);
+  padding:4px 14px calc(20px + max(var(--sab,0px), env(safe-area-inset-bottom,0px)));
+  background:transparent;
   color:var(--ois-workspace-text);
-  border-top:1px solid var(--ois-workspace-border);
+  border:0;
+  box-shadow:none;
+  pointer-events:none;
  }
+ .oyi-embedded-conversation > :not(.oyi-embedded-toggle-row,.oyi-latest-dock),
+ .oyi-embedded-conversation :is(.oyi-composer,.oyi-embedded-toggle,.oyi-jump-latest) {
+  pointer-events:auto;
+ }
+ .oyi-embedded-conversation .oyi-embedded-toggle-row { padding:0 2px 3px; }
+ .oyi-embedded-conversation .oyi-embedded-toggle {
+  min-height:36px; padding-inline:10px;
+  background:var(--ois-composer-canvas);
+  border:1px solid var(--ois-workspace-border);
+ }
+ .oyi-embedded-conversation .oyi-embedded-replies {
+  max-height:min(38dvh, max(72px, calc(var(--vvh,100dvh) - 220px)));
+  margin:0 0 6px; padding:8px 10px;
+  overflow-y:auto; overscroll-behavior:contain;
+  background:var(--ois-workspace-canvas);
+  border:1px solid var(--ois-workspace-border);
+  border-radius:14px; box-shadow:none;
+ }
+ .oyi-embedded-conversation .oyi-embedded-notice { margin-bottom:6px; }
  .oyi-embedded-conversation .oyi-composer {
   background:var(--ois-composer-canvas);
   color:var(--ois-workspace-text);
@@ -122,3 +143,5 @@
   outline:2px solid var(--ois-semantic-info); outline-offset:1px;
  }
 }
+
+.oyi-embedded-replies[hidden] { display:none; }
