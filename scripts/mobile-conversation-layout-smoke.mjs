@@ -21,6 +21,11 @@ assert.match(drawer, /visibleModules\(user,CONSUMER_MODULES\)/);
 assert.match(drawer, /setMore\(false\)/);
 assert.match(drawer, /aria-expanded=\{more\} aria-controls="oyi-mobile-more-modules"/);
 assert.match(drawer, /hidden=\{!more\}/);
+// Keep visual and keyboard order in sync: collapsed rows hide above More,
+// expanded rows sit before the same focusable control, now labeled Less.
+assert.match(drawer, /\{shortcuts.map\(link\)\}.*id="oyi-mobile-more-modules" hidden=\{!more\}>\{rest.map\(link\)\}<\/div><button[^\n]*<span>\{more\?"Less":"More"\}<\/span>/);
+assert.match(css, /\.oyi-mobile-drawer nav a,\.oyi-mobile-drawer nav button\{[^}]*padding:9px 12px/);
+assert.doesNotMatch(css, /#oyi-mobile-more-modules\s*\{[^}]*padding/);
 assert.ok(drawer.indexOf('aria-label="Consumer modules"') < drawer.indexOf("<h2>Conversations</h2>"));
 assert.match(drawer, /onClick=\{newThread\}[^\n]*New conversation/);
 assert.match(drawer, /rowScope!==scope/);
