@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Check, CircleDashed, Clock3, Copy, Menu, Plus, Search, ThumbsUp, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench, LayoutGrid, ShieldCheck, Users, Ellipsis, ChevronUp, AirVent, Fan, Tv, Plug, Lock, Cpu } from "lucide-react";
@@ -746,6 +746,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const clearActiveIntelligenceContext = useActiveIntelligenceContextStore((state) => state.clearContext);
   const [input, setInput] = useState("");
   const [conversationExpanded,setConversationExpanded]=useState(false);
+  const embeddedRepliesId = useId();
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [usage, setUsage] = useState<Record<string, number>>({});
@@ -1534,6 +1535,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     setBackendThreadId(null);
     setActiveConversation({ threadId: null, status: "blank", source: "new", activeWorkflow: null });
     setMessages([]);
+    setConversationExpanded(false);
     stopVoiceCapture();
     setVoiceMode("idle");
     setSidebarOpen(false);
@@ -1742,9 +1744,17 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
           onSendVoice={() => finishVoiceCapture("send")}
           onCancelVoice={() => { stopVoiceCapture(); setTranscript(""); setAudioLevels([]); }}
         /></div>);
-  if (embedded) return <section className="oyi-embedded-conversation" aria-label="Oyi contextual conversation" data-expanded={conversationExpanded}>
-    <div className="flex justify-end px-2"><button type="button" aria-expanded={conversationExpanded} aria-label={conversationExpanded?"Minimize Oyi conversation":"Expand Oyi conversation"} onClick={()=>setConversationExpanded(v=>!v)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[color:var(--ois-ink-550)]">{conversationExpanded?"Minimize":"Expand"}{conversationExpanded?<ChevronDown size={14}/>:<ChevronUp size={14}/>}</button></div>
-    {conversationExpanded && (messages.length || voiceError || targetError || !interaction.online) ? <div className="oyi-embedded-replies" aria-live="polite">{!interaction.online ? <OyiNotice tone="offline">Reconnect to send a message.</OyiNotice> : null}{voiceError ? <OyiNotice tone="warning">{voiceError}</OyiNotice> : null}{targetError ? <OyiNotice tone="warning">{targetError}</OyiNotice> : null}{messages.map(renderMessage)}<div ref={bottomRef}/></div> : null}
+  const showEmbeddedToggle = desktop || messages.length > 0;
+  const showEmbeddedReplies = showEmbeddedToggle && conversationExpanded;
+  const embeddedNotice = !interaction.online || voiceError || targetError ? <>
+    {!interaction.online ? <OyiNotice tone="offline">Reconnect to send a message.</OyiNotice> : null}
+    {voiceError ? <OyiNotice tone="warning">{voiceError}</OyiNotice> : null}
+    {targetError ? <OyiNotice tone="warning">{targetError}</OyiNotice> : null}
+  </> : null;
+  if (embedded) return <section className="oyi-embedded-conversation" aria-label="Oyi contextual conversation" data-expanded={showEmbeddedReplies}>
+    {showEmbeddedToggle ? <div className="oyi-embedded-toggle-row flex justify-end px-2"><button type="button" aria-expanded={showEmbeddedReplies} aria-controls={embeddedRepliesId} aria-label={showEmbeddedReplies?"Minimize Oyi conversation":"Expand Oyi conversation"} onClick={()=>setConversationExpanded(v=>!v)} className="oyi-embedded-toggle inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[color:var(--ois-ink-550)]">{showEmbeddedReplies?"Minimize":"Expand"}{showEmbeddedReplies?<ChevronDown size={14}/>:<ChevronUp size={14}/>}</button></div> : null}
+    {!desktop && !showEmbeddedReplies && embeddedNotice ? <div className="oyi-embedded-notice" role="status">{embeddedNotice}</div> : null}
+    <div id={embeddedRepliesId} className="oyi-embedded-replies" aria-live="polite" hidden={!showEmbeddedReplies || !(messages.length || embeddedNotice)}>{showEmbeddedReplies ? <>{embeddedNotice}{messages.map(renderMessage)}<div ref={bottomRef}/></> : null}</div>
     {liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={endLiveVoice} onResume={() => { if (navigator.onLine && !controlsBusy) liveSessionRef.current?.resume(); }} /> : null}
     {sharedComposer}
   </section>;
