@@ -107,9 +107,8 @@
  }
  .oyi-embedded-conversation .oyi-embedded-toggle-row { padding:0 2px 3px; }
  .oyi-embedded-conversation .oyi-embedded-toggle {
-  min-height:36px; padding-inline:10px;
-  background:var(--ois-composer-canvas);
-  border:1px solid var(--ois-workspace-border);
+  display:grid; place-items:center; width:44px; height:44px; padding:0;
+  background:transparent; border:0; color:var(--ois-workspace-text);
  }
  .oyi-embedded-conversation .oyi-embedded-replies {
   max-height:min(38dvh, max(72px, calc(var(--vvh,100dvh) - 220px)));
