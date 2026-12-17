@@ -135,6 +135,16 @@
  }
  .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message { margin-bottom:6px; }
  .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message:last-of-type { margin-bottom:0; }
+ /* Embedded replies sit on the composer canvas, so use its appearance tokens. */
+ .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message[data-role="assistant"] .oyi-caption {
+  color:var(--ois-workspace-text); opacity:1;
+ }
+ .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message[data-role="user"] .oyi-caption {
+  color:var(--ois-workspace-muted); opacity:1;
+ }
+ .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message .oyi-caption .oyi-caption-line {
+  color:inherit; opacity:1;
+ }
  .oyi-embedded-conversation .oyi-embedded-notice { margin-bottom:6px; }
  .oyi-embedded-conversation .oyi-composer {
   background:var(--ois-composer-canvas);

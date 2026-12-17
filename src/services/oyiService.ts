@@ -323,7 +323,10 @@ export const oyiService = {
       scope_mode_hint: input.scope_mode_hint || null,
     };
     let envelope: ConversationEnvelope;
-    if (onProgress && typeof ReadableStream !== "undefined" && typeof TextDecoder !== "undefined" && typeof fetch === "function") {
+    // Diagnostic preview only: choose the transport before dispatch. Never retry a turn.
+    const compareStream = typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("oyi_chat_transport") === "stream";
+    if (compareStream && onProgress && typeof ReadableStream !== "undefined" && typeof TextDecoder !== "undefined" && typeof fetch === "function") {
       // Axios fetch adapter preserves existing auth, scope and request interceptors.
       // Never retry a POST after dispatch, including on a disconnected stream.
       const res = await API.post("/oyi/runtime/conversation", payload, {
