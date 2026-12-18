@@ -36,10 +36,11 @@ final class NativeVoiceEnrollmentScreen: UIViewController {
         view.backgroundColor = .systemBackground
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(close))
         let description = UILabel()
-        description.text = "Pair this iPhone with the private Oyi voice sandbox. Share only the installation ID and public key fingerprint with the approved operator."
+        description.text = "Pair this iPhone with the private Oyi voice sandbox. Share only these public pairing details with the approved operator: installation ID, public key fingerprint and public key."
         description.numberOfLines = 0
         description.font = .preferredFont(forTextStyle: .body)
         summary.numberOfLines = 0
+        summary.lineBreakMode = .byCharWrapping
         summary.font = .preferredFont(forTextStyle: .footnote)
         summary.accessibilityIdentifier = "privateVoicePairingDetails"
         status.numberOfLines = 0
@@ -123,8 +124,13 @@ final class NativeVoiceEnrollmentScreen: UIViewController {
     }
 
     private func publicPairingDetails(_ install: SecureEnclaveVoiceInstallation) -> String {
-        "Installation ID: " + install.installationId.uuidString.lowercased() +
-            "\nPublic SPKI SHA-256: " + install.publicKeyFingerprint
+        let publicDER = install.publicKeySPKI.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        return "Installation ID: " + install.installationId.uuidString.lowercased() +
+            "\nPublic SPKI SHA-256: " + install.publicKeyFingerprint +
+            "\nPublic SPKI DER (base64url): " + publicDER
     }
 
     @objc private func copyPin() {

@@ -28,13 +28,18 @@ PLIST
 cat > "$tmp/main.swift" <<'SWIFT'
 import UIKit
 
-// No hardware is simulated. The actual UI's Secure Enclave failure path is
-// exercised against a stub that consistently reports unavailable.
+// UI-only checks, not hardware. A fixture stub provides both the unavailable
+// path and deterministic public pin bytes for display/copy verification.
 final class SecureEnclaveVoiceInstallation {
     enum Unavailable: Error { case noEnclave }
-    let installationId = UUID()
-    let publicKeyFingerprint = ""
-    static func loadOrCreate(allowCreate: Bool) throws -> SecureEnclaveVoiceInstallation { throw Unavailable.noEnclave }
+    static var shouldSucceed = false
+    let installationId = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+    let publicKeyFingerprint = String(repeating: "a", count: 64)
+    let publicKeySPKI = Data([0xfb, 0xff, 0x00, 0xf0])
+    static func loadOrCreate(allowCreate: Bool) throws -> SecureEnclaveVoiceInstallation {
+        guard shouldSucceed else { throw Unavailable.noEnclave }
+        return .init()
+    }
 }
 
 func visit(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap(visit) }
@@ -47,12 +52,21 @@ func verify() -> Bool {
           let pair = initial.compactMap({ $0 as? UIButton }).first(where: { $0.titleLabel?.text == "Generate or show installation" }) else { return false }
     pair.sendActions(for: .touchUpInside)
     let failure = initial.compactMap { $0 as? UILabel }.contains { $0.text?.contains("No substitute key") == true }
+    SecureEnclaveVoiceInstallation.shouldSucceed = true
+    pair.sendActions(for: .touchUpInside)
+    let labels = initial.compactMap { $0 as? UILabel }
+    let expected = "Installation ID: 11111111-2222-3333-4444-555555555555\nPublic SPKI SHA-256: " +
+        String(repeating: "a", count: 64) + "\nPublic SPKI DER (base64url): -_8A8A"
+    let shown = labels.contains { $0.text == expected }
+    let copy = initial.compactMap { $0 as? UIButton }.first { $0.titleLabel?.text == "Copy public pairing details" }
+    copy?.sendActions(for: .touchUpInside)
+    let copied = UIPasteboard.general.string == expected
     let ready = NativeVoiceEnrollmentScreen(configuration: .init(canEnroll: { true },
         submit: { _, _, _ in preconditionFailure("Fixture must not submit") }, revoke: { _ in }))
     ready.loadViewIfNeeded()
     let permittedUI = visit(ready.view)
     let voucher = permittedUI.compactMap { $0 as? UITextField }.first
-    return failure && voucher?.isSecureTextEntry == true && voucher?.isHidden == false && voucher?.isEnabled == false
+    return failure && shown && copied && voucher?.isSecureTextEntry == true && voucher?.isHidden == false && voucher?.isEnabled == false
 }
 
 final class FixtureDelegate: UIResponder, UIApplicationDelegate {
