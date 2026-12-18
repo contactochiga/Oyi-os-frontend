@@ -25,13 +25,16 @@ try {
   const user = { id:"synthetic-resident", role:"resident", full_name:"Test Resident", estate_id:"fixture-estate", home_id:"fixture-home", onboarding_complete:true };
   const token = ["{}",JSON.stringify(user),"fixture-not-a-real-signature"].map(x => Buffer.from(x).toString("base64url")).join(".");
   await context.addInitScript(({token,user}) => {
-    localStorage.setItem("oyi_consumer_token_ls",token);
-    localStorage.setItem("oyi_consumer_user_ls",JSON.stringify(user));
+    if (!sessionStorage.getItem("voice-fixture-initialized")) {
+      localStorage.setItem("oyi_consumer_token_ls",token);
+      localStorage.setItem("oyi_consumer_user_ls",JSON.stringify(user));
+      sessionStorage.setItem("voice-fixture-initialized","1");
+    }
     navigator.mediaDevices.getUserMedia = async () => new MediaStream();
 
   },{token,user});
   const threadId = "fixture-thread";
-  const peer = { id:"fixture-facility", full_name:"Facility Test Operator" };
+  const peer = { id:"fixture-facility", full_name:"Facility Test Operator", avatar_url:"https://images.example.invalid/portrait.svg" };
   const target = {threadId, homeId:user.home_id, residentId:user.id, facilityActorId:peer.id};
   const thread = { id:threadId, kind:"direct", peer, call_target:target };
   const ineligibleThread = { id:"fixture-normal-thread", kind:"direct", peer:{id:"staff-other",full_name:"Ineligible Operator"}, call_target:{...target,threadId:"fixture-normal-thread",facilityActorId:"staff-other",homeId:"other-home"} };
@@ -56,11 +59,16 @@ try {
     };
   }
   let includeRecord = false;
+  let portraitLoads = false;
   const requests = [];
   await context.route("**/*", async route => {
     const req = route.request();
     const url = new URL(req.url());
     if (url.origin === origin) return route.continue();
+    if (url.href === peer.avatar_url) {
+      if (!portraitLoads) return route.abort();
+      return route.fulfill({contentType:"image/svg+xml",headers:{"Cache-Control":"no-store"},body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="#24376a"/><circle cx="48" cy="48" r="27" fill="#64a6f7"/><path d="M34 50h28 M48 36v28" stroke="white" stroke-width="4"/></svg>'});
+    }
     if (url.origin !== backend) return route.abort();
     const headers = { "Access-Control-Allow-Origin":origin,"Access-Control-Allow-Credentials":"true","Access-Control-Allow-Headers":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS" };
     if (req.method() === "OPTIONS") return route.fulfill({status:204,headers});
@@ -122,12 +130,18 @@ try {
   assert.equal(await failure.count(),0,"local status cannot leak into another conversation");
   await page.getByRole("button",{name:"Back",exact:true}).click();
   await openThread.click();
+  await page.goto(origin + `/messages?threadId=${threadId}`); // full reload/new application root
+  await failure.waitFor();
+  assert.match(await failure.innerText(),/Facility isn’t ready/);
+  assert.equal(await page.getByLabel("Outgoing voice call history",{exact:true}).count(),0);
   await failure.getByRole("button",{name:"Dismiss call status"}).click();
   await failure.waitFor({state:"detached"});
   rejectOutgoing = false;
   await phone.click();
-  const outbound = page.getByRole("dialog",{name:"Facility"});
+  const outbound = page.getByRole("dialog",{name:"Facility Test Operator"});
   await outbound.getByText("Calling Facility…",{exact:true}).waitFor();
+  await outbound.getByText("FO",{exact:true}).waitFor();
+  assert.equal(await outbound.locator('img[src*="portrait.svg"]').count(),0,"broken avatar fell back to authorized initials");
   assert.deepEqual(commands.find(([name])=>name==="internal-call:register"),["internal-call:register",{surface:"consumer",homeId:user.home_id}]);
   assert.deepEqual(commands.find(([name])=>name==="internal-call:start"),["internal-call:start",{threadId,homeId:user.home_id,residentId:user.id}]);
   await outbound.getByRole("button",{name:"Minimize"}).click();
@@ -154,10 +168,19 @@ try {
   assert.equal(await settings.count(),0,"no Home availability banner");
   assert.equal(await page.getByRole("complementary",{name:"Active Facility call"}).count(),0);
   await page.setViewportSize({width:390,height:844});
-  const invite = {callId:"fixture-call",homeId:user.home_id,threadId,expiresAt:Date.now()+30000};
+  const invite = {callId:"fixture-call",homeId:user.home_id,threadId,expiresAt:Date.now()+30000,callerId:peer.id};
+  portraitLoads = true;
   event("internal-call:incoming",invite);
-  const dialog = page.getByRole("dialog",{name:"Facility"});
+  const dialog = page.getByRole("dialog",{name:"Facility Test Operator"});
   await dialog.waitFor();
+  assert.equal(await dialog.getByText("FO",{exact:true}).count(),1);
+  const portrait = dialog.locator('img[src*="portrait.svg"]');
+  await portrait.waitFor();
+  await page.waitForFunction(() => {
+    const image = document.querySelector('dialog img[src*="portrait.svg"]');
+    return !!image && image.complete && image.naturalWidth > 0 && image.referrerPolicy === "no-referrer";
+  });
+  if (process.env.PILOT_AVATAR_PROOF) await page.screenshot({path:process.env.PILOT_AVATAR_PROOF});
   await dialog.getByRole("button",{name:"Minimize"}).click();
   const strip = page.getByRole("complementary",{name:"Active Facility call"});
   await strip.waitFor();
@@ -167,6 +190,15 @@ try {
   await dialog.waitFor({state:"detached"});
   await strip.waitFor({state:"detached"});
   assert.equal(await page.getByText("Missed Facility call.",{exact:true}).count(),0,"no terminal Home status");
+  // Valid incoming signal without matching actor/thread metadata cannot borrow the preceding avatar/name.
+  const wrongPeer = {...invite,callId:"no-peer-known",callerId:"another-peer"};
+  event("internal-call:incoming",wrongPeer);
+  const neutral = page.getByRole("dialog",{name:"Voice call",exact:true});
+  await neutral.waitFor();
+  assert.equal(await neutral.getByText("Facility Test Operator",{exact:true}).count(),0);
+  assert.equal(await neutral.getByText("VC",{exact:true}).count(),1);
+  event("internal-call:state",{callId:wrongPeer.callId,homeId:user.home_id,state:"ended",reason:"cancelled"});
+  await neutral.waitFor({state:"detached"});
   await page.setViewportSize({width:1280,height:900});
   await page.getByRole("button",{name:"Open messages",exact:true}).first().click();
   await page.waitForURL("**/messages");
@@ -205,7 +237,17 @@ try {
   await openThread.waitFor();
   assert.equal(await incoming.count(),0);
   assert.ok(!requests.some(url=>url.pathname.includes(otherThreadId)), "unknown deep link may not fetch another home's thread");
-  console.log("PASS: eligible mobile header starts and cancels a scoped outgoing call; Home fullscreen ring at 390px; minimized call, cleared terminal overlay and server-only inline history with scoped notification routing.");
+  rejectOutgoing = true;
+  await page.goto(origin + `/messages?threadId=${threadId}`);
+  await phone.click();
+  await failure.waitFor();
+  assert.ok(await page.evaluate(() => localStorage.getItem("oyi:foreground-pilot:local-attempt")));
+  await page.locator(".oyi-desktop-account summary").click();
+  await page.getByRole("button",{name:"Log out",exact:true}).click();
+  await page.getByText("Log out of Oyi?",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Log out",exact:true}).click();
+  await page.waitForFunction(() => !localStorage.getItem("oyi:foreground-pilot:local-attempt"));
+  console.log("PASS: scoped persistent call status, real app sign-out, verified caller identity and broken avatar fallback. Also: eligible mobile header starts and cancels a scoped outgoing call; Home fullscreen ring at 390px; minimized call, cleared terminal overlay and server-only inline history with scoped notification routing.");
 } finally {
   await browser.close();
   await new Promise(resolve=>server.close(resolve));
