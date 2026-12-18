@@ -50,9 +50,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <NotificationsBridge />
             <ContextIsolationBridge />
             <PresenceBridge />
-            <InternalCallPilotBridge />
             <GeoFenceBridge />
-            {children}
+            <InternalCallPilotBridge>{children}</InternalCallPilotBridge>
           </AuthProvider>
         </ReactQueryProvider>
       </body>

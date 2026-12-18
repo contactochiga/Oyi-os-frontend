@@ -100,7 +100,4 @@
   color: #f5f8ff;
   box-shadow: 0 8px 24px #101a3655;
 }
-.compact p:first-child { font-weight: 650; font-size: .87rem; }
-.compact p:nth-child(2) { color: #cfdbed; font-size: .76rem; }
-.compact .secondary { margin-top: .3rem; padding: .45rem .65rem; font-size: .75rem; }
 .reopen { width: 100%; min-height: 43px; justify-content: space-between; padding: .55rem .8rem; }
