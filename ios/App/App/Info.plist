@@ -37,6 +37,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
+		<string>voip</string>
 		<string>processing</string>
 		<string>fetch</string>
 		<string>location</string>

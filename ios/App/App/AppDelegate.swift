@@ -6,9 +6,13 @@ import UserNotifications
 class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
 
     var window: UIWindow?
+    private var nativeVoice: NativeVoiceBridge?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        if let transport = NativeVoiceBridge.configuredTransport() {
+            nativeVoice = NativeVoiceBridge(transport: transport)
+        }
         return true
     }
 
