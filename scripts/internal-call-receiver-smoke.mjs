@@ -4,7 +4,7 @@ import ts from "typescript";
 
 const code = await fs.readFile(new URL("../src/oyi/internalCallReceiver.ts", import.meta.url), "utf8");
 const transpiled = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
-const { InternalCallReceiver } = await import("data:text/javascript;base64," + Buffer.from(transpiled).toString("base64"));
+const { InternalCallReceiver, foregroundGraceMs, elapsedCallTime } = await import("data:text/javascript;base64," + Buffer.from(transpiled).toString("base64"));
 const scope = "home-test";
 const channel = "internal-call:";
 const events = new Map();
@@ -31,7 +31,7 @@ const socket = {
 };
 
 let paints = [], closed = 0, captureCount = 0, stopped = 0;
-const track = { stop() { stopped++; } };
+const track = { enabled: true, stop() { stopped++; } };
 const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
 const negotiation = [];
 const peer = {
@@ -75,6 +75,7 @@ state("pilot-1", "accepted", "another-home");
 assert.equal(paints.at(-1), "answering");
 state("pilot-1", "accepted");
 assert.equal(paints.at(-1), "connecting");
+assert.equal(receiver.hasPendingMicrophoneConsent(), false);
 signal("other-call", "offer", { type: "offer", sdp: "m=audio x" });
 signal("pilot-1", "offer", { type: "offer", sdp: "m=video x" });
 signal("pilot-1", "ice", { candidate: "candidate:remote" });
@@ -88,6 +89,10 @@ assert.equal(sent.at(-1).payload.kind, "ice", "only relay local candidates once 
 peer.connectionState = "connected";
 peer.onconnectionstatechange();
 assert.equal(paints.at(-1), "connected");
+receiver.toggleMute();
+assert.equal(track.enabled, false, "muting changes the actual outgoing microphone track");
+receiver.toggleMute();
+assert.equal(track.enabled, true);
 state("pilot-1", "ended");
 assert.equal(paints.at(-1), "ready");
 assert.equal(stopped, 1);
@@ -109,6 +114,12 @@ const late = new InternalCallReceiver(socket, scope, () => {}, () => {}, () => n
 late.arm();
 invite("late");
 const finishing = late.accept();
+assert.equal(late.hasPendingMicrophoneConsent(), true);
+assert.equal(foregroundGraceMs(true), 20_000);
+assert.equal(foregroundGraceMs(false), 750);
+assert.equal(elapsedCallTime(undefined, 90_000), "00:00");
+assert.equal(elapsedCallTime(2000, 72_999), "01:10");
+assert.equal(elapsedCallTime(10_000, 2000), "00:00");
 late.decline();
 resolvePending(stream);
 await finishing;
