@@ -34,7 +34,7 @@ try {
 
   },{token,user});
   const threadId = "fixture-thread";
-  const peer = { id:"fixture-facility", full_name:"Facility Test Operator", avatar_url:"https://images.example.invalid/broken.png" };
+  const peer = { id:"fixture-facility", full_name:"Facility Test Operator", avatar_url:"https://images.example.invalid/portrait.svg" };
   const target = {threadId, homeId:user.home_id, residentId:user.id, facilityActorId:peer.id};
   const thread = { id:threadId, kind:"direct", peer, call_target:target };
   const ineligibleThread = { id:"fixture-normal-thread", kind:"direct", peer:{id:"staff-other",full_name:"Ineligible Operator"}, call_target:{...target,threadId:"fixture-normal-thread",facilityActorId:"staff-other",homeId:"other-home"} };
@@ -59,11 +59,16 @@ try {
     };
   }
   let includeRecord = false;
+  let portraitLoads = false;
   const requests = [];
   await context.route("**/*", async route => {
     const req = route.request();
     const url = new URL(req.url());
     if (url.origin === origin) return route.continue();
+    if (url.href === peer.avatar_url) {
+      if (!portraitLoads) return route.abort();
+      return route.fulfill({contentType:"image/svg+xml",headers:{"Cache-Control":"no-store"},body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="#24376a"/><circle cx="48" cy="48" r="27" fill="#64a6f7"/><path d="M34 50h28 M48 36v28" stroke="white" stroke-width="4"/></svg>'});
+    }
     if (url.origin !== backend) return route.abort();
     const headers = { "Access-Control-Allow-Origin":origin,"Access-Control-Allow-Credentials":"true","Access-Control-Allow-Headers":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS" };
     if (req.method() === "OPTIONS") return route.fulfill({status:204,headers});
@@ -136,7 +141,7 @@ try {
   const outbound = page.getByRole("dialog",{name:"Facility Test Operator"});
   await outbound.getByText("Calling Facility…",{exact:true}).waitFor();
   await outbound.getByText("FO",{exact:true}).waitFor();
-  assert.equal(await outbound.locator('img[src*="broken.png"]').count(),0,"broken avatar fell back to authorized initials");
+  assert.equal(await outbound.locator('img[src*="portrait.svg"]').count(),0,"broken avatar fell back to authorized initials");
   assert.deepEqual(commands.find(([name])=>name==="internal-call:register"),["internal-call:register",{surface:"consumer",homeId:user.home_id}]);
   assert.deepEqual(commands.find(([name])=>name==="internal-call:start"),["internal-call:start",{threadId,homeId:user.home_id,residentId:user.id}]);
   await outbound.getByRole("button",{name:"Minimize"}).click();
@@ -164,10 +169,18 @@ try {
   assert.equal(await page.getByRole("complementary",{name:"Active Facility call"}).count(),0);
   await page.setViewportSize({width:390,height:844});
   const invite = {callId:"fixture-call",homeId:user.home_id,threadId,expiresAt:Date.now()+30000,callerId:peer.id};
+  portraitLoads = true;
   event("internal-call:incoming",invite);
   const dialog = page.getByRole("dialog",{name:"Facility Test Operator"});
   await dialog.waitFor();
   assert.equal(await dialog.getByText("FO",{exact:true}).count(),1);
+  const portrait = dialog.locator('img[src*="portrait.svg"]');
+  await portrait.waitFor();
+  await page.waitForFunction(() => {
+    const image = document.querySelector('dialog img[src*="portrait.svg"]');
+    return !!image && image.complete && image.naturalWidth > 0 && image.referrerPolicy === "no-referrer";
+  });
+  if (process.env.PILOT_AVATAR_PROOF) await page.screenshot({path:process.env.PILOT_AVATAR_PROOF});
   await dialog.getByRole("button",{name:"Minimize"}).click();
   const strip = page.getByRole("complementary",{name:"Active Facility call"});
   await strip.waitFor();
