@@ -93,7 +93,7 @@ export const messagesService = {
       const res = await API.get("/messages/inbox", { params: scopeParams(scope) });
       return res.data?.threads ?? [];
     } catch (err: any) {
-      return { error: pickError(err, "Failed to load messages") } as any;
+      return { error: pickError(err, "Failed to load messages"), status: Number(err?.response?.status || 0) } as any;
     }
     })().finally(() => {
       inboxInFlight.delete(key);

@@ -7,6 +7,7 @@ import { useSessionStore, type SessionUser } from "@/store/useSessionStore";
 import { useSystemPreferences } from "@/store/useSystemPreferences";
 import API, { setApiAuthToken } from "@/services/api";
 import { clearOyiWatchSession, syncOyiWatchSession } from "@/services/watchSyncService";
+import { clearLocalCallFailures } from "@/oyi/pilotCallPresentation";
 import { clearOnboardingTourTemporaryState } from "@/services/onboardingTour";
 
 type AuthContextType = {
@@ -45,6 +46,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     })();
   }, [hydrate]);
+
+  useEffect(() => {
+    if (ready && (!token || !user?.id)) {
+      try { clearLocalCallFailures(window.localStorage); } catch {}
+    }
+  }, [ready, token, user?.id]);
 
   // ✅ ALWAYS attach auth header in one place
   useEffect(() => {
@@ -121,6 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [token]);
 
   function logout() {
+    try { clearLocalCallFailures(window.localStorage); } catch {}
     void clearOyiWatchSession().catch(() => {
       // Watch session clearing is best-effort; local logout must still complete.
     });

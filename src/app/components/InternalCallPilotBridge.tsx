@@ -3,12 +3,15 @@
 import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type SetStateAction, type PointerEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Maximize2, Mic, MicOff, Phone, PhoneOff, X } from "lucide-react";
 import useAuth from "@/hooks/useAuth";
+import { useSessionStore } from "@/store/useSessionStore";
 import useActiveContext from "@/hooks/useActiveContext";
 import { getSocket } from "@/services/socket";
 import { elapsedCallTime, foregroundGraceMs, InternalCallReceiver, type ConsumerCallTarget, type PilotSnapshot } from "@/oyi/internalCallReceiver";
 import styles from "./InternalCallPilotBridge.module.css";
+import messagesService from "@/services/messagesService";
+import { CALL_FAILURE_TTL_MS, deleteLocalCallFailure, FAILURE_LABELS, getLocalCallFailure, matchingCallPeer, saveLocalCallFailure, supersededLocalFailure, type CallLocalScope, type CallPeer, type DurableCallMarker } from "@/oyi/pilotCallPresentation";
 
-type CallSettings = { status: PilotSnapshot; arm: () => void; disarm: () => void; start: (target: ConsumerCallTarget) => void; connected: boolean; expanded: boolean; reopen: () => void; elapsed: string; dismiss: () => void; trackInlineThread: Dispatch<SetStateAction<string | null>> };
+type CallSettings = { status: PilotSnapshot; arm: () => void; disarm: () => void; start: (target: ConsumerCallTarget) => void; connected: boolean; expanded: boolean; reopen: () => void; elapsed: string; localRevision: number; dismiss: () => void; trackInlineThread: Dispatch<SetStateAction<string | null>> };
 export function MessagesCallButton({ target, peerName }: { target?: ConsumerCallTarget | null; peerName: string }) {
   const settings = useContext(CallSettingsContext);
   if (!target || !settings) return null;
@@ -19,9 +22,16 @@ export function MessagesCallButton({ target, peerName }: { target?: ConsumerCall
 }
 const CallSettingsContext = createContext<CallSettings | null>(null);
 
-export function MessagesInlineCallStatus({ threadId }: { threadId: string }) {
+export function MessagesInlineCallStatus({ threadId, scope, authorized, records }: {
+  threadId: string; scope: CallLocalScope | null; authorized: boolean; records: readonly DurableCallMarker[];
+}) {
   const settings = useContext(CallSettingsContext);
   const row = useRef<HTMLDivElement>(null);
+  const [failureRow, setFailureRow] = useState<{ key: string; text: string } | null>(null);
+  const scopeKey = scope ? [scope.actorId,scope.estateId,scope.homeId,threadId].join(":") : "";
+  const inlineOwns = settings?.status.threadId === threadId;
+  const inlineFailureCode = inlineOwns && settings?.status.localFailure ? settings.status.failureCode : undefined;
+  const inlineFailureAt = inlineOwns && settings?.status.localFailure ? settings.status.failureAt : undefined;
   const track = settings?.trackInlineThread;
   useEffect(() => {
     if (!track || !threadId) return;
@@ -29,28 +39,52 @@ export function MessagesInlineCallStatus({ threadId }: { threadId: string }) {
     return () => track(current => current === threadId ? null : current);
   }, [track, threadId]);
   const phase = settings?.status.phase;
-  const fail = settings?.status.localFailure === true && !!settings?.status.notice;
+  const revision = settings?.localRevision;
+  const clearFailure = () => {
+    if (scope) { try { deleteLocalCallFailure(window.localStorage, scope, threadId); } catch {} }
+    setFailureRow(null);
+    settings?.dismiss();
+  };
+  useEffect(() => {
+    let stored = null;
+    if (scope && revision != null && authorized) {
+      try { stored = getLocalCallFailure(window.localStorage, scope, threadId, true, records); } catch {}
+    }
+    const local = stored || (scope && authorized && inlineFailureCode && inlineFailureAt &&
+      !supersededLocalFailure(scope.actorId, inlineFailureAt, records)
+      ? { code:inlineFailureCode, createdAt:inlineFailureAt } : null);
+    const ttl = local ? local.createdAt + CALL_FAILURE_TTL_MS - Date.now() : 0;
+    setFailureRow(local && ttl > 0 ? { key:scopeKey, text:FAILURE_LABELS[local.code] } : null);
+    if (ttl <= 0) return;
+    const timer = window.setTimeout(() => {
+      if (scope) { try { deleteLocalCallFailure(window.localStorage, scope, threadId); } catch {} }
+      setFailureRow(null);
+    }, ttl);
+    return () => window.clearTimeout(timer);
+  }, [scope, threadId, authorized, records, revision, inlineFailureAt, inlineFailureCode, scopeKey]);
+  const failure = authorized && failureRow?.key === scopeKey ? failureRow.text : null;
+  const fail = !!failure;
   const active = phase === "dialing" || phase === "outgoing" || phase === "incoming"
     || phase === "answering" || phase === "connecting" || phase === "connected" || phase === "reconnecting";
-  const visible = Boolean(settings && threadId && settings.status.threadId === threadId && (fail || (active && !settings.expanded)));
+  const visible = Boolean(settings && authorized && threadId && (fail || (inlineOwns && active && !settings.expanded)));
   useEffect(() => { if (visible) row.current?.scrollIntoView({ block: "nearest" }); }, [visible, threadId]);
   if (!settings || !visible) return null;
-  const { status, elapsed, reopen, dismiss } = settings;
+  const { status, elapsed, reopen } = settings;
   const label = status.phase === "reconnecting" ? "Reconnecting voice call"
     : status.phase === "connected" ? "Ongoing voice call"
     : status.phase === "incoming" ? "Incoming voice call"
     : status.phase === "outgoing" ? "Ringing"
     : status.phase === "dialing" ? "Preparing voice call" : "Connecting voice call";
   const detail = status.phase === "connected" ? elapsed : status.phase === "outgoing" ? "Waiting for Facility to answer" : null;
-  return <div ref={row} className={`flex ${status.direction === "outgoing" ? "justify-end" : "justify-start"}`}>
+  return <div ref={row} className={`flex ${fail || status.direction === "outgoing" ? "justify-end" : "justify-start"}`}>
     <div role="status" aria-label={fail ? "Local call status" : "Current call status"}
       className="inline-flex max-w-[92%] items-center gap-2.5 rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-1.5">
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--ois-wash-60)]"><Phone size={15} aria-hidden="true"/></span>
       <div className="min-w-0">
         <p className="text-sm font-medium">{fail ? "Couldn’t start voice call" : label}</p>
-        {fail || detail ? <p className="break-words text-[11px] text-[color:var(--ois-ink-600)]">{fail ? status.notice : detail}</p> : null}
+        {fail || detail ? <p className="break-words text-[11px] text-[color:var(--ois-ink-600)]">{fail ? failure : detail}</p> : null}
       </div>
-      {fail ? <button type="button" aria-label="Dismiss call status" className="grid min-h-11 w-9 shrink-0 place-items-center" onClick={dismiss}><X size={16}/></button>
+      {fail ? <button type="button" aria-label="Dismiss call status" className="grid min-h-11 w-9 shrink-0 place-items-center" onClick={clearFailure}><X size={16}/></button>
         : <button type="button" className="min-h-11 shrink-0 px-1 text-xs font-semibold" onClick={reopen}>Return to call</button>}
     </div>
   </div>;
@@ -119,6 +153,17 @@ function SlideToAnswer({ answer }: { answer: () => void }) {
   </div>;
 }
 
+function CallAvatar({ peer }: { peer: CallPeer | null }) {
+  const [broken, setBroken] = useState<string>();
+  const words = peer?.name?.trim().split(/\s+/).filter(Boolean) || [];
+  const initials = words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0]?.slice(0, 2) || "VC";
+  const image = peer?.avatar && peer.avatar !== broken ? peer.avatar : null;
+  return <div className={styles.orb} aria-hidden="true">
+    <span>{initials.toUpperCase()}</span>
+    {image ? <img alt="" src={image} referrerPolicy="no-referrer" onError={() => setBroken(image)} /> : null}
+  </div>;
+}
+
 function ForegroundCallPilot({ children }: { children: ReactNode }) {
   const { token, user } = useAuth();
   const { ready, estate_id, home_id } = useActiveContext();
@@ -129,6 +174,8 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<PilotSnapshot>({ phase: "off" });
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [localRevision, setLocalRevision] = useState(0);
+  const [peer, setPeer] = useState<(CallPeer & { threadId: string; homeId: string; actorId: string }) | null>(null);
   const [expanded, setExpanded] = useState(true);
   const [inlineThread, trackInlineThread] = useState<string | null>(null);
   const [now, setNow] = useState(0);
@@ -141,6 +188,13 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
     const pilot: InternalCallReceiver = new InternalCallReceiver(socket, home_id, next => {
       if (next.phase === "incoming" || next.phase === "dialing") setExpanded(true);
+      const session = useSessionStore.getState();
+      if (next.threadId && next.failureCode && next.localFailure && session.token === token && session.user?.id === user.id) {
+        try {
+          saveLocalCallFailure(window.localStorage, { actorId: String(user.id), estateId: estate_id, homeId: home_id }, next.threadId, next.failureCode, next.failureAt || Date.now());
+          setLocalRevision(n => n + 1);
+        } catch {}
+      }
       setStatus(next);
       if (next.connectedAt != null) setNow(Date.now());
       // Re-evaluate the shorter background grace if consent completed while
@@ -216,6 +270,23 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
 
   const { phase, connectedAt, muted } = status;
   const inCall = phase === "dialing" || phase === "outgoing" || phase === "incoming" || phase === "answering" || phase === "connecting" || phase === "connected" || phase === "reconnecting";
+  const threadId = status.threadId;
+  const peerId = status.peerId;
+  const actorId = user?.id;
+  useEffect(() => {
+    setPeer(null);
+    if (!inCall || !threadId || !peerId || !actorId || !home_id || !estate_id || !ready) return;
+    let current = true;
+    const scope = { actorId, homeId: home_id, estateId: estate_id };
+    void messagesService.listInbox({ home_id, estate_id }).then(threads => {
+      if (!current || !Array.isArray(threads)) return;
+      const safe = threads.map(thread => matchingCallPeer(scope, thread, threadId, peerId)).find(Boolean);
+      if (safe) setPeer({ ...safe, threadId, homeId: home_id, actorId });
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [inCall, threadId, peerId, actorId, home_id, estate_id, ready]);
+  const displayPeer = peer?.actorId === actorId && peer?.homeId === home_id && peer?.threadId === threadId && peer?.id === peerId ? peer : null;
+
   useEffect(() => {
     if (!inCall || !expanded) return;
     const el = dialog.current;
@@ -245,6 +316,10 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
   function start(target: ConsumerCallTarget) {
     if (!receiver.current || !socketConnected || target.homeId !== home_id || target.residentId !== user?.id) return;
     primeAudio();
+    if (estate_id && home_id && user?.id) {
+      try { deleteLocalCallFailure(window.localStorage, { actorId: user.id, estateId: estate_id, homeId: home_id }, target.threadId); } catch {}
+      setLocalRevision(n => n + 1);
+    }
     void receiver.current.start(target);
   }
 
@@ -264,7 +339,7 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
 
   const validContext = Boolean(token && user?.id && ready && estate_id && home_id);
   const callSettings = validContext ? {
-    status, arm, start, connected: socketConnected, expanded, trackInlineThread,
+    status, arm, start, connected: socketConnected, expanded, trackInlineThread, localRevision,
     elapsed: elapsedCallTime(connectedAt, now), reopen: () => setExpanded(true),
     dismiss: () => setStatus(current => current.localFailure ? { phase: current.phase } : current),
     disarm: () => receiver.current?.disarm() } : null;
@@ -283,8 +358,8 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
           <span>Oyi · Internal audio</span>
         </div>
         <div className={styles.person}>
-          <div className={styles.orb} aria-hidden="true"><Phone size={42}/></div>
-          <h2 id="internal-call-title">Facility</h2>
+          <CallAvatar peer={displayPeer || null} />
+          <h2 id="internal-call-title">{displayPeer?.name || "Voice call"}</h2>
           <p role="status">{label}</p>
           {audioBlocked ? <button className={styles.secondary} type="button" onClick={() => void player.current?.play().then(() => setAudioBlocked(false)).catch(() => setAudioBlocked(true))}>Play call audio</button> : null}
         </div>

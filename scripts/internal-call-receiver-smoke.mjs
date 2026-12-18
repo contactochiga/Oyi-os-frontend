@@ -3,8 +3,11 @@ import fs from "node:fs/promises";
 import ts from "typescript";
 
 const code = await fs.readFile(new URL("../src/oyi/internalCallReceiver.ts", import.meta.url), "utf8");
-const transpiled = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
-const { InternalCallReceiver, foregroundGraceMs, elapsedCallTime } = await import("data:text/javascript;base64," + Buffer.from(transpiled).toString("base64"));
+const transpile = (source) => ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
+const moduleURL = (source) => "data:text/javascript;base64," + Buffer.from(source).toString("base64");
+const presentation = await fs.readFile(new URL("../src/oyi/pilotCallPresentation.ts", import.meta.url), "utf8");
+const transpiled = transpile(code).replace('"./pilotCallPresentation"', JSON.stringify(moduleURL(transpile(presentation))));
+const { InternalCallReceiver, foregroundGraceMs, elapsedCallTime } = await import(moduleURL(transpiled));
 const scope = "home-test";
 const channel = "internal-call:";
 const events = new Map();

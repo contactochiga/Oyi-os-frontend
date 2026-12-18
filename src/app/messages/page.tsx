@@ -15,6 +15,7 @@ import messagesService, {
   ChatResident,
   InboxThread,
 } from "@/services/messagesService";
+import { deleteLocalCallFailure, retainAuthorizedLocalCallFailures } from "@/oyi/pilotCallPresentation";
 import { getSocket } from "@/services/socket";
 import { loadOyiCoreExecutionHistory } from "@/services/oyiCoreRuntimeService";
 import { useRuntimeIntelligenceStore } from "@/store/useRuntimeIntelligenceStore";
@@ -118,6 +119,8 @@ function MessagesWorkspace() {
     () => ({ estate_id: activeContext.estate_id || null, home_id: activeContext.home_id || null }),
     [activeContext.estate_id, activeContext.home_id],
   );
+  const localCallScope = useMemo(() => user?.id && scope.estate_id && scope.home_id
+    ? { actorId: String(user.id), estateId: scope.estate_id, homeId: scope.home_id } : null, [user?.id, scope.estate_id, scope.home_id]);
   const myId = useMemo(() => String((user as any)?.id || (user as any)?.user_id || (user as any)?.sub || ""), [user]);
 
   const [threads, setThreads] = useState<InboxThread[]>([]);
@@ -163,8 +166,15 @@ function MessagesWorkspace() {
     const list = await messagesService.listInbox(scope);
     if (!alive.current || contextKey !== activeContextKeyRef.current) return;
     if ((list as any)?.error) {
+      if (localCallScope && [401, 403].includes(Number((list as any).status))) {
+        try { deleteLocalCallFailure(window.localStorage, localCallScope); } catch {}
+        setThreads([]);
+      }
       setErr(String((list as any).error));
       return;
+    }
+    if (localCallScope && Array.isArray(list)) {
+      try { retainAuthorizedLocalCallFailures(window.localStorage, localCallScope, list.map(thread => thread.id)); } catch {}
     }
     setThreads(Array.isArray(list) ? list : []);
   }
@@ -766,7 +776,7 @@ function MessagesWorkspace() {
                 );
               })
             )}
-            {activeThread?.id ? <MessagesInlineCallStatus threadId={activeThread.id}/> : null}
+            {activeThread?.id ? <MessagesInlineCallStatus threadId={activeThread.id} scope={localCallScope} authorized={Boolean(contextReady && !activeContext.switching && callThread?.id === activeThread.id && callThread.kind === "direct")} records={messages}/> : null}
           </div>
 
           {composerDock}
