@@ -11,7 +11,6 @@ final class NativeVoiceSplitEdge: NativeVoiceEnrollmentEdge {
     init?(origin: URL, approvedHost: String, network: URLSession? = nil) {
         guard let parts = URLComponents(url: origin, resolvingAgainstBaseURL: false),
               parts.scheme == "https", parts.host == approvedHost, !approvedHost.isEmpty,
-              approvedHost.lowercased() != "oyi-os.onrender.com",
               parts.port == nil, parts.path.isEmpty, parts.user == nil, parts.password == nil,
               parts.query == nil, parts.fragment == nil else { return nil }
         self.origin = origin

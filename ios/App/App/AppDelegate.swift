@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import UserNotifications
+import WebKit
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -9,6 +10,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     private var nativeVoice: NativeVoiceBridge?
     #if DEBUG && OYI_PRIVATE_NATIVE_VOICE_SANDBOX
     private var showedPrivateVoiceEnrollment = false
+    #if OYI_PRIVATE_NATIVE_VOICE_ACCEPTANCE
+    private var approvedVoiceCoordinator: AnyObject?
+    #endif
     #endif
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -16,6 +20,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         if let transport = NativeVoiceBridge.configuredTransport() {
             nativeVoice = NativeVoiceBridge(transport: transport)
         }
+        #if DEBUG && OYI_PRIVATE_NATIVE_VOICE_SANDBOX && OYI_PRIVATE_NATIVE_VOICE_ACCEPTANCE
+        if #available(iOS 14.0, *) {
+            let coordinator = NativeVoiceApprovedCoordinator()
+            approvedVoiceCoordinator = coordinator
+            coordinator?.recoverIfPreviouslyEnrolled()
+        }
+        #endif
         return true
     }
 
@@ -35,13 +46,27 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
     func applicationDidBecomeActive(_ application: UIApplication) {
         #if DEBUG && OYI_PRIVATE_NATIVE_VOICE_SANDBOX
+        #if OYI_PRIVATE_NATIVE_VOICE_ACCEPTANCE
+        if #available(iOS 14.0, *), let coordinator = approvedVoiceCoordinator as? NativeVoiceApprovedCoordinator,
+           let view = (window?.rootViewController as? OyiBridgeViewController)?.bridge?.webView {
+            coordinator.attachBundledWebView(view)
+        }
+        #endif
         // Not URL/deep-link/JS reachable. Only a developer launch argument may
         // open this native screen; no private backend or PushKit is started here.
         if ProcessInfo.processInfo.arguments.contains("-OyiNativeVoiceEnrollment"),
            !showedPrivateVoiceEnrollment, let root = window?.rootViewController,
            root.presentedViewController == nil {
+            var configuration: NativeVoiceEnrollmentScreen.Configuration?
+            #if OYI_PRIVATE_NATIVE_VOICE_ACCEPTANCE
+            if #available(iOS 14.0, *), let coordinator = approvedVoiceCoordinator as? NativeVoiceApprovedCoordinator,
+               let view = (root as? OyiBridgeViewController)?.bridge?.webView {
+                coordinator.attachBundledWebView(view)
+                configuration = coordinator.screenConfiguration
+            }
+            #endif
             showedPrivateVoiceEnrollment = true
-            root.present(UINavigationController(rootViewController: NativeVoiceEnrollmentScreen(configuration: nil)), animated: true)
+            root.present(UINavigationController(rootViewController: NativeVoiceEnrollmentScreen(configuration: configuration)), animated: true)
         }
         #endif
         // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
