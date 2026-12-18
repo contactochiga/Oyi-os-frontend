@@ -10,6 +10,8 @@ import { clearOyiWatchSession, syncOyiWatchSession } from "@/services/watchSyncS
 import { clearLocalCallFailures } from "@/oyi/pilotCallPresentation";
 import { clearOnboardingTourTemporaryState } from "@/services/onboardingTour";
 
+import { bindPrivateVoicePermit, invalidatePrivateNativeVoiceOnSignOut } from "@/services/nativeVoicePermit";
+
 type AuthContextType = {
   user: SessionUser | null;
   token: string | null;
@@ -127,7 +129,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
+  useEffect(() => {
+    if (!ready || !token || !user?.id) return;
+    const unbind = bindPrivateVoicePermit(() => useSessionStore.getState().token);
+    return () => {
+      unbind?.();
+      if (useSessionStore.getState().user?.id !== user.id) invalidatePrivateNativeVoiceOnSignOut();
+    };
+  }, [ready, token, user?.id]);
+
   function logout() {
+    invalidatePrivateNativeVoiceOnSignOut();
     try { clearLocalCallFailures(window.localStorage); } catch {}
     void clearOyiWatchSession().catch(() => {
       // Watch session clearing is best-effort; local logout must still complete.

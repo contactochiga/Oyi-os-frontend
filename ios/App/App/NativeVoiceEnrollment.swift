@@ -65,12 +65,10 @@ final class SecureEnclaveVoiceInstallation: NativeVoiceInstallationKey {
     func sign(_ message: Data) -> Data? { try? key.signature(for: message).derRepresentation }
 }
 
-/// Values come from trusted *native* session code. The actor/session UUIDs
-/// only detect a local identity change and are not sent as proof of identity.
-struct NativeVoiceConsumerSession {
-    let actorId: UUID
-    let sessionId: UUID
-    let bearer: String
+/// The only Credential crossing from the signed-in WebView. Short-lived,
+/// one-use and pinned server-side to this installation and resident session.
+struct NativeVoiceForegroundPermit {
+    let permit: String
     let expiresAt: Date
 }
 
@@ -96,7 +94,7 @@ struct NativeVoiceEnrollmentRegistration {
 /// No live HTTP implementation in this draft. Implementations must use
 /// scoped HTTPS and must never log the voucher, tokens or proofs.
 protocol NativeVoiceEnrollmentEdge: AnyObject {
-    func exchange(session: NativeVoiceConsumerSession, installationId: UUID, bootstrap: String,
+    func exchange(installationId: UUID, bootstrap: String, permit: String, signature: String,
                   done: @escaping (NativeVoiceEnrollmentGeneration?) -> Void)
     func challenge(installationId: UUID,
                    generation: NativeVoiceEnrollmentGeneration,
@@ -114,12 +112,13 @@ protocol NativeVoiceEnrollmentEdge: AnyObject {
 final class NativeVoiceEnrollment {
     private let key: NativeVoiceInstallationKey
     private let edge: NativeVoiceEnrollmentEdge
-    private let session: () -> NativeVoiceConsumerSession?
+    private let contextEpoch: () -> UUID?
+    private let requestPermit: (UUID, @escaping (NativeVoiceForegroundPermit?) -> Void) -> Void
     private let coordinatorReady: () -> Bool
     private let endLocalSeat: () -> Void
     private let recovery: NativeVoiceColdRecovery?
     private var generation: NativeVoiceEnrollmentGeneration?
-    private var owner: NativeVoiceConsumerSession?
+    private var owner: UUID?
     private var epoch = UUID()
     private var token: Data?
     private var acknowledgedToken: Data?
@@ -129,11 +128,13 @@ final class NativeVoiceEnrollment {
     private var expires: DispatchWorkItem?
 
     init(key: NativeVoiceInstallationKey, edge: NativeVoiceEnrollmentEdge,
-         session: @escaping () -> NativeVoiceConsumerSession?, coordinatorReady: @escaping () -> Bool,
+         contextEpoch: @escaping () -> UUID?, coordinatorReady: @escaping () -> Bool,
+         requestPermit: @escaping (UUID, @escaping (NativeVoiceForegroundPermit?) -> Void) -> Void,
          endLocalSeat: @escaping () -> Void, recovery: NativeVoiceColdRecovery? = nil) {
         self.key = key
         self.edge = edge
-        self.session = session
+        self.contextEpoch = contextEpoch
+        self.requestPermit = requestPermit
         self.coordinatorReady = coordinatorReady
         self.endLocalSeat = endLocalSeat
         self.recovery = recovery
@@ -143,14 +144,42 @@ final class NativeVoiceEnrollment {
     /// Caller must first confirm the displayed installation ID/SPKI pin was approved.
     func exchange(bootstrap: String) {
         dispatchPrecondition(condition: .onQueue(.main))
-        guard !busy, generation == nil, coordinatorReady(), let consumer = session(),
-              consumer.expiresAt > Date(), Self.identifier(bootstrap) else { return }
+        guard !busy, generation == nil, coordinatorReady(), let consumer = contextEpoch(),
+              Self.identifier(bootstrap) else { return }
         let attempt = epoch
-        let requestedAt = Date()
         busy = true
-        let edge = self.edge
         let installationId = key.installationId
-        edge.exchange(session: consumer, installationId: installationId, bootstrap: bootstrap) { [weak self, weak edge] result in
+        requestPermit(installationId) { [weak self] reply in
+            DispatchQueue.main.async {
+                guard let self, attempt == self.epoch else { return }
+                guard self.sameIdentity(consumer), let reply, Self.permitIsValid(reply),
+                      let proof = self.makeExchangeProof(permit: reply.permit, bootstrap: bootstrap) else {
+                    self.busy = false
+                    return
+                }
+                self.sendExchange(installationId: installationId, bootstrap: bootstrap,
+                                  permit: reply.permit, proof: proof, owner: consumer, attempt: attempt)
+            }
+        }
+    }
+
+    private static func permitIsValid(_ reply: NativeVoiceForegroundPermit) -> Bool {
+        reply.expiresAt > Date() && reply.expiresAt.timeIntervalSinceNow <= 60 &&
+        reply.permit.utf8.count == 43 && reply.permit.last.map({ "AEIMQUYcgkosw048".contains($0) }) == true &&
+        Self.identifier(reply.permit)
+    }
+
+    private func makeExchangeProof(permit: String, bootstrap: String) -> String? {
+        let exact = Data(["oyi-native-voip-exchange-v1", permit, key.installationId.uuidString.lowercased(), bootstrap]
+            .joined(separator: "\n").utf8)
+        return key.sign(exact).map(Self.base64URL)
+    }
+
+    private func sendExchange(installationId: UUID, bootstrap: String, permit: String, proof: String,
+                              owner consumer: UUID, attempt: UUID) {
+        let edge = self.edge
+        let requestedAt = Date()
+        edge.exchange(installationId: installationId, bootstrap: bootstrap, permit: permit, signature: proof) { [weak self, weak edge] result in
             DispatchQueue.main.async {
                 guard let self, attempt == self.epoch, self.sameIdentity(consumer) else {
                     if let result, Self.identifier(result.nativeToken) {
@@ -200,12 +229,12 @@ final class NativeVoiceEnrollment {
     func currentGrant() -> NativeVoiceWireRouter.Grant? {
         dispatchPrecondition(condition: .onQueue(.main))
         if let owner, !sameIdentity(owner) { invalidate(); return nil }
-        guard let (current, generation, token) = ready(), acknowledgedToken == token,
+        guard let (generation, token) = ready(), acknowledgedToken == token,
               let expiry = registrationExpiry, expiry > Date() else { return nil }
         let attempt = epoch
         return .init(bearer: generation.nativeActorAssertion, pilot: generation.nativeToken, installation: key.installationId,
-                     expiry: min(current.expiresAt, generation.expiresAt, expiry)) { [weak self] message in
-            guard let self, self.epoch == attempt, let (_, _, readyToken) = self.ready(),
+                     expiry: min(generation.expiresAt, expiry)) { [weak self] message in
+            guard let self, self.epoch == attempt, let (_, readyToken) = self.ready(),
                   self.acknowledgedToken == readyToken, self.registrationExpiry.map({ $0 > Date() }) == true else { return nil }
             return self.key.sign(message)
         }
@@ -239,26 +268,25 @@ final class NativeVoiceEnrollment {
         }
     }
 
-    private func sameIdentity(_ previous: NativeVoiceConsumerSession) -> Bool {
-        guard coordinatorReady(), let current = session(), current.expiresAt > Date() else { return false }
-        return current.actorId == previous.actorId && current.sessionId == previous.sessionId
+    private func sameIdentity(_ previous: UUID) -> Bool {
+        coordinatorReady() && contextEpoch() == previous
     }
 
-    private func ready() -> (NativeVoiceConsumerSession, NativeVoiceEnrollmentGeneration, Data)? {
-        guard let owner, sameIdentity(owner), let current = session(),
+    private func ready() -> (NativeVoiceEnrollmentGeneration, Data)? {
+        guard let owner, sameIdentity(owner),
               let generation, generation.expiresAt > Date(), let token else { return nil }
-        return (current, generation, token)
+        return (generation, token)
     }
 
     private func registerIfReady() {
-        guard !busy, let (_, generation, token) = ready(),
+        guard !busy, let (generation, token) = ready(),
               acknowledgedToken != token || registrationExpiry.map({ $0 <= Date() }) != false else { return }
         let attempt = epoch
         busy = true
         edge.challenge(installationId: key.installationId, generation: generation) { [weak self] response in
             DispatchQueue.main.async {
                 guard let self, self.epoch == attempt else { return }
-                guard let (_, generation, latest) = self.ready() else { self.invalidate(); return }
+                guard let (generation, latest) = self.ready() else { self.invalidate(); return }
                 guard latest == token else { self.busy = false; self.registerIfReady(); return }
                 guard let response, response.challenge.count == 32, response.expiresAt > Date(),
                       response.expiresAt.timeIntervalSinceNow <= 60 else { self.invalidate(); return }
@@ -273,7 +301,7 @@ final class NativeVoiceEnrollment {
                                    registration: registration) { [weak self] expiry in
                     DispatchQueue.main.async {
                         guard let self, self.epoch == attempt else { return }
-                        guard let (_, generation, latest) = self.ready(), let expiry, expiry > Date(),
+                        guard let (generation, latest) = self.ready(), let expiry, expiry > Date(),
                               expiry <= generation.expiresAt else { self.invalidate(); return }
                         self.busy = false
                         self.acknowledgedToken = token
