@@ -21,3 +21,13 @@ The bridge completes CallKit answer only after the seat accept is acknowledged a
 Run `bash tests/native-voice-seat-fixture.sh` on macOS to exercise the coordinator with a synthetic seat, including wrong-scope events, independent acceptance vs media, mute, teardown and wrong-call denial. This fixture stubs media and does not test APNs, networking or hardware.
 
 The factory remains intentionally unconfigured. Production still needs a mounted authenticated WSS server, native credential and pinned-key provisioning, authenticated PushKit token registration/revocation, APNs sender authorization, and one isolated locked-iPhone acceptance test with audible two-way audio, mute and hangup. The dependency and Apple signing configuration are unchanged by the wire draft.
+
+### Dormant private installation enrollment
+
+`SecureEnclaveVoiceInstallation` can generate an installation UUID and non-exportable Secure Enclave signing key only after a future explicit native enrollment action. The encrypted wrapped-key record is device-only Keychain data available after first unlock; an inaccessible or corrupted record never silently rotates the pin. The server operator must independently pin the installation UUID and SHA-256 fingerprint over the DER SPKI. This is a manual proof setup, not Apple App Attest.
+
+`NativeVoiceEnrollment` only grants access once the exact native Consumer session, private coordinator, one-use operator voucher and PushKit-token proof have all been verified by the injected edge. It serializes token rotations, invalidates local permission immediately on sign-out/revocation, and accepts no auto-renewal. It does not implement HTTP, secure enrollment UI, or a native session source. No voucher, bearer, PushKit token or native generation is stored by this draft. In particular, surviving OS process eviction still requires a reviewed, guarded native rehydration policy with current server revalidation and no credential propagation through web JS. Restart before first unlock also cannot use the device-only key.
+
+Run `bash tests/native-voice-enrollment-fixture.sh` to verify the exact private enrollment signature transcript, wrong-state denial, coalesced token rotation, native session replacement, and cleanup of late replies without a network call. This does not exercise actual Secure Enclave hardware.
+
+References: [Apple CryptoKit Secure Enclave signing](https://developer.apple.com/documentation/cryptokit/secureenclave/p256/signing/privatekey), [Apple’s Keychain storage example](https://developer.apple.com/documentation/cryptokit/storing-cryptokit-keys-in-the-keychain), and [Apple Keychain accessibility constants](https://developer.apple.com/documentation/security/item-attribute-keys-and-values).
