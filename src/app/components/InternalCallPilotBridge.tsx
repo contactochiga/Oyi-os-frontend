@@ -5,10 +5,21 @@ import { ChevronDown, ChevronRight, Maximize2, Mic, MicOff, Phone, PhoneOff } fr
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import { getSocket } from "@/services/socket";
-import { elapsedCallTime, foregroundGraceMs, InternalCallReceiver, type PilotSnapshot } from "@/oyi/internalCallReceiver";
+import { elapsedCallTime, foregroundGraceMs, InternalCallReceiver, type ConsumerCallTarget, type PilotSnapshot } from "@/oyi/internalCallReceiver";
 import styles from "./InternalCallPilotBridge.module.css";
 
-type CallSettings = { status: PilotSnapshot; arm: () => void; disarm: () => void };
+type CallSettings = { status: PilotSnapshot; arm: () => void; disarm: () => void; start: (target: ConsumerCallTarget) => void; connected: boolean };
+export function MessagesCallButton({ target, peerName }: { target?: ConsumerCallTarget | null; peerName: string }) {
+  const settings = useContext(CallSettingsContext);
+  if (!target || !settings) return null;
+  const { connected, status, start } = settings;
+  return <div className="ml-auto flex shrink-0 items-center gap-1">
+    {status.direction === "outgoing" && status.notice ? <span role="status" className="max-w-[8rem] text-right text-[11px] text-[color:var(--ois-ink-600)]">{status.notice}</span> : null}
+    <button type="button" title="Voice call" aria-label={`Voice call ${peerName}`}
+      className="grid h-11 w-11 place-items-center rounded-full text-[color:var(--ois-ink-720)] hover:bg-[var(--ois-wash-60)] disabled:opacity-40"
+      disabled={!connected || !["off", "ready"].includes(status.phase)} onClick={() => start(target)}><Phone size={21} aria-hidden="true"/></button>
+  </div>;
+}
 const CallSettingsContext = createContext<CallSettings | null>(null);
 
 export default function InternalCallPilotBridge({ children }: { children: ReactNode }) {
@@ -83,6 +94,7 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement | null>(null);
   const [status, setStatus] = useState<PilotSnapshot>({ phase: "off" });
   const [audioBlocked, setAudioBlocked] = useState(false);
+  const [socketConnected, setSocketConnected] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [now, setNow] = useState(0);
 
@@ -93,12 +105,12 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
     if (!socket) return;
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
     const pilot: InternalCallReceiver = new InternalCallReceiver(socket, home_id, next => {
-      if (next.phase === "incoming") setExpanded(true);
+      if (next.phase === "incoming" || next.phase === "dialing") setExpanded(true);
       setStatus(next);
       if (next.connectedAt != null) setNow(Date.now());
       // Re-evaluate the shorter background grace if consent completed while
       // iOS was still returning from its system permission prompt.
-      if (document.hidden && (next.phase === "connecting" || next.phase === "connected")) visibility();
+      if (document.hidden && (next.phase === "outgoing" || next.phase === "connecting" || next.phase === "connected")) visibility();
     }, stream => {
       const el = player.current;
       if (!el) return;
@@ -106,7 +118,11 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
       setAudioBlocked(false);
       if (stream) void el.play().catch(() => { if (el.srcObject === stream) setAudioBlocked(true); });
       else el.pause();
-    });
+    }, undefined, undefined, String(user.id));
+    const connection = () => setSocketConnected(socket.connected);
+    connection();
+    socket.on("connect", connection);
+    socket.on("disconnect", connection);
     receiver.current = pilot;
     const visibility = () => {
       clearTimeout(hideTimer);
@@ -120,6 +136,9 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
     return () => {
       clearTimeout(hideTimer);
       document.removeEventListener("visibilitychange", visibility);
+      socket.off("connect", connection);
+      socket.off("disconnect", connection);
+      setSocketConnected(false);
       receiver.current = null;
       pilot.dispose();
     };
@@ -161,7 +180,7 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
   }, [status.connectedAt]);
 
   const { phase, connectedAt, muted } = status;
-  const inCall = phase === "incoming" || phase === "answering" || phase === "connecting" || phase === "connected";
+  const inCall = phase === "dialing" || phase === "outgoing" || phase === "incoming" || phase === "answering" || phase === "connecting" || phase === "connected";
   useEffect(() => {
     if (!inCall || !expanded) return;
     const el = dialog.current;
@@ -171,17 +190,27 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
     return () => { if (el.open && typeof el.close === "function") el.close(); };
   }, [inCall, expanded]);
 
+  function primeAudio() {
+    // Prime audio only from a user gesture; microphone access is negotiated separately.
+    try {
+      chime.current ??= new AudioContext();
+      void chime.current.resume().catch(() => {});
+    } catch { /* The visual ring remains available. */ }
+  }
+
   function arm() {
     if (!receiver.current) {
       setStatus({ phase: "off", notice: "This device does not support foreground pilot calls." });
       return;
     }
-    // Unlock a short ringing sound on the user's opt-in. Capture still needs Accept.
-    try {
-      chime.current ??= new AudioContext();
-      void chime.current.resume().catch(() => {});
-    } catch { /* The visual ring remains available. */ }
+    primeAudio();
     receiver.current.arm();
+  }
+
+  function start(target: ConsumerCallTarget) {
+    if (!receiver.current || !socketConnected || target.homeId !== home_id || target.residentId !== user?.id) return;
+    primeAudio();
+    void receiver.current.start(target);
   }
 
   const answer = () => void receiver.current?.accept();
@@ -189,6 +218,8 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
     off: "Facility calls off",
     registering: "Enabling test calls…",
     ready: "Ready for Facility calls",
+    dialing: "Preparing voice call…",
+    outgoing: "Calling Facility…",
     incoming: "Incoming Facility call",
     answering: "Waiting for microphone…",
     connecting: "Connecting audio…",
@@ -196,7 +227,7 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
   }[phase];
 
   const validContext = Boolean(token && user?.id && ready && estate_id && home_id);
-  const callSettings = validContext ? { status, arm, disarm: () => receiver.current?.disarm() } : null;
+  const callSettings = validContext ? { status, arm, start, connected: socketConnected, disarm: () => receiver.current?.disarm() } : null;
   return <CallSettingsContext.Provider value={callSettings}>
     {children}
     {validContext ? <audio ref={player} autoPlay className={styles.audio}/> : null}
@@ -218,6 +249,7 @@ function ForegroundCallPilot({ children }: { children: ReactNode }) {
           {audioBlocked ? <button className={styles.secondary} type="button" onClick={() => void player.current?.play().then(() => setAudioBlocked(false)).catch(() => setAudioBlocked(true))}>Play call audio</button> : null}
         </div>
         <div className={styles.controls}>
+          {phase === "dialing" || phase === "outgoing" ? <button type="button" className={styles.end} onClick={() => receiver.current?.hangup()}><PhoneOff size={21}/> Cancel call</button> : null}
           {phase === "incoming" ? <>
             <SlideToAnswer answer={answer}/>
             <div className={styles.controlRow}>

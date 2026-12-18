@@ -1,18 +1,28 @@
-/** Foreground, audio-only callee. The server authorizes each registered socket. */
+/** Foreground, audio-only peer. The server authorizes each registered socket. */
+export type ConsumerCallTarget = { threadId: string; homeId: string; residentId: string; facilityActorId: string };
+type Ack = { ok?: boolean; error?: string; callId?: string; threadId?: string; expiresAt?: string | number };
+const outgoingFailure: Record<string, string> = {
+  facility_not_ready: "Facility isn’t ready to take a call.",
+  retry_later: "Wait a few seconds, then try again.",
+  call_in_progress: "A call is already in progress.",
+  thread_not_available: "This conversation is no longer eligible for calls.",
+  not_available: "The call test is no longer available.",
+};
+type StateEvent = { callId?: string; homeId?: string; state?: string; reason?: string; ice?: RTCConfiguration };
 export interface PilotSocket {
   connected: boolean;
   on(name: string, handler: (...args: any[]) => void): unknown;
   off(name: string, handler: (...args: any[]) => void): unknown;
-  emit(name: string, payload: object, ack: (result?: { ok?: boolean }) => void): unknown;
-  timeout(ms: number): { emit(name: string, payload: object, ack: (error: Error | null, result?: { ok?: boolean }) => void): unknown };
+  emit(name: string, payload: object, ack: (result?: Ack) => void): unknown;
+  timeout(ms: number): { emit(name: string, payload: object, ack: (error: Error | null, result?: Ack) => void): unknown };
 }
 
-type Phase = "off" | "registering" | "ready" | "incoming" | "answering" | "connecting" | "connected";
-export type PilotSnapshot = { phase: Phase; notice?: string; muted?: boolean; connectedAt?: number };
+type Phase = "off" | "registering" | "ready" | "dialing" | "outgoing" | "incoming" | "answering" | "connecting" | "connected";
+export type PilotSnapshot = { phase: Phase; notice?: string; direction?: "incoming" | "outgoing"; muted?: boolean; connectedAt?: number };
 type Call = {
-  id: string; status: "incoming" | "answering" | "connecting" | "connected";
+  id: string; direction: "incoming" | "outgoing"; status: "outgoing" | "incoming" | "answering" | "connecting" | "connected";
   local?: MediaStream; peer?: RTCPeerConnection; ice: RTCIceCandidateInit[];
-  connectedAt?: number; muted?: boolean; remoteSet: boolean; answerAcked: boolean; localIce: RTCIceCandidateInit[]; timer?: ReturnType<typeof setTimeout>; chain: Promise<void>;
+  connectedAt?: number; muted?: boolean; remoteSet: boolean; descriptionAcked: boolean; localIce: RTCIceCandidateInit[]; timer?: ReturnType<typeof setTimeout>; chain: Promise<void>;
 };
 
 const CHANNEL = "internal-call:";
@@ -47,6 +57,8 @@ export class InternalCallReceiver {
   private registering = false;
   private epoch = 0;
   private call: Call | undefined;
+  private pendingDial?: { local?: MediaStream; early?: StateEvent; sent?: boolean };
+  private epochListeners?: (ok: boolean) => void;
 
   constructor(
     private socket: PilotSocket,
@@ -55,6 +67,7 @@ export class InternalCallReceiver {
     private playRemote: (stream: MediaStream | null) => void,
     private capture: () => Promise<MediaStream> = () => navigator.mediaDevices.getUserMedia({ audio: true, video: false }),
     private connect: (config: RTCConfiguration) => RTCPeerConnection = config => new RTCPeerConnection(config),
+    private residentId?: string,
   ) {
     this.socket.on(CHANNEL + "incoming", this.incoming);
     this.socket.on(CHANNEL + "state", this.state);
@@ -62,36 +75,107 @@ export class InternalCallReceiver {
     this.socket.on("disconnect", this.disconnected);
   }
 
-  arm() {
-    if (this.armed || this.registering) return;
+  arm(onResult?: (ok: boolean) => void) {
+    if (this.armed) { onResult?.(true); return; }
+    if (this.registering) { onResult?.(false); return; }
     if (!this.socket.connected) {
       this.show({ phase: "off", notice: "Oyi is reconnecting. Try again when online." });
+      onResult?.(false);
       return;
     }
     const epoch = ++this.epoch;
     this.registering = true;
-    this.show({ phase: "registering" });
+    this.epochListeners = onResult;
+    if (!this.pendingDial) this.show({ phase: "registering" });
     this.socket.timeout(5000).emit(CHANNEL + "register", { surface: "consumer", homeId: this.homeId }, (error, result) => {
       if (this.epoch !== epoch) return;
       this.registering = false;
+      this.epochListeners = undefined;
       if (error || result?.ok !== true) {
         if (this.socket.connected) this.socket.emit(CHANNEL + "unregister", {}, () => {});
-        this.show({ phase: "off", notice: "This device could not join the call pilot." });
+        if (!this.pendingDial) this.show({ phase: "off", notice: "This device could not join the call pilot." });
+        onResult?.(false);
         return;
       }
       this.armed = true;
-      this.show({ phase: "ready" });
+      if (!this.pendingDial) this.show({ phase: "ready" });
+      onResult?.(true);
     });
+  }
+
+  start = async (target: ConsumerCallTarget) => {
+    if (!this.socket.connected || this.registering || this.pendingDial || this.call ||
+        !this.residentId || target.residentId !== this.residentId || target.homeId !== this.homeId ||
+        !target.threadId || !target.facilityActorId || target.facilityActorId === this.residentId) return;
+    const attempt: NonNullable<InternalCallReceiver["pendingDial"]> = {};
+    this.pendingDial = attempt;
+    this.show({ phase: "dialing", direction: "outgoing" });
+    try {
+      const stream = await this.capture();
+      if (this.pendingDial !== attempt) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
+      attempt.local = stream;
+      const armed = await new Promise<boolean>(resolve => this.arm(resolve));
+      if (this.pendingDial !== attempt) return;
+      if (!armed || !this.socket.connected) {
+        this.finishDial("This device could not join the call pilot.");
+        return;
+      }
+      attempt.sent = true;
+      this.socket.timeout(5000).emit(CHANNEL + "start", {
+        threadId: target.threadId, homeId: target.homeId, residentId: target.residentId,
+      }, (error, result) => {
+        const id = result?.callId;
+        const matching = typeof id === "string" && id.length > 0 && id.length <= 96 && result?.threadId === target.threadId;
+        if (this.pendingDial !== attempt) {
+          if (matching && result?.ok === true && this.socket.connected) this.socket.emit(CHANNEL + "hangup", { callId: id }, () => {});
+          return;
+        }
+        if (error) { this.disarm("The call could not be confirmed. Try again."); return; }
+        const expiry = typeof result?.expiresAt === "number" ? result.expiresAt : Date.parse(result?.expiresAt || "");
+        const wait = expiry - Date.now();
+        if (result?.ok !== true || !matching || !Number.isFinite(wait) || wait < 1 || wait > INVITE_MAX_MS) {
+          if (matching && result?.ok === true) this.socket.emit(CHANNEL + "hangup", { callId: id }, () => {});
+          const code = result?.error || "";
+          this.finishDial(Object.hasOwn(outgoingFailure, code) ? outgoingFailure[code] : "This conversation can’t start a call right now.");
+          return;
+        }
+        const call: Call = { id, direction: "outgoing", status: "outgoing", local: stream, ice: [], remoteSet: false, descriptionAcked: false, localIce: [], chain: Promise.resolve() };
+        // The server owns ring expiry and outcomes; a local timeout must not turn a missed call into cancel/decline.
+        call.timer = setTimeout(() => this.finish(call, null, "Facility did not answer."), wait + 1000);
+        this.pendingDial = undefined;
+        this.call = call;
+        this.show({ phase: "outgoing", direction: "outgoing" });
+        if (attempt.early?.callId === id) this.state(attempt.early);
+      });
+    } catch {
+      if (this.pendingDial === attempt) this.finishDial("Microphone access is needed to place a call.");
+    }
+  };
+
+  private finishDial(notice?: string) {
+    const pending = this.pendingDial;
+    this.pendingDial = undefined;
+    for (const track of pending?.local?.getTracks() || []) track.stop();
+    this.show({ phase: this.armed ? "ready" : "off", notice, direction: "outgoing" });
   }
 
   disarm = (notice?: string) => {
     this.epoch++;
+    this.epochListeners?.(false);
+    this.epochListeners = undefined;
+    const pending = this.pendingDial;
+    const direction = pending ? "outgoing" : this.call?.direction;
+    this.pendingDial = undefined;
+    for (const track of pending?.local?.getTracks() || []) track.stop();
     const wasEnabled = this.armed || this.registering;
     this.armed = false;
     this.registering = false;
     if (wasEnabled && this.socket.connected) this.socket.emit(CHANNEL + "unregister", {}, () => {});
     this.closeCall();
-    this.show({ phase: "off", notice });
+    this.show({ phase: "off", notice, direction });
   };
 
   dispose() {
@@ -103,7 +187,7 @@ export class InternalCallReceiver {
   }
 
   hasPendingMicrophoneConsent() {
-    return this.call?.status === "answering" && !this.call.local;
+    return Boolean((this.pendingDial && !this.pendingDial.local) || (this.call?.status === "answering" && !this.call.local));
   }
 
   toggleMute = () => {
@@ -112,7 +196,7 @@ export class InternalCallReceiver {
     if (!call || !tracks.length || (call.status !== "connecting" && call.status !== "connected")) return;
     call.muted = !call.muted;
     for (const track of tracks) track.enabled = !call.muted;
-    this.show({ phase: call.status, connectedAt: call.connectedAt, muted: call.muted });
+    this.show({ phase: call.status, direction: call.direction, connectedAt: call.connectedAt, muted: call.muted });
   };
 
   accept = async () => {
@@ -142,29 +226,40 @@ export class InternalCallReceiver {
   };
 
   hangup = () => {
+    if (this.pendingDial) {
+      if (this.pendingDial.sent || this.registering) this.disarm("Call cancelled.");
+      else this.finishDial();
+      return;
+    }
     if (this.call) this.finish(this.call, "hangup");
   };
 
   private incoming = (event: { callId?: string; homeId?: string; expiresAt?: string | number }) => {
-    if (!this.armed || !this.socket.connected || this.call || !event || event.homeId !== this.homeId || typeof event.callId !== "string" || !event.callId || event.callId.length > 96) return;
+    if (!this.armed || !this.socket.connected || this.call || this.pendingDial || !event || event.homeId !== this.homeId || typeof event.callId !== "string" || !event.callId || event.callId.length > 96) return;
     const until = typeof event.expiresAt === "number" ? event.expiresAt : Date.parse(event.expiresAt || "");
     const wait = until - Date.now();
     if (!Number.isFinite(wait) || wait < 1 || wait > INVITE_MAX_MS) return;
-    const call: Call = { id: event.callId, status: "incoming", ice: [], remoteSet: false, answerAcked: false, localIce: [], chain: Promise.resolve() };
-    call.timer = setTimeout(() => this.finish(call, call.local ? "hangup" : "decline", "The invitation expired."), wait);
+    const call: Call = { id: event.callId, direction: "incoming", status: "incoming", ice: [], remoteSet: false, descriptionAcked: false, localIce: [], chain: Promise.resolve() };
+    call.timer = setTimeout(() => this.finish(call, null, "The invitation expired."), wait + 1000);
     this.call = call;
     this.show({ phase: "incoming" });
   };
 
-  private state = (event: { callId?: string; homeId?: string; state?: string; reason?: string; ice?: RTCConfiguration }) => {
+  private state = (event: StateEvent) => {
     const call = this.call;
+    if (!call && this.pendingDial?.sent && event?.homeId === this.homeId && (event.state === "accepted" || event.state === "ended")) {
+      this.pendingDial.early = event;
+      return;
+    }
     if (!call || !event || event.callId !== call.id || event.homeId !== this.homeId) return;
     if (event.state === "ended") {
       const reason = event.reason || "";
-      this.finish(call, null, Object.hasOwn(END_NOTICE, reason) ? END_NOTICE[reason] : "The call ended.");
+      const directionNotice = reason === "unanswered" && call.direction === "outgoing" ? "Facility did not answer."
+        : reason === "cancelled" ? "The call was cancelled." : null;
+      this.finish(call, null, directionNotice || (Object.hasOwn(END_NOTICE, reason) ? END_NOTICE[reason] : "The call ended."));
       return;
     }
-    if (event.state !== "accepted" || call.status !== "answering" || !call.local) return;
+    if (event.state !== "accepted" || !["answering", "outgoing"].includes(call.status) || !call.local) return;
     try {
       if (!event.ice || !Array.isArray(event.ice.iceServers) || !event.ice.iceServers.length) throw new Error("ice_config_missing");
       const peer = this.connect(event.ice);
@@ -181,7 +276,7 @@ export class InternalCallReceiver {
       peer.onicecandidate = e => {
         if (this.call === call && e.candidate && this.socket.connected) {
           const candidate = e.candidate.toJSON();
-          if (call.answerAcked) this.sendSignal(call, "ice", candidate);
+          if (call.descriptionAcked) this.sendSignal(call, "ice", candidate);
           else if (call.localIce.length < ICE_LIMIT) call.localIce.push(candidate);
         }
       };
@@ -191,7 +286,7 @@ export class InternalCallReceiver {
           clearTimeout(call.timer);
           call.status = "connected";
           call.connectedAt ??= Date.now();
-          this.show({ phase: "connected", connectedAt: call.connectedAt, muted: call.muted });
+          this.show({ phase: "connected", direction: call.direction, connectedAt: call.connectedAt, muted: call.muted });
         } else if (peer.connectionState === "failed" || peer.connectionState === "closed") {
           this.finish(call, "hangup", "The audio connection ended.");
         } else if (peer.connectionState === "disconnected") {
@@ -199,7 +294,15 @@ export class InternalCallReceiver {
           call.timer = setTimeout(() => this.finish(call, "hangup", "The audio connection was lost."), 10_000);
         }
       };
-      this.show({ phase: "connecting", muted: call.muted });
+      this.show({ phase: "connecting", direction: call.direction, muted: call.muted });
+      if (call.direction === "outgoing") {
+        call.chain = call.chain.then(async () => {
+          const offer = await peer.createOffer();
+          if (this.call !== call) return;
+          await peer.setLocalDescription(offer);
+          if (this.call === call) this.sendSignal(call, "offer", { type: offer.type, sdp: offer.sdp });
+        }).catch(() => this.finish(call, "hangup", "Audio negotiation did not complete."));
+      }
     } catch {
       this.finish(call, "hangup", "Audio could not connect on this device.");
     }
@@ -219,11 +322,13 @@ export class InternalCallReceiver {
         return;
       }
       const { type, sdp } = event.data || {};
-      if (event.kind !== "offer" || call.remoteSet || type !== "offer" || typeof sdp !== "string" || sdp.length > 32_768 || !/^m=audio\s/m.test(sdp) || /^m=(?!audio\s)/m.test(sdp)) return;
+      const expected = call.direction === "outgoing" ? "answer" : "offer";
+      if (event.kind !== expected || call.remoteSet || type !== expected || typeof sdp !== "string" || sdp.length > 32_768 || !/^m=audio\s/m.test(sdp) || /^m=(?!audio\s)/m.test(sdp)) return;
       await peer.setRemoteDescription({ type, sdp });
       if (this.call !== call) return;
       call.remoteSet = true;
       for (const candidate of call.ice.splice(0)) await peer.addIceCandidate(candidate);
+      if (call.direction === "outgoing") return;
       const answer = await peer.createAnswer();
       if (this.call !== call) return;
       await peer.setLocalDescription(answer);
@@ -233,14 +338,14 @@ export class InternalCallReceiver {
     }).catch(() => this.finish(call, "hangup", "Audio negotiation did not complete."));
   };
 
-  private sendSignal(call: Call, kind: "answer" | "ice", data: object) {
+  private sendSignal(call: Call, kind: "offer" | "answer" | "ice", data: object) {
     if (this.call !== call || !this.socket.connected) return;
     this.socket.timeout(5000).emit(CHANNEL + "signal", { callId: call.id, kind, data }, (error, result) => {
       if (this.call !== call) return;
       if (error || result?.ok !== true) {
         this.finish(call, "hangup", "Audio negotiation did not complete.");
-      } else if (kind === "answer") {
-        call.answerAcked = true;
+      } else if (kind === "answer" || kind === "offer") {
+        call.descriptionAcked = true;
         for (const candidate of call.localIce.splice(0)) this.sendSignal(call, "ice", candidate);
       }
     });
@@ -252,7 +357,7 @@ export class InternalCallReceiver {
     if (this.call !== call) return;
     if (action && this.socket.connected) this.socket.emit(CHANNEL + action, { callId: call.id }, () => {});
     this.closeCall();
-    this.show({ phase: this.armed ? "ready" : "off", notice });
+    this.show({ phase: this.armed ? "ready" : "off", notice, direction: call.direction });
   }
 
   private closeCall() {
