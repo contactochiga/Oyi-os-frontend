@@ -11,3 +11,13 @@ The isolated App Attest wrapper supports key generation, attestation and operati
 ## Native relay media draft
 
 The incoming native answering seat uses [stasel/WebRTC 154.0.0](https://github.com/stasel/WebRTC/tree/154.0.0), a third-party binary distribution of upstream Chromium WebRTC, not Apple/Google-signed dependency provenance. The release binary SHA-256 matches the pinned package manifest (`a2bcdda93578c82452ceb6e49d54a2746e1bcb4caf7c2fa601ffac8028b58c16`). The included WebRTC BSD notice is a bundled resource. Dependency provenance and redistribution notices still require release review. The adapter accepts an authorized offer and temporary TURN configuration, queues early ICE, acknowledges answer before sending its own candidates, controls mute and speaker natively, and waits for both CallKit audio activation and RTC peer connection before reporting connection. It doesn't certify audibility. No native transport instantiates it: same-seat authenticated answer/signaling, audio handoff and physical testing remain rollout gates.
+
+### Dormant cold-start voice wire
+
+The native-only seat router is designed for the sandbox `wss://<trusted-host>/voice/native/socket` wire. It refuses redirects, waits for the one-use server challenge, signs the pinned-installation bind transcript, and accepts only the exact call ID. Accept, answer/ICE, media state and hangup are sent with the server-bound thread ID; inbound events must match call, thread and home. There is no reconnect or fall-through to the WebView. The native router does not trust the push alone or pass its handoff to web code.
+
+The bridge completes CallKit answer only after the seat accept is acknowledged and relay-only WebRTC has been prepared. CallKit audio activation and actual peer connection state are both required before the client reports connected. Rejecting or losing the claimed seat tears down the audio. The original ring deadline is replaced only by an authenticated accepted-state deadline within the pinned-installation grant.
+
+Run `bash tests/native-voice-seat-fixture.sh` on macOS to exercise the coordinator with a synthetic seat, including wrong-scope events, independent acceptance vs media, mute, teardown and wrong-call denial. This fixture stubs media and does not test APNs, networking or hardware.
+
+The factory remains intentionally unconfigured. Production still needs a mounted authenticated WSS server, native credential and pinned-key provisioning, authenticated PushKit token registration/revocation, APNs sender authorization, and one isolated locked-iPhone acceptance test with audible two-way audio, mute and hangup. The dependency and Apple signing configuration are unchanged by the wire draft.
