@@ -27,7 +27,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Oyi uses your location only when you enable Proximity Awareness to check your home status near your estate.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Oyi uses your microphone for voice commands and smart-home control.</string>
+	<string>Oyi uses your microphone for voice commands and audio calls you choose to answer.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Oyi may save media generated during sharing and live capture.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

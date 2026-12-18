@@ -5,6 +5,7 @@ import CapacitorBoot from "@/app/components/CapacitorBoot";
 import ViewportKeyboardFix from "@/app/components/ViewportKeyboardFix";
 import PushNotificationsBridge from "@/app/components/PushNotificationsBridge";
 import NotificationsBridge from "@/app/components/NotificationsBridge";
+import InternalCallPilotBridge from "@/app/components/InternalCallPilotBridge";
 import PresenceBridge from "@/app/components/PresenceBridge";
 import GeoFenceBridge from "@/app/components/GeoFenceBridge";
 import ContextIsolationBridge from "@/app/components/ContextIsolationBridge";
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <NotificationsBridge />
             <ContextIsolationBridge />
             <PresenceBridge />
+            <InternalCallPilotBridge />
             <GeoFenceBridge />
             {children}
           </AuthProvider>
