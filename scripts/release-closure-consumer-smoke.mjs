@@ -88,7 +88,7 @@ assert(/useQueryClient/.test(contextBridge) && /queryClient\.removeQueries/.test
 assert(/resetRuntimeIntelligence/.test(contextBridge) && /clearEvents/.test(contextBridge), "context isolation resets runtime intelligence and event stores");
 
 assert(/throw normalizeDeviceListError/.test(deviceService), "device discovery failures are not returned as empty device lists");
-assert(/return \{ error: pickError\(err,\s*"Failed to load messages"\) \} as any/.test(messagesService), "message inbox failures return typed errors instead of empty lists");
+assert(/return \{ error: pickError\(err,\s*"Failed to load messages"\), status: Number\(err\?\.response\?\.status \|\| 0\) \} as any/.test(messagesService), "message inbox failures return scoped HTTP status rather than an empty list");
 assert(/inboxInFlight/.test(messagesService), "message inbox requests are deduplicated by active context scope");
 assert(/activeContextKeyRef/.test(messagesPage) && /setActiveThread\(null\)/.test(messagesPage), "messages clear stale context on active-home changes");
 assert(/throwCommunityError/.test(communityService), "community feed failures throw typed errors instead of empty lists");

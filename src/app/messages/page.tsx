@@ -17,6 +17,7 @@ import messagesService, {
   InboxThread,
 } from "@/services/messagesService";
 import { deleteLocalCallFailure, retainAuthorizedLocalCallFailures } from "@/oyi/pilotCallPresentation";
+import { conversationUnread } from "@/lib/conversationUnread";
 import { getSocket } from "@/services/socket";
 import { loadOyiCoreExecutionHistory } from "@/services/oyiCoreRuntimeService";
 import { useRuntimeIntelligenceStore } from "@/store/useRuntimeIntelligenceStore";
@@ -209,9 +210,11 @@ function MessagesWorkspace() {
       setErr(String((res as any).error));
       return;
     }
-    setMessages(Array.isArray(res?.messages) ? res.messages : []);
+    const displayed = Array.isArray(res?.messages) ? res.messages.filter(row => row.thread_id === thread.id && !row.is_hidden) : [];
+    setMessages(displayed);
     setPeerLastReadAt(res?.peer_last_read_at || null);
-    await messagesService.markRead(thread.id, scope);
+    const cursor = displayed.at(-1)?.id;
+    if (cursor) await messagesService.markRead(thread.id, cursor, scope);
     await loadInbox();
   }
 
@@ -321,14 +324,14 @@ function MessagesWorkspace() {
     if (!socket || !contextReady) return;
 
     const onDm = (message: ChatMessage) => {
-      if (!alive.current || !message?.thread_id) return;
+      if (!alive.current || !message?.thread_id || !message?.id || message.is_hidden) return;
       const threadId = String(message.thread_id);
       if (threadId === threadRef.current && threadId === String(activeThread?.id || "")) {
         setMessages((prev) => {
           if (prev.some((item) => String(item.id) === String(message.id))) return prev;
           return [...prev, message];
         });
-        void messagesService.markRead(threadId, scope);
+        void messagesService.markRead(threadId, message.id, scope);
       }
       void loadInbox();
     };
@@ -685,9 +688,9 @@ function MessagesWorkspace() {
                     {t.last_message?.body || "Start conversation"}
                   </div>
                 </div>
-                {(t.unread_count || 0) > 0 ? (
+                {conversationUnread(t).total > 0 ? (
                   <div className="min-w-5 shrink-0 rounded-full bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-100 text-center">
-                    {t.unread_count}
+                    {conversationUnread(t).total}
                   </div>
                 ) : null}
               </button>
