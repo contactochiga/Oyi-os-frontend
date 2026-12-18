@@ -33,7 +33,9 @@ final class NativeVoiceBridge: NSObject, PKPushRegistryDelegate, CXProviderDeleg
 
     init(transport: NativeVoiceTransport) {
         self.transport = transport
-        let configuration = CXProviderConfiguration()
+        let configuration: CXProviderConfiguration
+        if #available(iOS 14.0, *) { configuration = CXProviderConfiguration() }
+        else { configuration = CXProviderConfiguration(localizedName: "Oyi") }
         configuration.supportsVideo = false
         configuration.maximumCallGroups = 1
         configuration.maximumCallsPerCallGroup = 1
