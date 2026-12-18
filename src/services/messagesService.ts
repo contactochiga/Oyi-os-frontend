@@ -36,6 +36,7 @@ export type InboxThread = {
     created_at?: string | null;
   } | null;
   unread_count?: number;
+  unread_missed_call_count?: number;
   last_message_at?: string | null;
 };
 
@@ -76,6 +77,13 @@ function scopeParams(scope?: ScopeParams | null) {
 }
 
 const inboxInFlight = new Map<string, Promise<InboxThread[]>>();
+const inboxKey = (scope?: ScopeParams | null) => `${scope?.estate_id || "account"}:${scope?.home_id || "all"}`;
+const inboxListeners = new Set<(scope: ScopeParams | null | undefined) => void>();
+
+export function subscribeInboxRead(listener: (scope: ScopeParams | null | undefined) => void) {
+  inboxListeners.add(listener);
+  return () => { inboxListeners.delete(listener); };
+}
 
 export const messagesService = {
   async listResidents(q = "", scope?: ScopeParams | null): Promise<ChatResident[]> {
@@ -88,7 +96,7 @@ export const messagesService = {
   },
 
   async listInbox(scope?: ScopeParams | null): Promise<InboxThread[]> {
-    const key = `${scope?.estate_id || "account"}:${scope?.home_id || "all"}`;
+    const key = inboxKey(scope);
     const existing = inboxInFlight.get(key);
     if (existing) return existing;
     const request = (async () => {
@@ -99,7 +107,7 @@ export const messagesService = {
       return { error: pickError(err, "Failed to load messages"), status: Number(err?.response?.status || 0) } as any;
     }
     })().finally(() => {
-      inboxInFlight.delete(key);
+      if (inboxInFlight.get(key) === request) inboxInFlight.delete(key);
     });
     inboxInFlight.set(key, request);
     return request;
@@ -181,9 +189,14 @@ export const messagesService = {
     }
   },
 
-  async markRead(threadId: string, scope?: ScopeParams | null) {
+  async markRead(threadId: string, throughMessageId: string, scope?: ScopeParams | null) {
+    if (!throughMessageId) return { ok:false };
     try {
-      const res = await API.post(`/messages/thread/${encodeURIComponent(threadId)}/read`, scopeParams(scope));
+      const res = await API.post(`/messages/thread/${encodeURIComponent(threadId)}/read`, { ...scopeParams(scope), through_message_id: throughMessageId });
+      if (res.data?.ok === true) {
+        inboxInFlight.delete(inboxKey(scope));
+        for (const listener of inboxListeners) listener(scope);
+      }
       return res.data as { ok?: boolean };
     } catch (err: any) {
       return { error: pickError(err, "Failed to mark read") } as any;
