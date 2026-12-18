@@ -77,6 +77,7 @@ try {
       : {ok:true,data:[],items:[]};
     await route.fulfill({headers,json:data});
   });
+  let rejectOutgoing = true;
   let ws;
   const commands = [];
   await context.routeWebSocket("**/*", socket => {
@@ -90,7 +91,9 @@ try {
       const [name, data] = JSON.parse(m[2]);
       commands.push([name,data]);
       if (m[1]) {
-        const ack = name === "internal-call:start" ? {ok:true,callId:"outgoing-fixture",threadId,expiresAt:Date.now()+30000} : {ok:true};
+        const ack = name === "internal-call:start"
+          ? rejectOutgoing ? {ok:false,error:"facility_not_ready"} : {ok:true,callId:"outgoing-fixture",threadId,expiresAt:Date.now()+30000}
+          : {ok:true};
         socket.send(`43${m[1]}${JSON.stringify([ack])}`);
       }
     });
@@ -108,14 +111,41 @@ try {
   await page.setViewportSize({width:390,height:844});
   await openThread.click();
   const phone = page.getByRole("button",{name:"Voice call Facility Test Operator",exact:true});
-  await phone.click(); // one tap from unarmed; fixture permits microphone without native UI
+  await phone.click();
+  const failure = page.getByRole("status",{name:"Local call status"});
+  await failure.waitFor();
+  assert.match(await failure.innerText(),/Couldn’t start voice call.*isn’t ready/s);
+  assert.equal(await page.getByLabel("Outgoing voice call history",{exact:true}).count(),0,"no fake history from pre-ring rejection");
+  assert.equal(await page.locator('button[aria-label="Voice call Facility Test Operator"]').locator('..').getByText("Facility Test Operator",{exact:true}).count(),1,"notice never enters the header");
+  await page.getByRole("button",{name:"Back",exact:true}).click();
+  await page.getByRole("button",{name:/Ineligible Operator.*Offline/s}).click();
+  assert.equal(await failure.count(),0,"local status cannot leak into another conversation");
+  await page.getByRole("button",{name:"Back",exact:true}).click();
+  await openThread.click();
+  await failure.getByRole("button",{name:"Dismiss call status"}).click();
+  await failure.waitFor({state:"detached"});
+  rejectOutgoing = false;
+  await phone.click();
   const outbound = page.getByRole("dialog",{name:"Facility"});
   await outbound.getByText("Calling Facility…",{exact:true}).waitFor();
   assert.deepEqual(commands.find(([name])=>name==="internal-call:register"),["internal-call:register",{surface:"consumer",homeId:user.home_id}]);
   assert.deepEqual(commands.find(([name])=>name==="internal-call:start"),["internal-call:start",{threadId,homeId:user.home_id,residentId:user.id}]);
+  await outbound.getByRole("button",{name:"Minimize"}).click();
+  const inline = page.getByRole("status",{name:"Current call status"});
+  await inline.getByText("Ringing",{exact:true}).waitFor();
+  assert.doesNotMatch(await inline.innerText(),/Ongoing|00:00/,"ringing is not connected media");
+  assert.equal(await page.getByRole("complementary",{name:"Active Facility call"}).count(),0);
+  await page.getByRole("button",{name:"Back",exact:true}).click();
+  await page.getByRole("button",{name:/Ineligible Operator.*Offline/s}).click();
+  assert.equal(await inline.count(),0,"ringing activity never enters a different thread");
+  await page.getByRole("button",{name:"Back",exact:true}).click();
+  await openThread.click();
+  await inline.getByRole("button",{name:"Return to call"}).click();
   await outbound.getByRole("button",{name:"Cancel call"}).click();
   await outbound.waitFor({state:"detached"});
+  await inline.waitFor({state:"detached"});
   assert.deepEqual(commands.find(([name])=>name==="internal-call:hangup"),["internal-call:hangup",{callId:"outgoing-fixture"}]);
+  assert.equal(await failure.count(),0,"cancel does not synthesize another history record");
   await page.getByRole("button",{name:"Back",exact:true}).click();
   await settings.getByRole("button",{name:"Stop receiving"}).waitFor();
   await page.setViewportSize({width:1280,height:900});
@@ -124,7 +154,7 @@ try {
   assert.equal(await settings.count(),0,"no Home availability banner");
   assert.equal(await page.getByRole("complementary",{name:"Active Facility call"}).count(),0);
   await page.setViewportSize({width:390,height:844});
-  const invite = {callId:"fixture-call",homeId:user.home_id,expiresAt:Date.now()+30000};
+  const invite = {callId:"fixture-call",homeId:user.home_id,threadId,expiresAt:Date.now()+30000};
   event("internal-call:incoming",invite);
   const dialog = page.getByRole("dialog",{name:"Facility"});
   await dialog.waitFor();

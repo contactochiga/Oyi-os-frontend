@@ -6,7 +6,7 @@ import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
 import { Inbox, SquarePen, MessageCircle, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { MessagesCallButton, MessagesCallSettings } from "@/app/components/InternalCallPilotBridge";
+import { MessagesCallButton, MessagesCallSettings, MessagesInlineCallStatus } from "@/app/components/InternalCallPilotBridge";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import OyiUserAvatar from "@/app/components/OyiUserAvatar";
@@ -76,6 +76,9 @@ function CallHistoryEntry({ message, thread, actorId }: { message: ChatMessage; 
     : (peer?.id && call?.callerId === peer.id) || legacyIncoming ? "Incoming" : null;
   const outbound = direction === "Outgoing";
   const missed = outcome === "missed" && direction === "Incoming";
+  const received = outcome === "accepted" && direction === "Incoming";
+  const failed = outcome === "interrupted";
+  const title = missed ? "Missed voice call" : received ? "Received voice call" : failed ? "Failed voice call" : "Voice call";
   const Icon = missed ? PhoneMissed : direction === "Incoming" ? PhoneIncoming : outbound ? PhoneOutgoing : Phone;
   const clock = shortTime(message.created_at);
   return <div className={`flex items-end gap-2 ${outbound ? "justify-end" : "justify-start"}`} aria-label={direction ? `${direction} voice call history` : "Voice call history"}>
@@ -83,7 +86,7 @@ function CallHistoryEntry({ message, thread, actorId }: { message: ChatMessage; 
     <div className={`inline-flex max-w-[82%] items-center gap-2.5 rounded-2xl border px-3 py-2 ${outbound ? "rounded-br-lg border-[var(--ois-workspace-border)] bg-[var(--ois-workspace-selection)]" : "rounded-bl-lg border-[var(--ois-line-100)] bg-[var(--ois-wash-50)]"}`}>
       <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--ois-wash-60)] ${missed ? "text-rose-500" : "text-[color:var(--ois-ink-720)]"}`}><Icon size={16} aria-hidden="true"/></span>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-[color:var(--ois-foreground)]">{known ? missed ? "Missed voice call" : "Voice call" : message.body || "Voice call"}</p>
+        <p className="text-sm font-medium text-[color:var(--ois-foreground)]">{known ? title : message.body || "Voice call"}</p>
         <p className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-[color:var(--ois-ink-600)]">
           {known ? <span>{direction ? `${direction} · ` : ""}{callOutcomes[outcome]}</span> : null}
           {clock ? <time dateTime={message.created_at || undefined}>{clock}</time> : null}
@@ -763,6 +766,7 @@ function MessagesWorkspace() {
                 );
               })
             )}
+            {activeThread?.id ? <MessagesInlineCallStatus threadId={activeThread.id}/> : null}
           </div>
 
           {composerDock}
