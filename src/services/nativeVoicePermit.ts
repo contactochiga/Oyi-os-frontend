@@ -14,7 +14,7 @@ export function bindPrivateVoicePermit(currentBearer: () => string | null) {
   let endpoint: URL;
   try {
     endpoint = new URL(privateOrigin);
-    if (endpoint.protocol !== "https:" || endpoint.origin !== privateOrigin || endpoint.hostname === "oyi-os.onrender.com") return;
+    if (endpoint.protocol !== "https:" || endpoint.origin !== privateOrigin || endpoint.hostname !== "oyi-os.onrender.com") return;
   } catch { return; }
   if (app.location.origin !== "https://localhost" || !app.Capacitor?.isNativePlatform?.() ||
       app.Capacitor.getPlatform?.() !== "ios") return;

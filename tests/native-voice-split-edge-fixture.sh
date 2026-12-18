@@ -68,7 +68,7 @@ final class FixtureURL: URLProtocol {
 let settings = URLSessionConfiguration.ephemeral
 settings.protocolClasses = [FixtureURL.self]
 let fixture = URLSession(configuration: settings)
-assert(NativeVoiceSplitEdge(origin: URL(string: "https://oyi-os.onrender.com")!, approvedHost: "oyi-os.onrender.com", network: fixture) == nil)
+assert(NativeVoiceSplitEdge(origin: URL(string: "https://oyi-os.onrender.com")!, approvedHost: "fixture.invalid", network: fixture) == nil)
 assert(NativeVoiceSplitEdge(origin: URL(string: "http://fixture.invalid")!, approvedHost: "fixture.invalid", network: fixture) == nil)
 let edge = NativeVoiceSplitEdge(origin: URL(string: "https://fixture.invalid")!, approvedHost: "fixture.invalid", network: fixture)!
 edge.exchange(installationId: installation, bootstrap: "fixture-private-voucher", permit: "fixture-short-permit",

@@ -126,6 +126,9 @@ final class NativeVoiceEnrollment {
     private var exchangeStarted: Date?
     private var busy = false
     private var expires: DispatchWorkItem?
+    private var onExchangeVerified: (() -> Void)?
+    private var completion: ((Bool) -> Void)?
+    private var enrollmentTimeout: DispatchWorkItem?
 
     init(key: NativeVoiceInstallationKey, edge: NativeVoiceEnrollmentEdge,
          contextEpoch: @escaping () -> UUID?, coordinatorReady: @escaping () -> Bool,
@@ -142,12 +145,20 @@ final class NativeVoiceEnrollment {
 
     /// An explicit one-use private enrollment voucher, entered natively.
     /// Caller must first confirm the displayed installation ID/SPKI pin was approved.
-    func exchange(bootstrap: String) {
+    func exchange(bootstrap: String, onExchangeVerified: (() -> Void)? = nil, done: ((Bool) -> Void)? = nil) {
         dispatchPrecondition(condition: .onQueue(.main))
         guard !busy, generation == nil, coordinatorReady(), let consumer = contextEpoch(),
-              Self.identifier(bootstrap) else { return }
+              Self.identifier(bootstrap) else { done?(false); return }
+        self.onExchangeVerified = onExchangeVerified
+        completion = done
         let attempt = epoch
         busy = true
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self, self.epoch == attempt, self.completion != nil else { return }
+            self.invalidate()
+        }
+        enrollmentTimeout = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 25, execute: timeout)
         let installationId = key.installationId
         requestPermit(installationId) { [weak self] reply in
             DispatchQueue.main.async {
@@ -155,6 +166,7 @@ final class NativeVoiceEnrollment {
                 guard self.sameIdentity(consumer), let reply, Self.permitIsValid(reply),
                       let proof = self.makeExchangeProof(permit: reply.permit, bootstrap: bootstrap) else {
                     self.busy = false
+                    self.finishEnrollment(false)
                     return
                 }
                 self.sendExchange(installationId: installationId, bootstrap: bootstrap,
@@ -194,6 +206,7 @@ final class NativeVoiceEnrollment {
                     if let result, Self.identifier(result.nativeToken) {
                         edge?.revoke(installationId: installationId, generation: result)
                     }
+                    self.finishEnrollment(false)
                     return
                 }
                 self.exchangeStarted = requestedAt
@@ -202,6 +215,9 @@ final class NativeVoiceEnrollment {
                 let deadline = DispatchWorkItem { [weak self] in self?.invalidate() }
                 self.expires = deadline
                 DispatchQueue.main.asyncAfter(deadline: .now() + result.expiresAt.timeIntervalSinceNow, execute: deadline)
+                let verified = self.onExchangeVerified
+                self.onExchangeVerified = nil
+                verified?()
                 self.registerIfReady()
             }
         }
@@ -242,8 +258,9 @@ final class NativeVoiceEnrollment {
 
     /// Run on native sign-out/session replacement, token invalidation or explicit revoke.
     /// Local use stops immediately even if the authenticated network request fails.
-    func invalidate() {
+    func invalidate(requestRemote: Bool = true) {
         dispatchPrecondition(condition: .onQueue(.main))
+        finishEnrollment(false)
         let cold = recovery?.recoverForRevalidation()
         let previous = generation ?? cold.map {
             NativeVoiceEnrollmentGeneration(nativeToken: $0.token, nativeActorAssertion: $0.nativeActorAssertion,
@@ -263,7 +280,7 @@ final class NativeVoiceEnrollment {
         // Even if local deletion fails, the matching server generation is revoked.
         try? recovery?.revokeLocal()
         if activeOrEnrolling { endLocalSeat() }
-        if let previous {
+        if requestRemote, let previous {
             edge.revoke(installationId: key.installationId, generation: previous)
         }
     }
@@ -312,12 +329,22 @@ final class NativeVoiceEnrollment {
                                 try recovery.installFromEnrollment(pilotToken: generation.nativeToken,
                                     nativeActorAssertion: generation.nativeActorAssertion,
                                     issuedAt: issuedAt, expiresAt: expiry)
-                            } catch { self.invalidate() }
+                            } catch { self.invalidate(); return }
                         }
+                        self.finishEnrollment(true)
                     }
                 }
             }
         }
+    }
+
+    private func finishEnrollment(_ verified: Bool) {
+        enrollmentTimeout?.cancel()
+        enrollmentTimeout = nil
+        onExchangeVerified = nil
+        let notify = completion
+        completion = nil
+        notify?(verified)
     }
 
     private static func base64URL(_ data: Data) -> String {
