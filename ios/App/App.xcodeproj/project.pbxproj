@@ -135,6 +135,7 @@
 				F514F002A9C14C9D8EA69D02 /* NativeVoiceBridge.swift */,
 				F514F004A9C14C9D8EA69D02 /* NativeVoiceDeviceProof.swift */,
 				F514F006A9C14C9D8EA69D02 /* NativeRelayVoiceMedia.swift */,
+                F514F00BA9C14C9D8EA69D0B,
 				A8F5C2E68E9244B09A4A0004 /* OyiBridgeViewController.swift */,
 				A8F5C2E68E9244B09A4A0002 /* OyiWatchSyncPlugin.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
