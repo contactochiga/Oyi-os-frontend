@@ -1,0 +1,5 @@
+# Oyi native iOS voice foundation (dormant)
+
+Uses [Apple's PushKit + CallKit guidance](https://developer.apple.com/documentation/pushkit/responding-to-voip-notifications-from-pushkit). The native transport factory always returns nil in this change: no VoIP registration, token upload, lock-screen answer, or external push is enabled. Existing signing and ordinary push are unchanged.
+
+Proposed payload: `{v:1,callId,expiresAt,handoff}`; generic system caller label only, no resident or credential material beyond the short-lived one-time handoff. Native registration must revoke prior credentials on rotation/sign-out. Answer requires authenticated redemption bound to device, account and call, plus native relay media readiness; audio activates only on CallKit activation. A WebView is not a cold-start media path. Before enabling, wire the native transport, verify APNs VoIP topic/environment and signed provisioning, review rejected/duplicate pushes and logout, and certify physical incoming/answer/audio/end in foreground, background, locked and cold states. No live APNs validation performed here.
