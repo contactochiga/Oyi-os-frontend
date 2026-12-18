@@ -7,12 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        F514F00AA9C14C9D8EA69D0A = {isa = PBXBuildFile; fileRef = F514F00BA9C14C9D8EA69D0B; };
+		F514F009A9C14C9D8EA69D09 = {isa = PBXBuildFile; productRef = F514F008A9C14C9D8EA69D08; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D2FB237A15C8C0738B4ED2B /* Pods_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9EF636AC478D3C543F2ABBDB /* Pods_App.framework */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		F514F001A9C14C9D8EA69D01 /* NativeVoiceBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F514F002A9C14C9D8EA69D02 /* NativeVoiceBridge.swift */; };
 		F514F003A9C14C9D8EA69D01 /* NativeVoiceDeviceProof.swift in Sources */ = {isa = PBXBuildFile; fileRef = F514F004A9C14C9D8EA69D02 /* NativeVoiceDeviceProof.swift */; };
+		F514F005A9C14C9D8EA69D01 /* NativeRelayVoiceMedia.swift in Sources */ = {isa = PBXBuildFile; fileRef = F514F006A9C14C9D8EA69D02 /* NativeRelayVoiceMedia.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
@@ -49,6 +52,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+        F514F00BA9C14C9D8EA69D0B = {isa = PBXFileReference; lastKnownFileType = text; path = "WebRTC-LICENSE.txt"; sourceTree = "<group>"; };
 		1F9951E36A3B0B47E7F2765E /* Pods-App.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.debug.xcconfig"; path = "Target Support Files/Pods-App/Pods-App.debug.xcconfig"; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
@@ -56,6 +60,7 @@
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		F514F002A9C14C9D8EA69D02 /* NativeVoiceBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeVoiceBridge.swift; sourceTree = "<group>"; };
 		F514F004A9C14C9D8EA69D02 /* NativeVoiceDeviceProof.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeVoiceDeviceProof.swift; sourceTree = "<group>"; };
+		F514F006A9C14C9D8EA69D02 /* NativeRelayVoiceMedia.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeRelayVoiceMedia.swift; sourceTree = "<group>"; };
 		504EC30C1FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		504EC30E1FED79650016851F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
@@ -79,6 +84,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D2FB237A15C8C0738B4ED2B /* Pods_App.framework in Frameworks */,
+				F514F009A9C14C9D8EA69D09,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -128,6 +134,7 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				F514F002A9C14C9D8EA69D02 /* NativeVoiceBridge.swift */,
 				F514F004A9C14C9D8EA69D02 /* NativeVoiceDeviceProof.swift */,
+				F514F006A9C14C9D8EA69D02 /* NativeRelayVoiceMedia.swift */,
 				A8F5C2E68E9244B09A4A0004 /* OyiBridgeViewController.swift */,
 				A8F5C2E68E9244B09A4A0002 /* OyiWatchSyncPlugin.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -181,6 +188,7 @@
 				B10000000000000000000053 /* PBXTargetDependency */,
 			);
 			name = App;
+			packageProductDependencies = (F514F008A9C14C9D8EA69D08,);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
@@ -204,6 +212,12 @@
 		};
 /* End PBXNativeTarget section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+        F514F007A9C14C9D8EA69D07 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/stasel/WebRTC.git"; requirement = {kind = exactVersion; version = 154.0.0; }; };
+/* End XCRemoteSwiftPackageReference section */
+/* Begin XCSwiftPackageProductDependency section */
+        F514F008A9C14C9D8EA69D08 = {isa = XCSwiftPackageProductDependency; package = F514F007A9C14C9D8EA69D07; productName = WebRTC; };
+/* End XCSwiftPackageProductDependency section */
 /* Begin PBXProject section */
 		504EC2FC1FED79650016851F /* Project object */ = {
 			isa = PBXProject;
@@ -233,6 +247,7 @@
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
+			packageReferences = (F514F007A9C14C9D8EA69D07,);
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -247,6 +262,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+                F514F00AA9C14C9D8EA69D0A,
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
@@ -314,6 +330,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				F514F001A9C14C9D8EA69D01 /* NativeVoiceBridge.swift in Sources */,
 				F514F003A9C14C9D8EA69D01 /* NativeVoiceDeviceProof.swift in Sources */,
+				F514F005A9C14C9D8EA69D01 /* NativeRelayVoiceMedia.swift in Sources */,
 				A8F5C2E68E9244B09A4A0003 /* OyiBridgeViewController.swift in Sources */,
 				A8F5C2E68E9244B09A4A0001 /* OyiWatchSyncPlugin.swift in Sources */,
 			);
