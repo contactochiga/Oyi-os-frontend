@@ -5,6 +5,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 cat > "$tmp/main.swift" <<'SWIFT'
 import Foundation
+import CryptoKit
 enum NativeVoiceWireRouter {
     struct Grant {
         let bearer: String
@@ -17,7 +18,8 @@ enum NativeVoiceWireRouter {
 SWIFT
 sed -n '/^protocol NativeVoiceInstallationKey/,/^final class SecureEnclaveVoiceInstallation/{ /^final class SecureEnclaveVoiceInstallation/d; p; }' \
   "$root/ios/App/App/NativeVoiceEnrollment.swift" >> "$tmp/main.swift"
-sed -n '/^\/\/\/ Values come from trusted/,$p' "$root/ios/App/App/NativeVoiceEnrollment.swift" >> "$tmp/main.swift"
+sed -n '/^\/\/\/ Values come from trusted/,/^struct NativeVoiceColdKeychain/{ /^struct NativeVoiceColdKeychain/d; p; }' "$root/ios/App/App/NativeVoiceEnrollment.swift" >> "$tmp/main.swift"
+sed -n '/^final class NativeVoiceColdRecovery/,$p' "$root/ios/App/App/NativeVoiceEnrollment.swift" >> "$tmp/main.swift"
 cat >> "$tmp/main.swift" <<'SWIFT'
 final class FixtureKey: NativeVoiceInstallationKey {
     let installationId = UUID()
@@ -38,14 +40,14 @@ final class FixtureEdge: NativeVoiceEnrollmentEdge {
     var exchangeCount = 0
     func exchange(session: NativeVoiceConsumerSession, installationId: UUID, bootstrap: String,
                   done: @escaping (NativeVoiceEnrollmentGeneration?) -> Void) { exchangeCount += 1; onExchange = done }
-    func challenge(session: NativeVoiceConsumerSession, installationId: UUID,
+    func challenge(installationId: UUID,
                    generation: NativeVoiceEnrollmentGeneration,
                    done: @escaping (NativeVoiceEnrollmentChallenge?) -> Void) { challengeCount += 1; onChallenge = done }
-    func register(session: NativeVoiceConsumerSession, installationId: UUID, generation: NativeVoiceEnrollmentGeneration,
+    func register(installationId: UUID, generation: NativeVoiceEnrollmentGeneration,
                   registration: NativeVoiceEnrollmentRegistration, done: @escaping (Date?) -> Void) {
         registrations.append(registration); onRegister = done
     }
-    func revoke(session: NativeVoiceConsumerSession, installationId: UUID, generation: NativeVoiceEnrollmentGeneration) {
+    func revoke(installationId: UUID, generation: NativeVoiceEnrollmentGeneration) {
         revocations.append(generation.nativeToken)
     }
 }
@@ -60,7 +62,7 @@ let voucher = String(repeating: "B", count: 43)
 let secret = String(repeating: "T", count: 43)
 let tokenA = Data(repeating: 0x10, count: 32)
 let tokenB = Data(repeating: 0x20, count: 32)
-let generation = NativeVoiceEnrollmentGeneration(nativeToken: secret, expiresAt: Date().addingTimeInterval(180))
+let generation = NativeVoiceEnrollmentGeneration(nativeToken: secret, nativeActorAssertion: String(repeating: "a", count: 43), expiresAt: Date().addingTimeInterval(180))
 let challenge = NativeVoiceEnrollmentChallenge(challengeId: UUID(), challenge: Data(repeating: 0, count: 32), expiresAt: Date().addingTimeInterval(20))
 let expiry = Date().addingTimeInterval(100)
 
@@ -92,7 +94,7 @@ DispatchQueue.main.async {
                 edge.onRegister?(expiry)
                 DispatchQueue.main.async {
                     let grant = enrollment.currentGrant()
-                    assert(grant?.installation == key.installationId && grant?.pilot == secret)
+                    assert(grant?.installation == key.installationId && grant?.pilot == secret && grant?.bearer != "fixture")
                     session = .init(actorId: actor, sessionId: UUID(), bearer: "new", expiresAt: Date().addingTimeInterval(300))
                     enrollment.reconcileContext()
                     assert(edge.revocations == [secret] && ended == 1 && enrollment.currentGrant() == nil)
