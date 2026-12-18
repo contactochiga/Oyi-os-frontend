@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Maximize2, Mic, MicOff, Phone, PhoneOff } from "lucide-react";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
@@ -8,8 +8,33 @@ import { getSocket } from "@/services/socket";
 import { elapsedCallTime, foregroundGraceMs, InternalCallReceiver, type PilotSnapshot } from "@/oyi/internalCallReceiver";
 import styles from "./InternalCallPilotBridge.module.css";
 
-export default function InternalCallPilotBridge() {
-  return process.env.NEXT_PUBLIC_OYI_INTERNAL_CALL_PILOT === "true" ? <ForegroundCallPilot/> : null;
+type CallSettings = { status: PilotSnapshot; arm: () => void; disarm: () => void };
+const CallSettingsContext = createContext<CallSettings | null>(null);
+
+export default function InternalCallPilotBridge({ children }: { children: ReactNode }) {
+  return process.env.NEXT_PUBLIC_OYI_INTERNAL_CALL_PILOT === "true"
+    ? <ForegroundCallPilot>{children}</ForegroundCallPilot>
+    : <>{children}</>;
+}
+
+// Only the Messages workspace renders pilot availability; the root bridge only
+// presents actual incoming/active calls so it can ring on any foreground route.
+export function MessagesCallSettings() {
+  const settings = useContext(CallSettingsContext);
+  if (!settings) return null;
+  const { status: { phase, notice }, arm, disarm } = settings;
+  if (phase !== "off" && phase !== "registering" && phase !== "ready") return null;
+  return <section aria-label="Facility calls" className="my-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ois-line-70)] pb-3 text-sm">
+    <div>
+      <div className="font-medium">Facility calls</div>
+      <div role="status" className="text-xs text-[color:var(--ois-ink-550)]">
+        {notice || (phase === "ready" ? "Ready while Oyi is open." : phase === "registering" ? "Turning on…" : "Optional foreground test calls.")}
+      </div>
+    </div>
+    <button type="button" className="min-h-11 rounded-full border border-[var(--ois-line-100)] px-3" disabled={phase === "registering"} onClick={phase === "off" ? arm : disarm}>
+      {phase === "off" ? "Receive test calls" : phase === "ready" ? "Stop receiving" : "Turning on…"}
+    </button>
+  </section>;
 }
 
 function SlideToAnswer({ answer }: { answer: () => void }) {
@@ -49,7 +74,7 @@ function SlideToAnswer({ answer }: { answer: () => void }) {
   </div>;
 }
 
-function ForegroundCallPilot() {
+function ForegroundCallPilot({ children }: { children: ReactNode }) {
   const { token, user } = useAuth();
   const { ready, estate_id, home_id } = useActiveContext();
   const receiver = useRef<InternalCallReceiver | null>(null);
@@ -135,7 +160,7 @@ function ForegroundCallPilot() {
     return () => clearInterval(timer);
   }, [status.connectedAt]);
 
-  const { phase, notice, connectedAt, muted } = status;
+  const { phase, connectedAt, muted } = status;
   const inCall = phase === "incoming" || phase === "answering" || phase === "connecting" || phase === "connected";
   useEffect(() => {
     if (!inCall || !expanded) return;
@@ -170,10 +195,12 @@ function ForegroundCallPilot() {
     connected: elapsedCallTime(connectedAt, now),
   }[phase];
 
-  if (!token || !user?.id || !ready || !home_id) return null;
-  return <>
-    <audio ref={player} autoPlay className={styles.audio}/>
-    {inCall && expanded ? (
+  const validContext = Boolean(token && user?.id && ready && estate_id && home_id);
+  const callSettings = validContext ? { status, arm, disarm: () => receiver.current?.disarm() } : null;
+  return <CallSettingsContext.Provider value={callSettings}>
+    {children}
+    {validContext ? <audio ref={player} autoPlay className={styles.audio}/> : null}
+    {validContext && inCall && expanded ? (
       <dialog
         ref={dialog}
         className={styles.fullScreen}
@@ -209,14 +236,10 @@ function ForegroundCallPilot() {
           ) : null}
         </div>
       </dialog>
-    ) : (
-      <aside aria-label="Foreground call pilot" className={styles.compact}>
-        {inCall ? <button type="button" className={styles.reopen} onClick={() => setExpanded(true)}><Phone size={17}/><span>{label}</span><Maximize2 size={17} aria-hidden="true"/></button> : <>
-          <p aria-live="polite">{label}</p>
-          <p role="status">{notice || "Keep Oyi open on the test home."}</p>
-          {phase === "off" ? <button type="button" className={styles.secondary} onClick={arm}>Receive test calls</button> : <button type="button" className={styles.secondary} onClick={() => receiver.current?.disarm()}>Stop receiving</button>}
-        </>}
+    ) : validContext && inCall ? (
+      <aside aria-label="Active Facility call" className={styles.compact}>
+        <button type="button" className={styles.reopen} onClick={() => setExpanded(true)}><Phone size={17}/><span>{label}</span><Maximize2 size={17} aria-hidden="true"/></button>
       </aside>
-    )}
-  </>;
+    ) : null}
+  </CallSettingsContext.Provider>;
 }

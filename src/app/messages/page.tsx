@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
-import { Inbox, SquarePen, MessageCircle } from "lucide-react";
+import { Inbox, SquarePen, MessageCircle, Phone } from "lucide-react";
+import { MessagesCallSettings } from "@/app/components/InternalCallPilotBridge";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import OyiUserAvatar from "@/app/components/OyiUserAvatar";
@@ -272,11 +273,21 @@ function MessagesWorkspace() {
       void loadInbox();
     };
 
+    const onCallHistory = (event: { threadId?: string }) => {
+      if (!alive.current || !event?.threadId) return;
+      if (activeThread && event.threadId === activeThread.id && threadRef.current === activeThread.id) {
+        void loadThreadMessages(activeThread);
+      } else {
+        void loadInbox();
+      }
+    };
     socket.on("dm:new", onDm);
+    socket.on("internal-call:history", onCallHistory);
     if (activeThread?.id) socket.emit("subscribe:thread", activeThread.id);
 
     return () => {
       socket.off("dm:new", onDm);
+      socket.off("internal-call:history", onCallHistory);
       if (activeThread?.id) socket.emit("unsubscribe:thread", activeThread.id);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -516,6 +527,7 @@ function MessagesWorkspace() {
 
       {view === "list" ? (
         <div className="space-y-1">
+          {!showPeople ? <MessagesCallSettings /> : null}
           <div className="flex items-center gap-2 border-b border-[var(--ois-line-70)] pb-3">
             <FiSearch className="text-[color:var(--ois-ink-400)]" />
             <input
@@ -649,6 +661,14 @@ function MessagesWorkspace() {
               <div className="py-8 text-center text-xs text-[color:var(--ois-ink-450)]">No messages yet.</div>
             ) : (
               messages.map((m) => {
+                // Only a system-authored record delivered by the Messages API
+                // can appear as history; live call events are never persisted here.
+                if (m.message_type === "system_call" && m.sender_id === null) {
+                  return <div key={m.id} className="mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-[var(--ois-wash-50)] px-3 py-2 text-xs text-[color:var(--ois-ink-720)]">
+                    <Phone size={14} aria-hidden="true"/><span>{m.body}</span>
+                    {m.created_at ? <time dateTime={m.created_at}>{shortTime(m.created_at)}</time> : null}
+                  </div>;
+                }
                 const mine = String(m.sender_id || "") === myId;
                 const media = pickMessageMedia(m);
                 const readByPeer = wasReadByPeer(m, peerLastReadAt);
