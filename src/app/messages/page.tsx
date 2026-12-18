@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
-import { Inbox, SquarePen, MessageCircle, Phone } from "lucide-react";
+import { Inbox, SquarePen, MessageCircle, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { MessagesCallSettings } from "@/app/components/InternalCallPilotBridge";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
@@ -54,6 +55,44 @@ function pickMessageMedia(message: ChatMessage) {
   };
 }
 
+const callOutcomes: Record<string, string> = {
+  missed: "No answer",
+  cancelled: "Cancelled",
+  declined: "Declined",
+  accepted: "Answered",
+  interrupted: "Interrupted",
+};
+function CallHistoryEntry({ message, thread, actorId }: { message: ChatMessage; thread: InboxThread | null; actorId: string }) {
+  const call = message.metadata?.call;
+  const outcome = call?.outcome;
+  const known = typeof outcome === "string" && Object.hasOwn(callOutcomes, outcome);
+  // The legacy, server-only pilot used this exact metadata in a direct Facility
+  // → Consumer conversation. Never guess direction for other history formats.
+  const peer = thread?.peer;
+  const legacyIncoming = call?.callerId == null && thread?.kind === "direct" && peer?.id
+    && known && typeof call.endedAt === "string" && Number.isFinite(Date.parse(call.endedAt));
+  const direction = thread?.kind !== "direct" ? null
+    : actorId && call?.callerId === actorId ? "Outgoing"
+    : (peer?.id && call?.callerId === peer.id) || legacyIncoming ? "Incoming" : null;
+  const outbound = direction === "Outgoing";
+  const missed = outcome === "missed" && direction === "Incoming";
+  const Icon = missed ? PhoneMissed : direction === "Incoming" ? PhoneIncoming : outbound ? PhoneOutgoing : Phone;
+  const clock = shortTime(message.created_at);
+  return <div className={`flex items-end gap-2 ${outbound ? "justify-end" : "justify-start"}`} aria-label={direction ? `${direction} voice call history` : "Voice call history"}>
+    {direction === "Incoming" ? <OyiUserAvatar name={displayName(peer)} url={peer?.avatar_url} className="h-8 w-8 shrink-0"/> : null}
+    <div className={`inline-flex max-w-[82%] items-center gap-2.5 rounded-2xl border px-3 py-2 ${outbound ? "rounded-br-lg border-[var(--ois-workspace-border)] bg-[var(--ois-workspace-selection)]" : "rounded-bl-lg border-[var(--ois-line-100)] bg-[var(--ois-wash-50)]"}`}>
+      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--ois-wash-60)] ${missed ? "text-rose-500" : "text-[color:var(--ois-ink-720)]"}`}><Icon size={16} aria-hidden="true"/></span>
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-[color:var(--ois-foreground)]">{known ? missed ? "Missed voice call" : "Voice call" : message.body || "Voice call"}</p>
+        <p className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-[color:var(--ois-ink-600)]">
+          {known ? <span>{direction ? `${direction} · ` : ""}{callOutcomes[outcome]}</span> : null}
+          {clock ? <time dateTime={message.created_at || undefined}>{clock}</time> : null}
+        </p>
+      </div>
+    </div>
+  </div>;
+}
+
 function wasReadByPeer(message: ChatMessage, peerLastReadAt?: string | null) {
   if (!peerLastReadAt || !message?.created_at) return false;
   return new Date(peerLastReadAt).getTime() >= new Date(message.created_at).getTime();
@@ -62,10 +101,12 @@ function wasReadByPeer(message: ChatMessage, peerLastReadAt?: string | null) {
 export default function MessagesPage() {
   const { user } = useAuth();
   const context = useActiveContext();
-  return <MessagesWorkspace key={String(user?.id || "") + ":" + context.contextKey + ":" + String(context.ready)} />;
+  return <Suspense fallback={null}><MessagesWorkspace key={String(user?.id || "") + ":" + context.contextKey + ":" + String(context.ready)} /></Suspense>;
 }
 
 function MessagesWorkspace() {
+  const requestedThreadId = (useSearchParams().get("threadId") || "").trim();
+  const openedDeepLink = useRef("");
   const { user } = useAuth();
   const activeContext = useActiveContext();
   const contextReady = activeContext.ready;
@@ -240,15 +281,18 @@ function MessagesWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const threadId = String(new URLSearchParams(window.location.search).get("threadId") || "").trim();
-    if (!threadId || !threads.length) return;
-    const found = threads.find((thread) => String(thread.id) === threadId);
+    if (!requestedThreadId) { openedDeepLink.current = ""; return; }
+    if (!contextReady || requestedThreadId.length > 200 || openedDeepLink.current === requestedThreadId) return;
+    // Never fetch an arbitrary thread or switch homes from a notification URL.
+    // The existing inbox read already supplies the authorized active scope.
+    const found = threads.find((thread) => String(thread.id) === requestedThreadId);
     if (found) {
+      openedDeepLink.current = requestedThreadId;
       selectThread(found);
       setView("chat");
     }
-  }, [threads]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threads, requestedThreadId, contextReady]);
 
   useEffect(() => {
     if (!activeThread?.id) return;
@@ -663,11 +707,8 @@ function MessagesWorkspace() {
               messages.map((m) => {
                 // Only a system-authored record delivered by the Messages API
                 // can appear as history; live call events are never persisted here.
-                if (m.message_type === "system_call" && m.sender_id === null) {
-                  return <div key={m.id} className="mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-[var(--ois-wash-50)] px-3 py-2 text-xs text-[color:var(--ois-ink-720)]">
-                    <Phone size={14} aria-hidden="true"/><span>{m.body}</span>
-                    {m.created_at ? <time dateTime={m.created_at}>{shortTime(m.created_at)}</time> : null}
-                  </div>;
+                if (m.message_type === "system_call" && m.sender_id === null && (m.metadata?.call?.kind === "voice" || m.metadata?.call?.kind == null)) {
+                  return <CallHistoryEntry key={m.id} message={m} thread={activeThread} actorId={myId}/>;
                 }
                 const mine = String(m.sender_id || "") === myId;
                 const media = pickMessageMedia(m);

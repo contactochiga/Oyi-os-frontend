@@ -29,9 +29,30 @@ try {
     localStorage.setItem("oyi_consumer_user_ls",JSON.stringify(user));
   },{token,user});
   const threadId = "fixture-thread";
-  const thread = { id:threadId, kind:"direct", peer:{ id:"fixture-facility", full_name:"Facility Test Operator" } };
-  const callRecord = { id:"fixture-call",thread_id:threadId,sender_id:null,body:"Missed Facility call (fixture)",message_type:"system_call",created_at:"2026-12-18T15:25:00Z" };
+  const peer = { id:"fixture-facility", full_name:"Facility Test Operator" };
+  const thread = { id:threadId, kind:"direct", peer };
+  const otherThreadId = "fixture-other-home-thread";
+  const callRecord = {
+    id:"fixture-call", thread_id:threadId, sender_id:null, body:"Missed voice call", message_type:"system_call",
+    created_at:"2026-12-18T15:25:00Z", metadata:{call:{kind:"voice",outcome:"missed",endedAt:"2026-12-18T15:25:00Z",callerId:peer.id}},
+  };
+  const timeline = [
+    {id:"past-text",thread_id:threadId,sender_id:peer.id,body:"Earlier fixture message",message_type:"text",created_at:"2026-12-18T15:23:00Z"},
+    callRecord,
+    {...callRecord,id:"outbound",body:"Voice call answered",created_at:"2026-12-18T15:26:00Z",metadata:{call:{kind:"voice",outcome:"accepted",endedAt:"2026-12-18T15:26:00Z",callerId:user.id}}},
+    {...callRecord,id:"unknown",body:"Voice call answered",created_at:"2026-12-18T15:27:00Z",metadata:{call:{kind:"voice",outcome:"accepted",endedAt:"2026-12-18T15:27:00Z",callerId:"not-in-this-conversation"}}},
+    {...callRecord,id:"user-supplied",sender_id:peer.id,body:"A user-supplied call-like message",created_at:"2026-12-18T15:28:00Z"},
+  ];
+  function notification(id, home, title, targetThread) {
+    return {
+      id, user_id:user.id, estate_id:user.estate_id, home_id:home, type:"message", title,
+      message:"Open the conversation to see the call.", status:"unread", created_at:callRecord.created_at,
+      payload:{kind:"chat.dm",thread_id:targetThread,threadId:targetThread,message_id:callRecord.id,messageId:callRecord.id,estate_id:user.estate_id,home_id:home,delivery_channel:"in_app",push_ready:false},
+      routing:{source_type:"message",source_id:targetThread,destination:"page",target:{target_type:"message",target_id:targetThread,open_as:"page",action:"inspect"},actionability:"informational",attention_eligible:false,queue_eligible:false,acknowledgement_required:false},
+    };
+  }
   let includeRecord = false;
+  const requests = [];
   await context.route("**/*", async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -39,11 +60,16 @@ try {
     if (url.origin !== backend) return route.abort();
     const headers = { "Access-Control-Allow-Origin":origin,"Access-Control-Allow-Credentials":"true","Access-Control-Allow-Headers":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS" };
     if (req.method() === "OPTIONS") return route.fulfill({status:204,headers});
+    requests.push(url);
     const home = {id:user.home_id,name:"Test Home",estate_id:user.estate_id};
     const estate = {id:user.estate_id,name:"Test Estate"};
     const data = url.pathname.startsWith("/me/context") ? {user,estate,home,estate_id:estate.id,home_id:home.id,available_homes:[home],available_estates:[estate]}
       : url.pathname === "/messages/inbox" ? {threads:[thread]}
-      : url.pathname === `/messages/thread/${threadId}/messages` ? {messages:includeRecord?[callRecord]:[]}
+      : url.pathname === `/messages/thread/${threadId}/messages` ? {messages:includeRecord?timeline:[]}
+      : url.pathname === "/notifications" ? {items:[
+        notification("n-scope",user.home_id,"Missed voice call",threadId),
+        notification("n-other","other-home","Foreign home missed call",otherThreadId),
+      ]}
       : {ok:true,data:[],items:[]};
     await route.fulfill({headers,json:data});
   });
@@ -104,7 +130,35 @@ try {
   event("internal-call:history",{callId:invite.callId,threadId});
   await page.getByText(callRecord.body,{exact:true}).waitFor({timeout:3000});
   assert.equal(await page.getByText(callRecord.body,{exact:true}).count(),1);
-  console.log("PASS: Messages-only opt-in; Home fullscreen ring at 390px; minimized call, cleared terminal overlay and server-only thread history.");
+  const incoming = page.getByLabel("Incoming voice call history",{exact:true});
+  const outgoing = page.getByLabel("Outgoing voice call history",{exact:true});
+  const unknown = page.getByLabel("Voice call history",{exact:true});
+  assert.equal(await incoming.count(),1);
+  assert.equal(await outgoing.count(),1);
+  assert.equal(await unknown.count(),1);
+  assert.match(await incoming.innerText(),/Incoming · No answer/);
+  assert.match(await outgoing.innerText(),/Outgoing · Answered/);
+  assert.doesNotMatch(await unknown.innerText(),/Incoming|Outgoing/);
+  assert.equal(await incoming.locator("time").getAttribute("datetime"),callRecord.created_at);
+  const left = await incoming.locator("time").boundingBox();
+  const right = await outgoing.locator("time").boundingBox();
+  assert.ok(left && right && right.x - left.x > 100, "outgoing card aligns at the opposite conversation edge");
+  assert.ok((await page.getByText("Earlier fixture message").boundingBox()).y < (await incoming.boundingBox()).y);
+  assert.ok((await page.getByText("A user-supplied call-like message").boundingBox()).y > (await unknown.boundingBox()).y);
+  await page.goto(origin + "/notifications");
+  await page.getByRole("button",{name:"Open related item"}).waitFor();
+  assert.equal(await page.getByText("Foreign home missed call").count(),0);
+  await page.getByRole("button",{name:"Open related item"}).click();
+  await page.waitForURL(`**/messages?threadId=${threadId}`);
+  await incoming.waitFor();
+  const notificationList = requests.find(url=>url.pathname==="/notifications" && url.searchParams.get("home_id")===user.home_id);
+  const threadRead = requests.find(url=>url.pathname===`/messages/thread/${threadId}/messages` && url.searchParams.get("home_id")===user.home_id);
+  assert.ok(notificationList && threadRead, "notification and linked thread reads stay in current home");
+  await page.goto(origin + `/messages?threadId=${otherThreadId}`);
+  await openThread.waitFor();
+  assert.equal(await incoming.count(),0);
+  assert.ok(!requests.some(url=>url.pathname.includes(otherThreadId)), "unknown deep link may not fetch another home's thread");
+  console.log("PASS: Messages-only opt-in; Home fullscreen ring at 390px; minimized call, cleared terminal overlay and server-only inline history with scoped notification routing.");
 } finally {
   await browser.close();
   await new Promise(resolve=>server.close(resolve));
