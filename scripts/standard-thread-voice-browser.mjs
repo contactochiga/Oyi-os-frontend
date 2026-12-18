@@ -169,6 +169,7 @@ try {
   run.markHistory();
   run.send("history",{...run.payload,callId:out});
   await page.getByLabel("Outgoing voice call history",{exact:true}).waitFor();
+  await page.getByLabel("Call duration 1:05",{exact:true}).waitFor();
   assert.equal(await page.getByLabel("Outgoing voice call history",{exact:true}).count(),1);
   run.send("incoming",{...run.payload,homeId:homeB,callId:inc,callerId:peerA,expiresAt:expires(30000)});
   run.send("incoming",{...run.payload,callId:inc,callerId:peerB,expiresAt:expires(30000)});
