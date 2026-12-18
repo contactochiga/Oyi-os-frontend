@@ -42,6 +42,9 @@ final class NativeVoiceBridge: NSObject, PKPushRegistryDelegate, CXProviderDeleg
         configuration.supportedHandleTypes = [.generic]
         self.provider = CXProvider(configuration: configuration)
         super.init()
+        (transport as? NativeClaimedVoiceTransport)?.remoteEnd = { [weak self] id in
+            self?.remoteEnded(id: id, reason: .remoteEnded)
+        }
         provider.setDelegate(self, queue: .main)
         let registry = PKPushRegistry(queue: .main)
         self.registry = registry
@@ -123,6 +126,12 @@ final class NativeVoiceBridge: NSObject, PKPushRegistryDelegate, CXProviderDeleg
                 }
             }
         }
+    }
+
+    func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
+        guard active == action.callUUID,
+              (transport as? NativeClaimedVoiceTransport)?.setMuted(action.isMuted) == true else { action.fail(); return }
+        action.fulfill()
     }
 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
