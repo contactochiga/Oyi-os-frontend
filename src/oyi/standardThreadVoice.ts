@@ -20,7 +20,7 @@ export type StandardVoiceCapability = Readonly<{
 }>;
 export type CapabilityStatus = "unavailable" | "offline" | "ready";
 export type ForegroundVoiceState = "dialing" | "ringing" | "incoming" | "connecting" | "connected" | "reconnecting";
-type CallView = { state: ForegroundVoiceState; threadId: string; callId?: string; direction: "incoming" | "outgoing" };
+export type CallView = { state: ForegroundVoiceState; threadId: string; callId?: string; direction: "incoming" | "outgoing" };
 type VoiceAttempt = { request: number; scopeGeneration: number; scope: Readonly<VoiceScope> };
 type DataRecord = Record<string, unknown>;
 type Ack = { ok: boolean; error?: string; callId?: string; threadId?: string; expiresAt?: string };
@@ -146,9 +146,9 @@ export function standardVoiceInline(threadId: string, call: CallView | null, fai
 
 type VoiceSignal = { kind: "offer" | "answer" | "ice"; data: object };
 type VoiceAction = "accept" | "decline" | "hangup";
-type ScopedEvent = { kind: "incoming" | "state" | "signal"; body: DataRecord };
-type BoundEvent = ScopedEvent | { kind: "reset"; body: { threadId: string; callId?: string } };
-const EVENTS = ["incoming", "state", "signal"] as const;
+type ScopedEvent = { kind: "incoming" | "state" | "signal" | "history"; body: DataRecord };
+export type BoundEvent = ScopedEvent | { kind: "reset"; body: { threadId: string; callId?: string } };
+const EVENTS = ["incoming", "state", "signal", "history"] as const;
 function audioSignal(kind: "offer" | "answer" | "ice", payload: unknown) {
   const body = object(payload);
   if (!body) return false;
@@ -184,7 +184,7 @@ export class StandardForegroundVoiceLane {
     private wire: StandardVoiceWire,
     private authority: StandardVoiceInboxAuthority,
     private rolloutOn: boolean,
-    private show: (state: { call: CallView | null; failureThreadId?: string }) => void,
+    private show: (state: { ready: boolean; call: CallView | null; failureThreadId?: string }) => void,
     private rtcEvent: (event: BoundEvent) => void,
     private now: () => number = Date.now,
   ) {
@@ -203,7 +203,7 @@ export class StandardForegroundVoiceLane {
   }
 
   private paint() {
-    this.show({ call: this.call ? { ...this.call } : null, failureThreadId: this.failureThreadId });
+    this.show({ ready: this.registration === "ready", call: this.call ? { ...this.call } : null, failureThreadId: this.failureThreadId });
   }
   private send(command: string, body: object, done: (error: Error | null, ack?: Ack) => void) {
     this.wire.timeout(5000).emit(STANDARD_VOICE_NAMESPACE + command, body, done);
@@ -241,6 +241,7 @@ export class StandardForegroundVoiceLane {
     if (!grant) return;
     this.grant = grant;
     this.registration = "registering";
+    this.paint();
     this.scheduleExpiry();
     const epoch = this.epoch;
     this.send("register", { threadId, estateId: grant.estateId, homeId: grant.homeId, peerId: grant.peerId }, (error, ack) => {
@@ -248,7 +249,7 @@ export class StandardForegroundVoiceLane {
       this.refresh();
       if (this.epoch !== epoch) return;
       if (error || ack?.ok !== true) this.unbind();
-      else this.registration = "ready";
+      else { this.registration = "ready"; this.paint(); }
     });
   }
 
@@ -301,8 +302,19 @@ export class StandardForegroundVoiceLane {
     if (!call.callId || (action !== "hangup" && (this.decisionPending || call.direction !== "incoming" || call.state !== "incoming"))) return false;
     if (action !== "hangup") this.decisionPending = true;
     this.send(action, { threadId: selectedThreadId, callId: call.callId }, (error, ack) => {
-      if (this.call === call && (error || ack?.ok !== true)) this.decisionPending = false;
+      if (this.call === call && (error || ack?.ok !== true)) {
+        this.decisionPending = false;
+        if (action === "accept") this.control(selectedThreadId, "decline");
+      }
     });
+    if ((action === "hangup" || action === "decline") && this.call === call) {
+      clearTimeout(this.callTimer);
+      this.call = null;
+      this.decisionPending = false;
+      this.localDescription = "off";
+      this.paint();
+      this.rtcEvent({ kind:"reset", body:{threadId:call.threadId, callId:call.callId} });
+    }
     return true;
   }
 
@@ -342,6 +354,7 @@ export class StandardForegroundVoiceLane {
     const body = object(payload);
     if (!grant || this.registration !== "ready" || !body || body.threadId !== grant.threadId ||
         body.homeId !== grant.homeId || !uuid(body.callId)) return;
+    if (kind === "history") { this.rtcEvent({ kind, body }); return; }
     if (kind === "incoming") {
       const expiry = timestamp(body.expiresAt);
       if (this.call || this.pending || body.callerId !== grant.peerId || !Number.isFinite(expiry) ||

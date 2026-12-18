@@ -6,6 +6,7 @@ import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
 import { Inbox, SquarePen, MessageCircle, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import StandardThreadVoiceControls from "@/app/components/StandardThreadVoiceControls";
 import { MessagesCallButton, MessagesCallSettings, MessagesInlineCallStatus } from "@/app/components/InternalCallPilotBridge";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
@@ -111,7 +112,7 @@ export default function MessagesPage() {
 function MessagesWorkspace() {
   const requestedThreadId = (useSearchParams().get("threadId") || "").trim();
   const openedDeepLink = useRef("");
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const activeContext = useActiveContext();
   const contextReady = activeContext.ready;
   const activeContextKeyRef = useRef(activeContext.contextKey);
@@ -145,6 +146,8 @@ function MessagesWorkspace() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const chatFrameRef = useRef<HTMLDivElement | null>(null);
   const [chatViewportHeight, setChatViewportHeight] = useState<number | null>(null);
+  const [voiceHeader, setVoiceHeader] = useState<HTMLElement | null>(null);
+  const [voiceInline, setVoiceInline] = useState<HTMLElement | null>(null);
   const latestAwareness = useRuntimeIntelligenceStore((state) => state.latestAwareness);
 
   const threadRef = useRef<string | null>(null);
@@ -574,7 +577,7 @@ function MessagesWorkspace() {
   // current inbox, not merely a selected thread, peer role or display name.
   const callThread = threads.find(thread => thread.id === activeThread?.id);
   const callTarget = callThread?.call_target;
-  const currentCallTarget = contextReady && !activeContext.switching && callThread?.kind === "direct" && callTarget &&
+  const currentCallTarget = process.env.NEXT_PUBLIC_OYI_INTERNAL_CALL_PILOT === "true" && contextReady && !activeContext.switching && callThread?.kind === "direct" && callTarget &&
     callTarget.threadId === callThread.id && callTarget.homeId === activeContext.home_id &&
     callTarget.residentId === user?.id && callTarget.facilityActorId === callThread.peer?.id && callTarget.facilityActorId !== user?.id
     ? callTarget : null;
@@ -717,6 +720,7 @@ function MessagesWorkspace() {
               <div className="text-[11px] text-[color:var(--ois-ink-450)]">{presenceLabel(activeThread?.peer)}</div>
             </div>
             <MessagesCallButton target={currentCallTarget} peerName={displayName(activeThread?.peer)} />
+            {process.env.NEXT_PUBLIC_OYI_STANDARD_THREAD_VOICE === "true" && !currentCallTarget ? <div className="ml-auto shrink-0" ref={setVoiceHeader}/> : null}
           </div>
 
           <div
@@ -777,9 +781,15 @@ function MessagesWorkspace() {
               })
             )}
             {activeThread?.id ? <MessagesInlineCallStatus threadId={activeThread.id} scope={localCallScope} authorized={Boolean(contextReady && !activeContext.switching && callThread?.id === activeThread.id && callThread.kind === "direct")} records={messages}/> : null}
+            {process.env.NEXT_PUBLIC_OYI_STANDARD_THREAD_VOICE === "true" && !currentCallTarget ? <div ref={setVoiceInline}/> : null}
           </div>
 
           {composerDock}
+          {process.env.NEXT_PUBLIC_OYI_STANDARD_THREAD_VOICE === "true" && !currentCallTarget && contextReady && !activeContext.switching &&
+            callThread?.id === activeThread?.id && callThread?.kind === "direct" && localCallScope && token && voiceHeader && voiceInline
+            ? <StandardThreadVoiceControls {...localCallScope} sessionToken={token} threadId={callThread.id} header={voiceHeader} inline={voiceInline}
+              onHistory={() => { if (activeThread) void loadThreadMessages(activeThread); }}/>
+            : null}
         </div>
       )}
     </div></ConsumerShell>

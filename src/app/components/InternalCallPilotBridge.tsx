@@ -153,7 +153,7 @@ function SlideToAnswer({ answer }: { answer: () => void }) {
   </div>;
 }
 
-function CallAvatar({ peer }: { peer: CallPeer | null }) {
+export function CallAvatar({ peer }: { peer: CallPeer | null }) {
   const [broken, setBroken] = useState<string>();
   const words = peer?.name?.trim().split(/\s+/).filter(Boolean) || [];
   const initials = words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0]?.slice(0, 2) || "VC";
