@@ -76,6 +76,7 @@ struct NativeVoiceConsumerSession {
 
 struct NativeVoiceEnrollmentGeneration {
     let nativeToken: String
+    let nativeActorAssertion: String
     let expiresAt: Date
 }
 
@@ -97,14 +98,14 @@ struct NativeVoiceEnrollmentRegistration {
 protocol NativeVoiceEnrollmentEdge: AnyObject {
     func exchange(session: NativeVoiceConsumerSession, installationId: UUID, bootstrap: String,
                   done: @escaping (NativeVoiceEnrollmentGeneration?) -> Void)
-    func challenge(session: NativeVoiceConsumerSession, installationId: UUID,
+    func challenge(installationId: UUID,
                    generation: NativeVoiceEnrollmentGeneration,
                    done: @escaping (NativeVoiceEnrollmentChallenge?) -> Void)
-    func register(session: NativeVoiceConsumerSession, installationId: UUID,
+    func register(installationId: UUID,
                   generation: NativeVoiceEnrollmentGeneration, registration: NativeVoiceEnrollmentRegistration,
                   done: @escaping (Date?) -> Void)
     // Revoke precisely the prior generation, never a replacement installation.
-    func revoke(session: NativeVoiceConsumerSession, installationId: UUID,
+    func revoke(installationId: UUID,
                 generation: NativeVoiceEnrollmentGeneration)
 }
 
@@ -116,23 +117,26 @@ final class NativeVoiceEnrollment {
     private let session: () -> NativeVoiceConsumerSession?
     private let coordinatorReady: () -> Bool
     private let endLocalSeat: () -> Void
+    private let recovery: NativeVoiceColdRecovery?
     private var generation: NativeVoiceEnrollmentGeneration?
     private var owner: NativeVoiceConsumerSession?
     private var epoch = UUID()
     private var token: Data?
     private var acknowledgedToken: Data?
     private var registrationExpiry: Date?
+    private var exchangeStarted: Date?
     private var busy = false
     private var expires: DispatchWorkItem?
 
     init(key: NativeVoiceInstallationKey, edge: NativeVoiceEnrollmentEdge,
          session: @escaping () -> NativeVoiceConsumerSession?, coordinatorReady: @escaping () -> Bool,
-         endLocalSeat: @escaping () -> Void) {
+         endLocalSeat: @escaping () -> Void, recovery: NativeVoiceColdRecovery? = nil) {
         self.key = key
         self.edge = edge
         self.session = session
         self.coordinatorReady = coordinatorReady
         self.endLocalSeat = endLocalSeat
+        self.recovery = recovery
     }
 
     /// An explicit one-use private enrollment voucher, entered natively.
@@ -150,18 +154,20 @@ final class NativeVoiceEnrollment {
             DispatchQueue.main.async {
                 guard let self, attempt == self.epoch, self.sameIdentity(consumer) else {
                     if let result, Self.identifier(result.nativeToken) {
-                        edge?.revoke(session: consumer, installationId: installationId, generation: result)
+                        edge?.revoke(installationId: installationId, generation: result)
                     }
                     return
                 }
                 self.busy = false
-                guard let result, Self.identifier(result.nativeToken), result.expiresAt > Date(),
-                      result.expiresAt <= requestedAt.addingTimeInterval(605) else {
+                guard let result, Self.identifier(result.nativeToken),
+                      NativeVoiceColdTicket.assertionIsWellFormed(result.nativeActorAssertion),
+                      result.expiresAt > Date(), result.expiresAt <= requestedAt.addingTimeInterval(600) else {
                     if let result, Self.identifier(result.nativeToken) {
-                        edge?.revoke(session: consumer, installationId: installationId, generation: result)
+                        edge?.revoke(installationId: installationId, generation: result)
                     }
                     return
                 }
+                self.exchangeStarted = requestedAt
                 self.owner = consumer
                 self.generation = result
                 let deadline = DispatchWorkItem { [weak self] in self?.invalidate() }
@@ -175,7 +181,10 @@ final class NativeVoiceEnrollment {
     func updateToken(_ value: Data?) {
         dispatchPrecondition(condition: .onQueue(.main))
         guard let value, (16...128).contains(value.count) else { invalidate(); return }
-        if value != token && acknowledgedToken != nil { endLocalSeat() }
+        if value != token && acknowledgedToken != nil {
+            do { try recovery?.revokeLocal() } catch { invalidate(); return }
+            endLocalSeat()
+        }
         token = value
         registerIfReady()
     }
@@ -194,7 +203,7 @@ final class NativeVoiceEnrollment {
         guard let (current, generation, token) = ready(), acknowledgedToken == token,
               let expiry = registrationExpiry, expiry > Date() else { return nil }
         let attempt = epoch
-        return .init(bearer: current.bearer, pilot: generation.nativeToken, installation: key.installationId,
+        return .init(bearer: generation.nativeActorAssertion, pilot: generation.nativeToken, installation: key.installationId,
                      expiry: min(current.expiresAt, generation.expiresAt, expiry)) { [weak self] message in
             guard let self, self.epoch == attempt, let (_, _, readyToken) = self.ready(),
                   self.acknowledgedToken == readyToken, self.registrationExpiry.map({ $0 > Date() }) == true else { return nil }
@@ -206,9 +215,12 @@ final class NativeVoiceEnrollment {
     /// Local use stops immediately even if the authenticated network request fails.
     func invalidate() {
         dispatchPrecondition(condition: .onQueue(.main))
-        let previous = generation
-        let previousOwner = owner
-        let activeOrEnrolling = busy || generation != nil
+        let cold = recovery?.recoverForRevalidation()
+        let previous = generation ?? cold.map {
+            NativeVoiceEnrollmentGeneration(nativeToken: $0.token, nativeActorAssertion: $0.nativeActorAssertion,
+                                            expiresAt: $0.expiresAt)
+        }
+        let activeOrEnrolling = busy || previous != nil
         epoch = UUID()
         expires?.cancel()
         expires = nil
@@ -218,9 +230,12 @@ final class NativeVoiceEnrollment {
         token = nil
         acknowledgedToken = nil
         registrationExpiry = nil
+        exchangeStarted = nil
+        // Even if local deletion fails, the matching server generation is revoked.
+        try? recovery?.revokeLocal()
         if activeOrEnrolling { endLocalSeat() }
-        if let previous, let previousOwner {
-            edge.revoke(session: previousOwner, installationId: key.installationId, generation: previous)
+        if let previous {
+            edge.revoke(installationId: key.installationId, generation: previous)
         }
     }
 
@@ -236,14 +251,14 @@ final class NativeVoiceEnrollment {
     }
 
     private func registerIfReady() {
-        guard !busy, let (current, generation, token) = ready(),
+        guard !busy, let (_, generation, token) = ready(),
               acknowledgedToken != token || registrationExpiry.map({ $0 <= Date() }) != false else { return }
         let attempt = epoch
         busy = true
-        edge.challenge(session: current, installationId: key.installationId, generation: generation) { [weak self] response in
+        edge.challenge(installationId: key.installationId, generation: generation) { [weak self] response in
             DispatchQueue.main.async {
                 guard let self, self.epoch == attempt else { return }
-                guard let (current, generation, latest) = self.ready() else { self.invalidate(); return }
+                guard let (_, generation, latest) = self.ready() else { self.invalidate(); return }
                 guard latest == token else { self.busy = false; self.registerIfReady(); return }
                 guard let response, response.challenge.count == 32, response.expiresAt > Date(),
                       response.expiresAt.timeIntervalSinceNow <= 60 else { self.invalidate(); return }
@@ -254,7 +269,7 @@ final class NativeVoiceEnrollment {
                 guard let signature = self.key.sign(bytes) else { self.invalidate(); return }
                 let registration = NativeVoiceEnrollmentRegistration(challengeId: response.challengeId,
                     publicKeySPKI: Self.base64URL(self.key.publicKeySPKI), signature: Self.base64URL(signature), token: tokenHex)
-                self.edge.register(session: current, installationId: self.key.installationId, generation: generation,
+                self.edge.register(installationId: self.key.installationId, generation: generation,
                                    registration: registration) { [weak self] expiry in
                     DispatchQueue.main.async {
                         guard let self, self.epoch == attempt else { return }
@@ -263,7 +278,14 @@ final class NativeVoiceEnrollment {
                         self.busy = false
                         self.acknowledgedToken = token
                         self.registrationExpiry = expiry
-                        if latest != token { self.registerIfReady() }
+                        if latest != token { self.registerIfReady(); return }
+                        if let recovery = self.recovery, let issuedAt = self.exchangeStarted {
+                            do {
+                                try recovery.installFromEnrollment(pilotToken: generation.nativeToken,
+                                    nativeActorAssertion: generation.nativeActorAssertion,
+                                    issuedAt: issuedAt, expiresAt: expiry)
+                            } catch { self.invalidate() }
+                        }
                     }
                 }
             }
@@ -280,4 +302,148 @@ final class NativeVoiceEnrollment {
             (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 95 || $0 == 45
         }
     }
+}
+
+/// Narrow native-only recovery credentials. The server issuer must pin them
+/// to the Secure Enclave key and original *revocable* Consumer session, cap
+/// TTL, and verify a fresh signature before socket bind. Never store an app
+/// bearer, refresh token, room target, APNs token or voucher here.
+struct NativeVoiceColdTicket: Codable {
+    let token: String
+    let nativeActorAssertion: String
+    let installationId: UUID
+    let keyFingerprint: String
+    let issuedAt: Date
+    let expiresAt: Date
+
+    // Syntax only. This is not an offline signature or audience check; the
+    // native-only server issuer and admission verifier own both.
+    static func assertionIsWellFormed(_ value: String) -> Bool {
+        (32...2048).contains(value.utf8.count) && value.utf8.allSatisfy {
+            (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 95 || $0 == 45 || $0 == 46
+        }
+    }
+
+    func isUsable(installationId: UUID, keyFingerprint: String, now: Date) -> Bool {
+        self.installationId == installationId &&
+            self.keyFingerprint == keyFingerprint &&
+            keyFingerprint.utf8.count == 64 &&
+            keyFingerprint.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) &&
+            Self.assertionIsWellFormed(nativeActorAssertion) &&
+            token.utf8.count == 43 &&
+            token.last.map({ "AEIMQUYcgkosw048".contains($0) }) == true &&
+            token.utf8.allSatisfy {
+                (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 95 || $0 == 45
+            } &&
+            issuedAt <= now && now < expiresAt &&
+            expiresAt.timeIntervalSince(issuedAt) <= 600
+    }
+}
+
+protocol NativeVoiceColdTicketStorage {
+    func load() throws -> NativeVoiceColdTicket?
+    func save(_ ticket: NativeVoiceColdTicket) throws
+    func remove() throws
+}
+
+struct NativeVoiceColdKeychain: NativeVoiceColdTicketStorage {
+    private let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "com.ochiga.oyios.native-voice.sandbox",
+        kSecAttrAccount as String: "short-native-recovery-v1",
+        kSecAttrSynchronizable as String: false
+    ]
+
+    func load() throws -> NativeVoiceColdTicket? {
+        var request = query
+        request[kSecReturnData as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var value: CFTypeRef?
+        let status = SecItemCopyMatching(request as CFDictionary, &value)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else { throw SecureEnclaveVoiceInstallation.Failure.keychain(status) }
+        guard let data = value as? Data else { throw SecureEnclaveVoiceInstallation.Failure.invalidRecord }
+        return try JSONDecoder().decode(NativeVoiceColdTicket.self, from: data)
+    }
+
+    func save(_ ticket: NativeVoiceColdTicket) throws {
+        let data = try JSONEncoder().encode(ticket)
+        let replacement = [kSecValueData as String: data]
+        let status = SecItemUpdate(query as CFDictionary, replacement as CFDictionary)
+        if status == errSecSuccess { return }
+        guard status == errSecItemNotFound else { throw SecureEnclaveVoiceInstallation.Failure.keychain(status) }
+        var item = query
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        item[kSecValueData as String] = data
+        let added = SecItemAdd(item as CFDictionary, nil)
+        guard added == errSecSuccess else { throw SecureEnclaveVoiceInstallation.Failure.keychain(added) }
+    }
+
+    func remove() throws {
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw SecureEnclaveVoiceInstallation.Failure.keychain(status)
+        }
+    }
+}
+
+/// Safe local gate; the result still has no application or socket authority.
+/// A future native router may use it only to request signed server revalidation.
+final class NativeVoiceColdRecovery {
+    private let storage: NativeVoiceColdTicketStorage
+    private let installationId: UUID
+    private let keyFingerprint: String
+    private var locallyRevoked = false
+
+    init(storage: NativeVoiceColdTicketStorage, installationId: UUID, keyFingerprint: String) {
+        self.storage = storage
+        self.installationId = installationId
+        self.keyFingerprint = keyFingerprint
+    }
+
+    func installFromEnrollment(pilotToken: String, nativeActorAssertion: String, issuedAt: Date, expiresAt: Date,
+                               at now: Date = Date()) throws {
+        let ticket = NativeVoiceColdTicket(token: pilotToken, nativeActorAssertion: nativeActorAssertion,
+                                          installationId: installationId, keyFingerprint: keyFingerprint,
+                                          issuedAt: issuedAt, expiresAt: expiresAt)
+        try installFromEnrollment(ticket, at: now)
+    }
+
+    func installFromEnrollment(_ ticket: NativeVoiceColdTicket, at now: Date = Date()) throws {
+        guard ticket.isUsable(installationId: installationId, keyFingerprint: keyFingerprint, now: now) else {
+            throw RecoveryFailure.unusable
+        }
+        try storage.save(ticket)
+        locallyRevoked = false
+    }
+
+    func recoverForRevalidation(at now: Date = Date()) -> NativeVoiceColdTicket? {
+        guard !locallyRevoked, let ticket = try? storage.load(),
+              ticket.isUsable(installationId: installationId, keyFingerprint: keyFingerprint, now: now) else { return nil }
+        return ticket
+    }
+
+    /// The server revalidates this scope-bound credential and fresh signature
+    /// before assigning a seat. A local Keychain read never proves server authority.
+    func socketGrant(key: NativeVoiceInstallationKey) -> NativeVoiceWireRouter.Grant? {
+        let actualPin = SHA256.hash(data: key.publicKeySPKI).map { String(format: "%02x", $0) }.joined()
+        guard key.installationId == installationId, actualPin == keyFingerprint,
+              let ticket = recoverForRevalidation() else { return nil }
+        return .init(bearer: ticket.nativeActorAssertion, pilot: ticket.token, installation: installationId,
+                     expiry: ticket.expiresAt) { [weak self] message in
+            guard let current = self?.recoverForRevalidation(), current.token == ticket.token,
+                  current.nativeActorAssertion == ticket.nativeActorAssertion else { return nil }
+            return key.sign(message)
+        }
+    }
+
+    /// Block immediately in this process even if iOS reports the Keychain locked.
+    /// The caller must also revoke server-side; deleting local state is not proof
+    /// that a restarted app no longer carries the ticket.
+    func revokeLocal() throws {
+        locallyRevoked = true
+        try storage.remove()
+    }
+
+    enum RecoveryFailure: Error { case unusable }
 }
