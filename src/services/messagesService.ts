@@ -1,4 +1,5 @@
 import API from "./api";
+import type { ConsumerCallTarget } from "@/oyi/internalCallReceiver";
 
 function pickError(err: any, fallback: string) {
   const status = Number(err?.response?.status || 0);
@@ -24,6 +25,7 @@ export type InboxThread = {
   id: string;
   kind: "direct" | "group";
   peer?: ChatResident | null;
+  call_target?: ConsumerCallTarget | null;
   last_message?: {
     id: string;
     body: string;

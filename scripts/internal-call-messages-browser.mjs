@@ -27,10 +27,14 @@ try {
   await context.addInitScript(({token,user}) => {
     localStorage.setItem("oyi_consumer_token_ls",token);
     localStorage.setItem("oyi_consumer_user_ls",JSON.stringify(user));
+    navigator.mediaDevices.getUserMedia = async () => new MediaStream();
+
   },{token,user});
   const threadId = "fixture-thread";
   const peer = { id:"fixture-facility", full_name:"Facility Test Operator" };
-  const thread = { id:threadId, kind:"direct", peer };
+  const target = {threadId, homeId:user.home_id, residentId:user.id, facilityActorId:peer.id};
+  const thread = { id:threadId, kind:"direct", peer, call_target:target };
+  const ineligibleThread = { id:"fixture-normal-thread", kind:"direct", peer:{id:"staff-other",full_name:"Ineligible Operator"}, call_target:{...target,threadId:"fixture-normal-thread",facilityActorId:"staff-other",homeId:"other-home"} };
   const otherThreadId = "fixture-other-home-thread";
   const callRecord = {
     id:"fixture-call", thread_id:threadId, sender_id:null, body:"Missed voice call", message_type:"system_call",
@@ -64,7 +68,7 @@ try {
     const home = {id:user.home_id,name:"Test Home",estate_id:user.estate_id};
     const estate = {id:user.estate_id,name:"Test Estate"};
     const data = url.pathname.startsWith("/me/context") ? {user,estate,home,estate_id:estate.id,home_id:home.id,available_homes:[home],available_estates:[estate]}
-      : url.pathname === "/messages/inbox" ? {threads:[thread]}
+      : url.pathname === "/messages/inbox" ? {threads:[thread,ineligibleThread]}
       : url.pathname === `/messages/thread/${threadId}/messages` ? {messages:includeRecord?timeline:[]}
       : url.pathname === "/notifications" ? {items:[
         notification("n-scope",user.home_id,"Missed voice call",threadId),
@@ -85,7 +89,10 @@ try {
       if (!m) return;
       const [name, data] = JSON.parse(m[2]);
       commands.push([name,data]);
-      if (m[1]) socket.send(`43${m[1]}[{"ok":true}]`);
+      if (m[1]) {
+        const ack = name === "internal-call:start" ? {ok:true,callId:"outgoing-fixture",threadId,expiresAt:Date.now()+30000} : {ok:true};
+        socket.send(`43${m[1]}${JSON.stringify([ack])}`);
+      }
     });
   });
   const event = (name, data) => ws.send("42"+JSON.stringify([name,data]));
@@ -95,13 +102,23 @@ try {
   await settings.getByRole("button",{name:"Receive test calls"}).waitFor();
   const openThread = page.getByRole("button",{name:/Facility Test Operator.*Offline/s});
   await openThread.waitFor();
-  let armed;
-  for (let tries=0; tries<3 && !armed; tries++) {
-    await settings.getByRole("button",{name:"Receive test calls"}).click();
-    armed = await settings.getByRole("button",{name:"Stop receiving"}).waitFor({timeout:3000}).then(()=>true,()=>false);
-  }
-  assert.ok(armed, "fixture socket should arm");
+  await page.getByRole("button",{name:/Ineligible Operator.*Offline/s}).click();
+  assert.equal(await page.getByRole("button",{name:/Voice call/}).count(),0,"no call affordance for cross-home target");
+  await page.getByRole("button",{name:"Back",exact:true}).click();
+  await page.setViewportSize({width:390,height:844});
+  await openThread.click();
+  const phone = page.getByRole("button",{name:"Voice call Facility Test Operator",exact:true});
+  await phone.click(); // one tap from unarmed; fixture permits microphone without native UI
+  const outbound = page.getByRole("dialog",{name:"Facility"});
+  await outbound.getByText("Calling Facility…",{exact:true}).waitFor();
   assert.deepEqual(commands.find(([name])=>name==="internal-call:register"),["internal-call:register",{surface:"consumer",homeId:user.home_id}]);
+  assert.deepEqual(commands.find(([name])=>name==="internal-call:start"),["internal-call:start",{threadId,homeId:user.home_id,residentId:user.id}]);
+  await outbound.getByRole("button",{name:"Cancel call"}).click();
+  await outbound.waitFor({state:"detached"});
+  assert.deepEqual(commands.find(([name])=>name==="internal-call:hangup"),["internal-call:hangup",{callId:"outgoing-fixture"}]);
+  await page.getByRole("button",{name:"Back",exact:true}).click();
+  await settings.getByRole("button",{name:"Stop receiving"}).waitFor();
+  await page.setViewportSize({width:1280,height:900});
   await page.getByRole("link",{name:"Home",exact:true}).first().click();
   await page.waitForURL("**/ai");
   assert.equal(await settings.count(),0,"no Home availability banner");
@@ -158,7 +175,7 @@ try {
   await openThread.waitFor();
   assert.equal(await incoming.count(),0);
   assert.ok(!requests.some(url=>url.pathname.includes(otherThreadId)), "unknown deep link may not fetch another home's thread");
-  console.log("PASS: Messages-only opt-in; Home fullscreen ring at 390px; minimized call, cleared terminal overlay and server-only inline history with scoped notification routing.");
+  console.log("PASS: eligible mobile header starts and cancels a scoped outgoing call; Home fullscreen ring at 390px; minimized call, cleared terminal overlay and server-only inline history with scoped notification routing.");
 } finally {
   await browser.close();
   await new Promise(resolve=>server.close(resolve));

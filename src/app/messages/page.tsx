@@ -6,7 +6,7 @@ import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
 import { Inbox, SquarePen, MessageCircle, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { MessagesCallSettings } from "@/app/components/InternalCallPilotBridge";
+import { MessagesCallButton, MessagesCallSettings } from "@/app/components/InternalCallPilotBridge";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import OyiUserAvatar from "@/app/components/OyiUserAvatar";
@@ -557,6 +557,15 @@ function MessagesWorkspace() {
     </div>
   ) : null;
 
+  // Gate the one-tap action on the latest server-supplied target in the
+  // current inbox, not merely a selected thread, peer role or display name.
+  const callThread = threads.find(thread => thread.id === activeThread?.id);
+  const callTarget = callThread?.call_target;
+  const currentCallTarget = contextReady && !activeContext.switching && callThread?.kind === "direct" && callTarget &&
+    callTarget.threadId === callThread.id && callTarget.homeId === activeContext.home_id &&
+    callTarget.residentId === user?.id && callTarget.facilityActorId === callThread.peer?.id && callTarget.facilityActorId !== user?.id
+    ? callTarget : null;
+
   return (
     <PhysicalWorkspaceChrome view="Messages" switchDisabled={sending||uploadingMedia||Boolean(compose.trim()||pendingAttachment)} sidebar={<nav aria-label="Messages sections"><button type="button" aria-current={view==="list"&&!showPeople?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>{selectThread(null);setView("list");setShowPeople(false);}}><Inbox size={16}/>Inbox</button><button type="button" aria-current={showPeople&&view==="list"?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>{selectThread(null);setView("list");setShowPeople(true);}}><SquarePen size={16}/>New message</button>{activeThread?<button type="button" aria-current={view==="chat"?"page":undefined} className="oyi-security-section-link flex items-center gap-2" onClick={()=>setView("chat")}><MessageCircle size={16}/>{displayName(activeThread.peer)}</button>:null}</nav>}>
     <div className="oyi-security-shell"><ConsumerShell title="Messages" subtitle={subtitle} strip={strip} hideStrip disableContentScroll={view === "chat"}>
@@ -694,6 +703,7 @@ function MessagesWorkspace() {
               <div className="text-sm text-[color:var(--ois-foreground)] font-semibold truncate">{displayName(activeThread?.peer)}</div>
               <div className="text-[11px] text-[color:var(--ois-ink-450)]">{presenceLabel(activeThread?.peer)}</div>
             </div>
+            <MessagesCallButton target={currentCallTarget} peerName={displayName(activeThread?.peer)} />
           </div>
 
           <div

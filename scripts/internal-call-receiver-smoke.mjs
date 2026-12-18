@@ -127,3 +127,82 @@ assert.equal(stopped, 2);
 assert.equal(sent.at(-1).name, channel + "decline");
 late.dispose();
 console.log("Foreground call receiver: scope, consent, offer/answer, ICE ordering, cleanup and late microphone result passed.");
+
+const dialSent = [];
+const dialEvents = new Map();
+const dialPaints = [];
+let startAck, offerAck, callsToCapture = 0, stops = 0, closeCount = 0;
+const dialSocket = {
+  connected: true,
+  on(name, handler) { dialEvents.set(name, handler); },
+  off(name, handler) { if (dialEvents.get(name) === handler) dialEvents.delete(name); },
+  emit(name, payload, ack) { dialSent.push({name,payload}); ack({ok:true}); },
+  timeout() { return { emit(name,payload,ack) {
+    dialSent.push({name,payload});
+    if (name === channel + "start") startAck = ack;
+    else if (name === channel + "signal" && payload.kind === "offer") offerAck = ack;
+    else ack(null,{ok:true});
+  } }; },
+};
+const dialTrack = { enabled: true, stop() { stops++; } };
+const dialStream = { getTracks:()=>[dialTrack], getAudioTracks:()=>[dialTrack] };
+const dialOrder = [];
+const dialPeer = {
+  connectionState:"new", addTrack() {},
+  async createOffer() { dialOrder.push("offer"); return {type:"offer",sdp:"m=audio test"}; },
+  async setLocalDescription() { this.onicecandidate({candidate:{toJSON:()=>({candidate:"candidate:local"})}}); },
+  async setRemoteDescription(desc) { dialOrder.push(desc.type); },
+  async addIceCandidate() { dialOrder.push("ice"); },
+  close() { closeCount++; },
+};
+const dialer = new InternalCallReceiver(dialSocket,scope,s=>dialPaints.push(s),()=>{},async()=>{callsToCapture++;return dialStream;},()=>dialPeer,"fixture-resident");
+const target = {threadId:"fixture-thread",homeId:scope,residentId:"fixture-resident",facilityActorId:"fixture-operator"};
+await dialer.start({...target,homeId:"other-home"});
+await dialer.start({...target,residentId:"other-resident"});
+assert.equal(callsToCapture,0);
+assert.deepEqual(dialSent,[]);
+await dialer.start(target);
+assert.deepEqual(dialSent.map(x=>x.name),[channel+"register",channel+"start"]);
+assert.deepEqual(dialSent.at(-1).payload,{threadId:target.threadId,homeId:scope,residentId:target.residentId});
+assert.equal(dialPaints.at(-1).phase,"dialing");
+const ice = {iceServers:[{urls:"turn:fixture.invalid"}],iceTransportPolicy:"relay"};
+const dialState=(id,state,homeId=scope)=>dialEvents.get(channel+"state")({callId:id,homeId,state,ice});
+dialState("out-1","accepted","foreign-home");
+assert.deepEqual(dialOrder,[]);
+dialState("out-1","accepted"); // the acceptance may arrive before the start ack
+startAck(null,{ok:true,callId:"out-1",threadId:target.threadId,expiresAt:Date.now()+30000});
+await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(dialOrder,["offer"]);
+assert.equal(dialPaints.at(-1).phase,"connecting");
+assert.equal(dialPaints.at(-1).direction,"outgoing");
+assert.equal(dialSent.at(-1).payload.kind,"offer");
+offerAck(null,{ok:true});
+assert.equal(dialSent.at(-1).payload.kind,"ice","caller awaits offer approval before sending ICE");
+const dialSignal=(kind,data)=>dialEvents.get(channel+"signal")({callId:"out-1",kind,data});
+dialSignal("offer",{type:"offer",sdp:"m=audio test"});
+dialSignal("answer",{type:"answer",sdp:"m=video test"});
+dialSignal("ice",{candidate:"candidate:remote"});
+dialSignal("answer",{type:"answer",sdp:"m=audio test"});
+await new Promise(resolve=>setImmediate(resolve));
+assert.deepEqual(dialOrder,["offer","answer","ice"]);
+dialPeer.connectionState="connected"; dialPeer.onconnectionstatechange();
+assert.equal(dialPaints.at(-1).phase,"connected");
+dialer.toggleMute();
+assert.equal(dialTrack.enabled,false);
+dialer.hangup();
+assert.equal(stops,1);
+assert.equal(closeCount,1);
+assert.equal(dialSent.at(-1).name,channel+"hangup");
+await dialer.start(target);
+const lateStart=startAck;
+dialer.hangup(); // cancellation before ack does not leave an orphaned ring
+assert.equal(stops,2);
+lateStart(null,{ok:true,callId:"late",threadId:target.threadId,expiresAt:Date.now()+30000});
+assert.deepEqual(dialSent.at(-1),{name:channel+"hangup",payload:{callId:"late"}});
+await dialer.start(target);
+startAck(null,{ok:false,error:"facility_not_ready"});
+assert.match(dialPaints.at(-1).notice,/isn.t ready/);
+assert.equal(stops,3);
+dialer.dispose();
+assert.equal(dialEvents.size,0);
+console.log("Consumer outgoing: one-tap registration, scope checks, early acceptance, audio-only offer/answer ordering, cancellation and unavailable Facility passed.");
