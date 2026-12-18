@@ -8,17 +8,39 @@ export interface PilotSocket {
 }
 
 type Phase = "off" | "registering" | "ready" | "incoming" | "answering" | "connecting" | "connected";
-export type PilotSnapshot = { phase: Phase; notice?: string };
+export type PilotSnapshot = { phase: Phase; notice?: string; muted?: boolean; connectedAt?: number };
 type Call = {
   id: string; status: "incoming" | "answering" | "connecting" | "connected";
   local?: MediaStream; peer?: RTCPeerConnection; ice: RTCIceCandidateInit[];
-  remoteSet: boolean; answerAcked: boolean; localIce: RTCIceCandidateInit[]; timer?: ReturnType<typeof setTimeout>; chain: Promise<void>;
+  connectedAt?: number; muted?: boolean; remoteSet: boolean; answerAcked: boolean; localIce: RTCIceCandidateInit[]; timer?: ReturnType<typeof setTimeout>; chain: Promise<void>;
 };
 
 const CHANNEL = "internal-call:";
 const ICE_LIMIT = 64;
 const INVITE_MAX_MS = 2 * 60_000;
 const CONNECT_MAX_MS = 25_000;
+const END_NOTICE: Record<string, string> = {
+  unanswered: "Missed Facility call.",
+  cancelled: "Facility cancelled the call.",
+  declined: "Call declined.",
+  disconnected: "A call device went offline.",
+  no_longer_authorized: "Call access changed. No call is open.",
+  rtc_unavailable: "The audio relay could not connect. Facility can try again.",
+  pilot_timeout: "The call test reached its time limit.",
+  pilot_expired: "The call test has closed.",
+};
+
+export function foregroundGraceMs(requestingMicrophone: boolean) {
+  // iOS can momentarily hide the document for its microphone consent prompt.
+  // Established audio is never left running through that grace period.
+  return requestingMicrophone ? 20_000 : 750;
+}
+
+export function elapsedCallTime(connectedAt: number | undefined, now: number) {
+  const total = connectedAt == null ? 0 : Math.max(0, Math.floor((now - connectedAt) / 1000));
+  return `${Math.floor(total / 60).toString().padStart(2, "0")}:${(total % 60).toString().padStart(2, "0")}`;
+}
+
 
 export class InternalCallReceiver {
   private armed = false;
@@ -80,6 +102,19 @@ export class InternalCallReceiver {
     this.disarm();
   }
 
+  hasPendingMicrophoneConsent() {
+    return this.call?.status === "answering" && !this.call.local;
+  }
+
+  toggleMute = () => {
+    const call = this.call;
+    const tracks = call?.local?.getAudioTracks() || [];
+    if (!call || !tracks.length || (call.status !== "connecting" && call.status !== "connected")) return;
+    call.muted = !call.muted;
+    for (const track of tracks) track.enabled = !call.muted;
+    this.show({ phase: call.status, connectedAt: call.connectedAt, muted: call.muted });
+  };
+
   accept = async () => {
     const call = this.call;
     if (!call || call.status !== "incoming") return;
@@ -103,7 +138,7 @@ export class InternalCallReceiver {
   };
 
   decline = () => {
-    if (this.call && ["incoming", "answering"].includes(this.call.status)) this.finish(this.call, "decline");
+    if (this.call && ["incoming", "answering"].includes(this.call.status)) this.finish(this.call, this.call.local ? "hangup" : "decline");
   };
 
   hangup = () => {
@@ -116,16 +151,17 @@ export class InternalCallReceiver {
     const wait = until - Date.now();
     if (!Number.isFinite(wait) || wait < 1 || wait > INVITE_MAX_MS) return;
     const call: Call = { id: event.callId, status: "incoming", ice: [], remoteSet: false, answerAcked: false, localIce: [], chain: Promise.resolve() };
-    call.timer = setTimeout(() => this.finish(call, "decline", "The invitation expired."), wait);
+    call.timer = setTimeout(() => this.finish(call, call.local ? "hangup" : "decline", "The invitation expired."), wait);
     this.call = call;
     this.show({ phase: "incoming" });
   };
 
-  private state = (event: { callId?: string; homeId?: string; state?: string; ice?: RTCConfiguration }) => {
+  private state = (event: { callId?: string; homeId?: string; state?: string; reason?: string; ice?: RTCConfiguration }) => {
     const call = this.call;
     if (!call || !event || event.callId !== call.id || event.homeId !== this.homeId) return;
     if (event.state === "ended") {
-      this.finish(call, null, "The call ended.");
+      const reason = event.reason || "";
+      this.finish(call, null, Object.hasOwn(END_NOTICE, reason) ? END_NOTICE[reason] : "The call ended.");
       return;
     }
     if (event.state !== "accepted" || call.status !== "answering" || !call.local) return;
@@ -154,7 +190,8 @@ export class InternalCallReceiver {
         if (peer.connectionState === "connected") {
           clearTimeout(call.timer);
           call.status = "connected";
-          this.show({ phase: "connected" });
+          call.connectedAt ??= Date.now();
+          this.show({ phase: "connected", connectedAt: call.connectedAt, muted: call.muted });
         } else if (peer.connectionState === "failed" || peer.connectionState === "closed") {
           this.finish(call, "hangup", "The audio connection ended.");
         } else if (peer.connectionState === "disconnected") {
@@ -162,7 +199,7 @@ export class InternalCallReceiver {
           call.timer = setTimeout(() => this.finish(call, "hangup", "The audio connection was lost."), 10_000);
         }
       };
-      this.show({ phase: "connecting" });
+      this.show({ phase: "connecting", muted: call.muted });
     } catch {
       this.finish(call, "hangup", "Audio could not connect on this device.");
     }
