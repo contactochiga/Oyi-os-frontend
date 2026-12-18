@@ -26,6 +26,9 @@ export type InboxThread = {
   kind: "direct" | "group";
   peer?: ChatResident | null;
   call_target?: ConsumerCallTarget | null;
+  call_capability?: unknown;
+  estate_id?: string | null;
+  home_id?: string | null;
   last_message?: {
     id: string;
     body: string;
@@ -100,6 +103,14 @@ export const messagesService = {
     });
     inboxInFlight.set(key, request);
     return request;
+  },
+
+  async listStandardVoiceInbox(scope: { estate_id: string; home_id: string }, threadId: string): Promise<InboxThread[] | null> {
+    if (![scope.estate_id, scope.home_id, threadId].every(id => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id))) return null;
+    try {
+      const res = await API.get("/messages/inbox", { params: { ...scopeParams(scope), voice_thread_id: threadId } });
+      return Array.isArray(res.data?.threads) ? res.data.threads : null;
+    } catch { return null; }
   },
 
   async createOrGetDirectThread(peer_user_id: string, scope?: ScopeParams | null) {
