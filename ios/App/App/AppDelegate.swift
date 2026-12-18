@@ -7,6 +7,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
     var window: UIWindow?
     private var nativeVoice: NativeVoiceBridge?
+    #if DEBUG && OYI_PRIVATE_NATIVE_VOICE_SANDBOX
+    private var showedPrivateVoiceEnrollment = false
+    #endif
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         UNUserNotificationCenter.current().delegate = self
@@ -31,6 +34,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
+        #if DEBUG && OYI_PRIVATE_NATIVE_VOICE_SANDBOX
+        // Not URL/deep-link/JS reachable. Only a developer launch argument may
+        // open this native screen; no private backend or PushKit is started here.
+        if ProcessInfo.processInfo.arguments.contains("-OyiNativeVoiceEnrollment"),
+           !showedPrivateVoiceEnrollment, let root = window?.rootViewController,
+           root.presentedViewController == nil {
+            showedPrivateVoiceEnrollment = true
+            root.present(UINavigationController(rootViewController: NativeVoiceEnrollmentScreen(configuration: nil)), animated: true)
+        }
+        #endif
         // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
     }
 

@@ -1,0 +1,184 @@
+#if DEBUG && OYI_PRIVATE_NATIVE_VOICE_SANDBOX
+import UIKit
+
+/// Private Apple-native screen, not a Capacitor plugin or JS bridge.
+/// The caller must be a Debug-only, explicitly approved sandbox host.
+final class NativeVoiceEnrollmentScreen: UIViewController {
+    struct Configuration {
+        // Only a verified native Consumer session for the exact sandbox is
+        // allowed to construct this. Never feed it a WebView JWT.
+        let canEnroll: () -> Bool
+        let submit: (SecureEnclaveVoiceInstallation, String, @escaping (Bool) -> Void) -> Void
+        let revoke: (@escaping (Bool) -> Void) -> Void
+    }
+
+    private let configuration: Configuration?
+    private var installation: SecureEnclaveVoiceInstallation?
+    private let summary = UILabel()
+    private let status = UILabel()
+    private let voucher = UITextField()
+    private lazy var pairButton = button("Generate or show installation", action: #selector(loadPin))
+    private lazy var copyButton = button("Copy public pairing details", action: #selector(copyPin))
+    private lazy var enrollButton = button("Enroll in private sandbox", action: #selector(submit))
+    private lazy var revokeButton = button("Revoke sandbox enrollment", action: #selector(revoke))
+    private var pending = false
+
+    init(configuration: Configuration?) {
+        self.configuration = configuration
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Private voice setup"
+        view.backgroundColor = .systemBackground
+        navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(close))
+        let description = UILabel()
+        description.text = "Pair this iPhone with the private Oyi voice sandbox. Share only the installation ID and public key fingerprint with the approved operator."
+        description.numberOfLines = 0
+        description.font = .preferredFont(forTextStyle: .body)
+        summary.numberOfLines = 0
+        summary.font = .preferredFont(forTextStyle: .footnote)
+        summary.accessibilityIdentifier = "privateVoicePairingDetails"
+        status.numberOfLines = 0
+        status.textColor = .secondaryLabel
+        status.font = .preferredFont(forTextStyle: .footnote)
+        voucher.placeholder = "One-time setup voucher"
+        voucher.isSecureTextEntry = true
+        voucher.textContentType = .oneTimeCode
+        voucher.autocapitalizationType = .none
+        voucher.autocorrectionType = .no
+        voucher.spellCheckingType = .no
+        voucher.smartQuotesType = .no
+        voucher.smartDashesType = .no
+        voucher.smartInsertDeleteType = .no
+        voucher.borderStyle = .roundedRect
+        voucher.accessibilityIdentifier = "privateVoiceVoucher"
+
+        let scroll = UIScrollView()
+        let stack = UIStackView(arrangedSubviews: [description, pairButton, summary, copyButton, voucher, enrollButton, revokeButton, status])
+        stack.axis = .vertical
+        stack.spacing = 14
+        view.addSubview(scroll)
+        scroll.addSubview(stack)
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -20),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 24),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -20),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -40)
+        ])
+        status.text = configuration == nil ? "Pairing details only. The approved native session and sandbox are not configured." : "Generate the public pairing details first."
+        refreshControls()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        voucher.text = nil
+        super.viewWillDisappear(animated)
+    }
+
+    private func button(_ title: String, action: Selector) -> UIButton {
+        let control = UIButton(type: .system)
+        control.setTitle(title, for: .normal)
+        control.addTarget(self, action: action, for: .touchUpInside)
+        control.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        return control
+    }
+
+    private func refreshControls() {
+        let available = configuration?.canEnroll() == true
+        pairButton.isEnabled = !pending
+        copyButton.isEnabled = installation != nil && !pending
+        voucher.isHidden = !available
+        enrollButton.isHidden = !available
+        revokeButton.isHidden = configuration == nil
+        voucher.isEnabled = installation != nil && !pending
+        enrollButton.isEnabled = installation != nil && !pending
+        revokeButton.isEnabled = !pending
+    }
+
+    @objc private func loadPin() {
+        guard !pending else { return }
+        do {
+            let install = try SecureEnclaveVoiceInstallation.loadOrCreate(allowCreate: true)
+            installation = install
+            summary.text = publicPairingDetails(install)
+            status.text = configuration?.canEnroll() == true
+                ? "Have the approved operator verify this pin before entering the one-time voucher."
+                : "Pin created. Enrollment is unavailable until the approved sandbox and native sign-in are connected."
+        } catch {
+            installation = nil
+            summary.text = nil
+            status.text = "A Secure Enclave pairing key is unavailable on this device. No substitute key was created."
+        }
+        refreshControls()
+    }
+
+    private func publicPairingDetails(_ install: SecureEnclaveVoiceInstallation) -> String {
+        "Installation ID: " + install.installationId.uuidString.lowercased() +
+            "\nPublic SPKI SHA-256: " + install.publicKeyFingerprint
+    }
+
+    @objc private func copyPin() {
+        guard let installation else { return }
+        // Explicit only, local to this device, short-lived clipboard entry.
+        UIPasteboard.general.setItems([["public.utf8-plain-text": publicPairingDetails(installation)]],
+                                      options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+    }
+
+    @objc private func submit() {
+        guard !pending, let installation, let configuration, configuration.canEnroll(),
+              let value = voucher.text, (32...128).contains(value.utf8.count),
+              value.utf8.allSatisfy({
+                  (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95
+              }) else {
+            voucher.text = nil
+            status.text = "Enter a valid unused sandbox voucher after confirming the pin and native sign-in."
+            return
+        }
+        voucher.text = nil
+        voucher.resignFirstResponder()
+        pending = true
+        status.text = "Checking private enrollment…"
+        refreshControls()
+        configuration.submit(installation, value) { [weak self] verified in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.pending = false
+                self.status.text = verified ? "This device is enrolled in the private voice sandbox."
+                    : "Enrollment was not verified. No voice readiness is confirmed."
+                self.refreshControls()
+            }
+        }
+    }
+
+    @objc private func revoke() {
+        guard !pending, let configuration else { return }
+        voucher.text = nil
+        pending = true
+        refreshControls()
+        configuration.revoke { [weak self] confirmed in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.pending = false
+                self.status.text = confirmed ? "The private enrollment was revoked." :
+                    "Local enrollment was stopped; remote revocation is not confirmed."
+                self.refreshControls()
+            }
+        }
+    }
+
+    @objc private func close() {
+        voucher.text = nil
+        dismiss(animated: true)
+    }
+}
+#endif
