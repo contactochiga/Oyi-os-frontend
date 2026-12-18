@@ -142,8 +142,21 @@ try {
   run.send("signal",{...run.payload,callId:out,kind:"answer",data:audioSdp("answer")});
   await page.evaluate(()=>window.__connectMedia());
   await panel.getByText(/^00:\d\d$/).waitFor();
-  await panel.getByRole("button",{name:"Mute",exact:true}).click();
-  assert.equal(await panel.getByRole("button",{name:"Unmute",exact:true}).getAttribute("aria-pressed"),"true");
+  const mute = panel.getByRole("button",{name:"Mute",exact:true});
+  const end = panel.getByRole("button",{name:"End call",exact:true});
+  assert.equal(await panel.getByRole("button",{name:"Speaker",exact:true}).count(),0,"browser without native routing must not offer a fake speaker switch");
+  for (const control of [mute,end]) {
+    const icon = await control.evaluate(button => {
+      const icon = button.firstElementChild;
+      const rect = icon.getBoundingClientRect();
+      return {diameter:rect.width,square:Math.abs(rect.width-rect.height)<1,round:getComputedStyle(icon).borderRadius==="50%"};
+    });
+    assert.ok(icon.diameter >= 44 && icon.square && icon.round,"active-call control must have a circular touch target");
+  }
+  await mute.click();
+  assert.equal(await mute.getAttribute("aria-pressed"),"true");
+  await mute.click();
+  assert.equal(await mute.getAttribute("aria-pressed"),"false");
   await panel.getByRole("button",{name:"Minimize"}).click();
   await page.getByText(/Ongoing voice call/).waitFor();
   await page.getByRole("button",{name:"Return to call"}).click();
