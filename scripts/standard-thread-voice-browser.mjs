@@ -35,7 +35,7 @@ async function fixture(home,thread,peer) {
   const missedId=U(20), noticeId=U(21);
   const currentThread = {id:thread,estate_id:estate.id,home_id:home,kind:"direct",peer:{id:peer,full_name:"Fixture Facility Operator",avatar_url:portrait}};
   const unrelated = {id:other,estate_id:estate.id,home_id:home,kind:"direct",peer:{id:otherPeer,full_name:"Plain Conversation"}};
-  const callRecord = {id:out,thread_id:thread,sender_id:null,body:"Voice call answered",message_type:"system_call",created_at:new Date().toISOString(),metadata:{call:{kind:"voice",callerId:resident,outcome:"accepted"}}};
+  const callRecord = {id:out,thread_id:thread,sender_id:null,body:"Voice call answered",message_type:"system_call",created_at:new Date().toISOString(),metadata:{call:{kind:"voice",callerId:resident,mode:"standard",outcome:"accepted",durationSeconds:65}}};
   const missedRecord = {id:missedId,thread_id:thread,sender_id:null,body:"Missed voice call",message_type:"system_call",created_at:expires(0),metadata:{call:{kind:"voice",callerId:peer,outcome:"missed"}}};
   const canonicalNotice = {id:noticeId,user_id:resident,estate_id:estate.id,home_id:home,type:"message",title:"Missed voice call",
     message:"Open the conversation to see the call.",status:"unread",created_at:missedRecord.created_at,
@@ -142,8 +142,22 @@ try {
   run.send("signal",{...run.payload,callId:out,kind:"answer",data:audioSdp("answer")});
   await page.evaluate(()=>window.__connectMedia());
   await panel.getByText(/^00:\d\d$/).waitFor();
-  await panel.getByRole("button",{name:"Mute",exact:true}).click();
-  assert.equal(await panel.getByRole("button",{name:"Unmute",exact:true}).getAttribute("aria-pressed"),"true");
+  assert.deepEqual((await run.waitCommand("media")).body,{threadId:threadA,callId:out,state:"connected"});
+  const mute = panel.getByRole("button",{name:"Mute",exact:true});
+  const end = panel.getByRole("button",{name:"End call",exact:true});
+  assert.equal(await panel.getByRole("button",{name:"Speaker",exact:true}).count(),0,"browser without native routing must not offer a fake speaker switch");
+  for (const control of [mute,end]) {
+    const icon = await control.evaluate(button => {
+      const icon = button.firstElementChild;
+      const rect = icon.getBoundingClientRect();
+      return {diameter:rect.width,square:Math.abs(rect.width-rect.height)<1,round:getComputedStyle(icon).borderRadius==="50%"};
+    });
+    assert.ok(icon.diameter >= 44 && icon.square && icon.round,"active-call control must have a circular touch target");
+  }
+  await mute.click();
+  assert.equal(await mute.getAttribute("aria-pressed"),"true");
+  await mute.click();
+  assert.equal(await mute.getAttribute("aria-pressed"),"false");
   await panel.getByRole("button",{name:"Minimize"}).click();
   await page.getByText(/Ongoing voice call/).waitFor();
   await page.getByRole("button",{name:"Return to call"}).click();
@@ -155,6 +169,7 @@ try {
   run.markHistory();
   run.send("history",{...run.payload,callId:out});
   await page.getByLabel("Outgoing voice call history",{exact:true}).waitFor();
+  await page.getByLabel("Call duration 1:05",{exact:true}).waitFor();
   assert.equal(await page.getByLabel("Outgoing voice call history",{exact:true}).count(),1);
   run.send("incoming",{...run.payload,homeId:homeB,callId:inc,callerId:peerA,expiresAt:expires(30000)});
   run.send("incoming",{...run.payload,callId:inc,callerId:peerB,expiresAt:expires(30000)});

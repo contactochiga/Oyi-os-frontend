@@ -2,7 +2,8 @@
 
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, Mic, MicOff, Phone, PhoneOff, X } from "lucide-react";
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import { ChevronDown, Mic, MicOff, Phone, PhoneOff, Volume2, X } from "lucide-react";
 import { getSocket } from "@/services/socket";
 import messagesService from "@/services/messagesService";
 import { StandardForegroundVoiceLane, StandardVoiceInboxAuthority, standardVoiceInline, type CallView, type StandardVoiceWire } from "@/oyi/standardThreadVoice";
@@ -18,6 +19,14 @@ type Props = {
 type View = { ready: boolean; call: CallView | null; failureThreadId?: string };
 const READY_EMPTY: View = { ready:false, call:null };
 const REFRESH_MS = 10_000;
+type AudioRoute = { speaker: boolean };
+const callAudio = registerPlugin<{
+  getRoute(): Promise<AudioRoute>;
+  setSpeaker(options: { enabled: boolean }): Promise<AudioRoute>;
+  reset(): Promise<void>;
+  addListener(eventName: "routeChanged", listener: (route: AudioRoute) => void): Promise<PluginListenerHandle>;
+}>("OyiCallAudio");
+
 
 export default function StandardThreadVoiceControls(props: Props) {
   if (process.env.NEXT_PUBLIC_OYI_STANDARD_THREAD_VOICE !== "true") return null;
@@ -31,6 +40,10 @@ function AuthorizedStandardVoice({ actorId, estateId, homeId, threadId, sessionT
   const [permissionPending, setPermissionPending] = useState(false);
   const [localNotice, setLocalNotice] = useState("");
   const [muted, setMuted] = useState(false);
+  const [speaker, setSpeaker] = useState(false);
+  const [routePending, setRoutePending] = useState(false);
+  const [routeNotice, setRouteNotice] = useState("");
+  const routeEpoch = useRef(0);
   const [blockedPlayback, setBlockedPlayback] = useState(false);
   const [startedAt, setStartedAt] = useState<number>();
   const [now, setNow] = useState(0);
@@ -250,6 +263,44 @@ function AuthorizedStandardVoice({ actorId, estateId, homeId, threadId, sessionT
   }
 
   const call = activeSession ? view.call : null;
+  const inCall = call?.state === "connected" || call?.state === "reconnecting";
+  const nativeSpeaker = Capacitor.getPlatform() === "ios" && Capacitor.isPluginAvailable("OyiCallAudio");
+  useEffect(() => {
+    if (!inCall || !nativeSpeaker) return;
+    const epoch = ++routeEpoch.current;
+    const sync = (route: AudioRoute) => {
+      if (routeEpoch.current === epoch) setSpeaker(route.speaker === true);
+    };
+    const listener = callAudio.addListener("routeChanged", sync);
+    void listener.catch(() => {});
+    void callAudio.getRoute().then(sync).catch(() => {});
+    return () => {
+      routeEpoch.current++;
+      void listener.then(handle => handle.remove()).catch(() => {});
+      void callAudio.reset().catch(() => {});
+      setSpeaker(false);
+      setRoutePending(false);
+      setRouteNotice("");
+    };
+  }, [inCall, nativeSpeaker, call?.callId]);
+
+  async function toggleSpeaker() {
+    if (!inCall || !nativeSpeaker || routePending) return;
+    const epoch = routeEpoch.current;
+    setRoutePending(true);
+    setRouteNotice("");
+    try {
+      const route = await callAudio.setSpeaker({ enabled: !speaker });
+      if (routeEpoch.current !== epoch) return;
+      setSpeaker(route.speaker === true);
+      if (route.speaker === speaker) setRouteNotice("The iPhone kept its current audio output.");
+    } catch {
+      if (routeEpoch.current === epoch) setRouteNotice("Couldn’t switch the audio output.");
+    } finally {
+      if (routeEpoch.current === epoch) setRoutePending(false);
+    }
+  }
+
   const status = standardVoiceInline(threadId,call,activeSession ? view.failureThreadId : undefined);
   const seconds = startedAt == null ? 0 : Math.max(0,Math.floor((now-startedAt)/1000));
   const elapsed = `${Math.floor(seconds/60).toString().padStart(2,"0")}:${(seconds%60).toString().padStart(2,"0")}`;
@@ -277,15 +328,21 @@ function AuthorizedStandardVoice({ actorId, estateId, homeId, threadId, sessionT
         <h2 id={heading}>{name}</h2>
         <p role="status">{call.state === "connected" ? elapsed : label}</p>
         {localNotice ? <p role="status">{localNotice}</p> : null}
+        {routeNotice ? <p role="status">{routeNotice}</p> : null}
         {blockedPlayback ? <button type="button" className={styles.secondary} onClick={() => void audio.current?.play().then(() => setBlockedPlayback(false)).catch(() => {})}>Play call audio</button> : null}
       </div>
       <div className={styles.controls}>
         {call.state === "incoming" ? <div className={styles.controlRow}>
           <button type="button" className={styles.end} onClick={() => stop("decline")}><PhoneOff size={21}/> Decline</button>
           <button type="button" className={styles.answer} disabled={permissionPending} onClick={() => void askMicrophone("accept")}><Phone size={21}/>{permissionPending ? "Allow microphone…" : "Answer"}</button>
+        </div> : inCall ? <div className={styles.activeControls}>
+          {nativeSpeaker ? <button type="button" className={styles.roundAction} aria-pressed={speaker} disabled={routePending}
+            onClick={() => void toggleSpeaker()}><span className={styles.roundIcon}><Volume2 size={25} aria-hidden="true"/></span><span>Speaker</span></button> : null}
+          <button type="button" className={styles.roundAction} onClick={() => stop("hangup")}
+            aria-label="End call"><span className={`${styles.roundIcon} ${styles.roundEnd}`}><PhoneOff size={25} aria-hidden="true"/></span><span>End</span></button>
+          <button type="button" className={styles.roundAction} aria-pressed={muted}
+            onClick={() => { if (control.current?.media.mute(!muted)) setMuted(!muted); }}><span className={styles.roundIcon}>{muted ? <MicOff size={25} aria-hidden="true"/> : <Mic size={25} aria-hidden="true"/>}</span><span>Mute</span></button>
         </div> : <div className={styles.controlRow}>
-          {call.state === "connected" || call.state === "reconnecting" ? <button type="button" className={styles.secondary} aria-pressed={muted}
-            onClick={() => { if (control.current?.media.mute(!muted)) setMuted(!muted); }}>{muted ? <MicOff size={21}/> : <Mic size={21}/>} {muted ? "Unmute" : "Mute"}</button> : null}
           <button type="button" className={styles.end} onClick={() => stop("hangup")}><PhoneOff size={21}/>{call.state === "dialing" || call.state === "ringing" ? "Cancel call" : "End call"}</button>
         </div>}
       </div>

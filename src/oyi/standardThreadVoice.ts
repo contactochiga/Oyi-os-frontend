@@ -341,11 +341,15 @@ export class StandardForegroundVoiceLane {
 
   media(selectedThreadId: string, callId: string, state: "connected" | "reconnecting") {
     this.refresh();
-    if (this.call?.threadId !== selectedThreadId || this.call.callId !== callId ||
+    if (this.grant?.threadId !== selectedThreadId || this.registration !== "ready" ||
+        this.call?.threadId !== selectedThreadId || this.call.callId !== callId || this.call.state === state ||
         !["connecting", "connected", "reconnecting"].includes(this.call.state) ||
         (state === "reconnecting" && this.call.state !== "connected")) return;
     this.call.state = state;
     this.paint();
+    // Only a real local media transition reports state; never send a duration
+    // or timestamp. Older servers may ignore this optional observation.
+    this.send("media", { threadId:selectedThreadId, callId, state }, () => {});
   }
 
   private event(kind: ScopedEvent["kind"], payload: unknown) {

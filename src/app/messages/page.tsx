@@ -84,6 +84,10 @@ function CallHistoryEntry({ message, thread, actorId }: { message: ChatMessage; 
   const title = missed ? "Missed voice call" : received ? "Received voice call" : failed ? "Failed voice call" : "Voice call";
   const Icon = missed ? PhoneMissed : direction === "Incoming" ? PhoneIncoming : outbound ? PhoneOutgoing : Phone;
   const clock = shortTime(message.created_at);
+  const measured = call?.durationSeconds;
+  const duration = call?.mode === "standard" && outcome === "accepted" &&
+    typeof measured === "number" && Number.isInteger(measured) && measured >= 0 && measured <= 3600
+    ? `${Math.floor(measured / 60)}:${String(measured % 60).padStart(2, "0")}` : null;
   return <div className={`flex items-end gap-2 ${outbound ? "justify-end" : "justify-start"}`} aria-label={direction ? `${direction} voice call history` : "Voice call history"}>
     {direction === "Incoming" ? <OyiUserAvatar name={displayName(peer)} url={peer?.avatar_url} className="h-8 w-8 shrink-0"/> : null}
     <div className={`inline-flex max-w-[82%] items-center gap-2.5 rounded-2xl border px-3 py-2 ${outbound ? "rounded-br-lg border-[var(--ois-workspace-border)] bg-[var(--ois-workspace-selection)]" : "rounded-bl-lg border-[var(--ois-line-100)] bg-[var(--ois-wash-50)]"}`}>
@@ -92,6 +96,7 @@ function CallHistoryEntry({ message, thread, actorId }: { message: ChatMessage; 
         <p className="text-sm font-medium text-[color:var(--ois-foreground)]">{known ? title : message.body || "Voice call"}</p>
         <p className="flex flex-wrap items-baseline gap-x-2 text-[11px] text-[color:var(--ois-ink-600)]">
           {known ? <span>{direction ? `${direction} · ` : ""}{callOutcomes[outcome]}</span> : null}
+          {duration !== null ? <span aria-label={`Call duration ${duration}`}>{duration}</span> : null}
           {clock ? <time dateTime={message.created_at || undefined}>{clock}</time> : null}
         </p>
       </div>
