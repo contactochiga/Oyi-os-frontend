@@ -45,7 +45,10 @@ assertIncludes("src/app/components/remotes/RoomsPanel.tsx", "setOpenRoomId(null)
 assertIncludes("src/app/components/remotes/RoomsPanel.tsx", "contextKeyRef.current", "rooms remote panel rejects stale responses");
 assertIncludes("src/app/components/remotes/MaintenancePanel.tsx", "contextKeyRef.current", "maintenance remote panel rejects stale responses");
 assertIncludes("src/app/wallet/WalletServiceWorkflows.tsx", "estate_id: estateId", "services history estate scope");
-assertIncludes("src/app/wallet/WalletServiceWorkflows.tsx", "Electricity purchase is temporarily unavailable. Your wallet has not been charged.", "electricity purchase failure is wallet-safe");
+assertIncludes("src/app/wallet/WalletServiceWorkflows.tsx", "result?.ok !== true || !result?.receipt", "electricity purchase requires a confirmed receipt for success");
+assertIncludes("src/app/wallet/WalletServiceWorkflows.tsx", 'result?.wallet_charged !== false', "unconfirmed debit stays out of purchase review");
+assertIncludes("src/app/wallet/WalletServiceWorkflows.tsx", 'unresolvedElectricityRef.current.get(activeContext.contextKey)', "reopening the purchase cannot start a new quote for an unresolved charge");
+assertIncludes("src/services/servicesService.ts", 'charged === false', "only a verified no-charge result uses no-charge copy");
 assertIncludes("src/app/wallet/page.tsx", "<WalletServiceWorkflows key={view} section={view}", "wallet mounts canonical service workflows");
 assertIncludes("src/app/services/page.tsx", 'redirect("/wallet?section=utilities")', "legacy services redirects into wallet");
 assertIncludes("src/app/utilities/page.tsx", 'redirect("/wallet?section=utilities")', "legacy utilities redirects into wallet");

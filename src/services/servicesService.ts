@@ -184,7 +184,7 @@ export type ElectricityQuote = {
 
 export type ElectricityPurchaseResult = {
   ok?: boolean;
-  wallet_charged?: boolean;
+  wallet_charged?: boolean | null;
   balance?: number;
   transaction?: ServiceTransaction;
   receipt?: ServicePayment & Record<string, any>;
@@ -276,7 +276,19 @@ export const servicesService = {
       const res = await API.post("/services/electricity/purchase", payload);
       return res.data as ElectricityPurchaseResult;
     } catch (err: any) {
-      return failure(err, "Electricity purchase is temporarily unavailable. Your wallet has not been charged.") as any;
+      const response = err?.response?.data;
+      const charged = typeof response?.wallet_charged === "boolean" ? response.wallet_charged : null;
+      return {
+        ...failure(err, "We couldn’t verify whether your wallet was charged. Check wallet activity before retrying."),
+        ok: false,
+        // Only state no charge when the scoped backend explicitly verified it.
+        wallet_charged: charged,
+        error: charged === false
+          ? (response?.error || "Electricity purchase is unavailable. Your wallet has not been charged.")
+          : charged === true
+            ? "Your wallet was charged, but the receipt could not be confirmed. Check wallet activity or contact support before retrying."
+            : "We couldn’t verify whether your wallet was charged. Check wallet activity or contact support before retrying.",
+      };
     }
   },
 
