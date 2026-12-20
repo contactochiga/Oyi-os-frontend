@@ -62,3 +62,22 @@ export async function readConversationStream(stream: ReadableStream<Uint8Array>,
     reader.releaseLock();
   }
 }
+
+/** Choose the transport before sending; never replay a conversation POST.
+ * Capacitor's bundled WebView need not implement the fetch stream adapter the
+ * same way as a browser, even when its ReadableStream global exists.
+ */
+export function canStreamConversation(
+  runtime: {
+    location?: { protocol?: string };
+    Capacitor?: { isNativePlatform?: () => boolean };
+  } | undefined,
+): boolean {
+  if (!runtime) return false;
+  const protocol = runtime.location?.protocol;
+  if (protocol !== "https:" && protocol !== "http:") return false;
+  if (runtime.Capacitor?.isNativePlatform?.()) return false;
+  return typeof fetch === "function" &&
+    typeof ReadableStream !== "undefined" &&
+    typeof TextDecoder !== "undefined";
+}
