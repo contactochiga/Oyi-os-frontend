@@ -30,12 +30,14 @@ final class NativeVoiceBridge: NSObject, PKPushRegistryDelegate, CXProviderDeleg
     private var active: UUID?
     private var pendingInvite: VerifiedNativeInvite?
     private var pendingAnswer: CXAnswerCallAction?
+    private var unansweredDeadline: DispatchWorkItem?
 
     init(transport: NativeVoiceTransport) {
         self.transport = transport
         let configuration: CXProviderConfiguration
         if #available(iOS 14.0, *) { configuration = CXProviderConfiguration() }
         else { configuration = CXProviderConfiguration(localizedName: "Oyi") }
+        configuration.includesCallsInRecents = true
         configuration.supportsVideo = false
         configuration.maximumCallGroups = 1
         configuration.maximumCallsPerCallGroup = 1
@@ -99,10 +101,12 @@ final class NativeVoiceBridge: NSObject, PKPushRegistryDelegate, CXProviderDeleg
         provider.reportNewIncomingCall(with: reportID, update: update) { [weak self] error in
             defer { completion() }
             guard let self else { return }
-            if error != nil && verified && self.active == reportID {
-                self.active = nil
-                self.pendingInvite = nil
-                self.transport.end(id: reportID)
+            if verified, self.active == reportID {
+                if error != nil {
+                    self.finish(id: reportID)
+                } else if let pending = self.pendingInvite, pending.id == reportID {
+                    self.scheduleUnanswered(pending)
+                }
             } else if error == nil && !verified && !duplicate {
                 self.provider.reportCall(with: reportID, endedAt: Date(), reason: .failed)
             }
@@ -111,6 +115,7 @@ final class NativeVoiceBridge: NSObject, PKPushRegistryDelegate, CXProviderDeleg
 
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
         guard active == action.callUUID, pendingAnswer == nil, let invite = pendingInvite, invite.expiresAt > Date() else { action.fail(); return }
+        clearUnansweredDeadline()
         pendingAnswer = action
         let id = action.callUUID
         pendingInvite = nil
@@ -153,7 +158,24 @@ final class NativeVoiceBridge: NSObject, PKPushRegistryDelegate, CXProviderDeleg
         }
     }
 
+    private func scheduleUnanswered(_ invite: VerifiedNativeInvite) {
+        clearUnansweredDeadline()
+        let expiration = DispatchWorkItem { [weak self] in
+            guard let self, self.active == invite.id, self.pendingInvite?.id == invite.id else { return }
+            self.finish(id: invite.id)
+            self.provider.reportCall(with: invite.id, endedAt: Date(), reason: .unanswered)
+        }
+        unansweredDeadline = expiration
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, invite.expiresAt.timeIntervalSinceNow), execute: expiration)
+    }
+
+    private func clearUnansweredDeadline() {
+        unansweredDeadline?.cancel()
+        unansweredDeadline = nil
+    }
+
     private func finish(id: UUID) {
+        clearUnansweredDeadline()
         active = nil
         pendingInvite = nil
         pendingAnswer?.fail()
@@ -162,6 +184,7 @@ final class NativeVoiceBridge: NSObject, PKPushRegistryDelegate, CXProviderDeleg
     }
 
     func providerDidReset(_ provider: CXProvider) {
+        clearUnansweredDeadline()
         active = nil
         pendingInvite = nil
         pendingAnswer?.fail()

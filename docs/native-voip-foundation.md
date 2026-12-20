@@ -69,3 +69,26 @@ Verification sequence for the authorized test device and exact resident/Facility
 The opted-in build attempts cold restore without the screen launch argument only if a previous short registration was acknowledged, its device-only record still matches the Secure Enclave key/pin, and the lease is unexpired. Cold media still requires the exact scoped authenticated WSS call-seat grant. A cold PushKit invalidation revokes the lease; APNs token rotation after cold restart requires re-enrollment for this acceptance build. The exact same Render service is used for native HTTPS and WSS, but enabling its isolated allowlist, APNs sandbox and same-call dialer is an external operator action. Preparing this package does not take those actions.
 
 The approved operator must decode the public SPKI DER, verify its SHA-256 exactly matches the displayed fingerprint, and pin it alongside the installation UUID. The pairing clipboard contains only these three public fields, never the voucher, private key, bearer, assertion or PushKit token.
+
+### Phone Recents acceptance (private native pilot only)
+
+The iOS bridge explicitly includes native calls in Recents. An admitted
+incoming call that reaches its invite deadline without an answer reports
+`unanswered` under the original call ID; answer, hangup, reset, and scope
+revocation cancel that deadline. The push still carries no participant name
+or private phone number. This does not backfill call history or change
+who can place or receive calls.
+
+Run `bash tests/native-voice-recents-fixture.sh` for new, duplicate, answered,
+and reset-before-expiry cases against the actual bridge with simulated iOS
+interfaces. This is not a device test.
+
+Before widening the pilot, verify on each enrolled role an outgoing call,
+an answered incoming call, and a missed call. Each should have one system
+record with the correct direction and one record on the same authorized Oyi
+thread. Verify duplicate/busy/revoked invites never look like a legitimate
+new call. For display names, use only identity from an authenticated,
+call-bound source; do not include private numbers or trust arbitrary push
+text. The currently allowed cold-start route is Facility to the enrolled
+Consumer, not the reverse. The responding app and the originating app
+need separate native lifecycle paths; web calling remains in-app only.
