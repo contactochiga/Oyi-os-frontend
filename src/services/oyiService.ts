@@ -1,5 +1,5 @@
 import API from "./api";
-import { readConversationStream, type ConversationProgressEvent, type ConversationEnvelope } from "./conversationProgress";
+import { canStreamConversation, readConversationStream, type ConversationProgressEvent, type ConversationEnvelope } from "./conversationProgress";
 
 export type OyiSurface = "consumer" | "facility" | "office" | "watch" | "edge";
 export type OyiSeverity = "normal" | "info" | "attention" | "warning" | "critical";
@@ -323,7 +323,7 @@ export const oyiService = {
       scope_mode_hint: input.scope_mode_hint || null,
     };
     let envelope: ConversationEnvelope;
-    if (onProgress && typeof ReadableStream !== "undefined" && typeof TextDecoder !== "undefined" && typeof fetch === "function") {
+    if (onProgress && canStreamConversation(typeof window === "undefined" ? undefined : window)) {
       // Axios fetch adapter preserves existing auth, scope and request interceptors.
       // Never retry a POST after dispatch, including on a disconnected stream.
       const res = await API.post("/oyi/runtime/conversation", payload, {
