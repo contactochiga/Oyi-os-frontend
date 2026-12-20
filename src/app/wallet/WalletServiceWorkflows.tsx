@@ -301,13 +301,15 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
   const [purchaseAmount, setPurchaseAmount] = useState("");
   const [purchaseQuote, setPurchaseQuote] = useState<ElectricityQuote | null>(null);
   const [purchaseResult, setPurchaseResult] = useState<any>(null);
-  const [purchaseStep, setPurchaseStep] = useState<"amount" | "review" | "processing" | "success">("amount");
+  const [purchaseStep, setPurchaseStep] = useState<"amount" | "review" | "processing" | "success" | "reconciliation">("amount");
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const [feeDialogOpen, setFeeDialogOpen] = useState(false);
   const [feeAmount, setFeeAmount] = useState("");
   const [feeBusy, setFeeBusy] = useState(false);
   const [feeError, setFeeError] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
+  const unresolvedElectricityRef = useRef(new Map<string, string>());
+  const confirmingElectricityRef = useRef(new Set<string>());
   const amountInputRef = useRef<HTMLInputElement | null>(null);
   const electricityActionRef = useRef<HTMLButtonElement | null>(null);
   const feeAmountInputRef = useRef<HTMLInputElement | null>(null);
@@ -451,6 +453,13 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
 
   async function handleCardAction(item: (typeof SERVICE_CARDS)[number]) {
     if (item.key === "electricity") {
+      const unresolved = unresolvedElectricityRef.current.get(activeContext.contextKey);
+      if (unresolved) {
+        setPurchaseError(unresolved);
+        setPurchaseStep("reconciliation");
+        setPurchaseOpen(true);
+        return;
+      }
       const configAmount = configs.utility_token?.suggested_amount;
       setPurchaseAmount(configAmount ? String(configAmount) : "");
       setPurchaseQuote(null);
@@ -564,28 +573,40 @@ export default function WalletServiceWorkflows({ section, onSelect, selectedAcco
   }, [purchaseAmount, electricityPricingPlan, electricityConfig?.unit_cost]);
 
   async function confirmElectricityPurchase() {
-    if (!purchaseQuote) return;
+    const scopeKey = activeContext.contextKey;
+    if (!purchaseQuote || confirmingElectricityRef.current.has(scopeKey) || unresolvedElectricityRef.current.has(scopeKey)) return;
+    const requestSeq = requestSeqRef.current;
+    confirmingElectricityRef.current.add(scopeKey);
     setPurchaseError(null);
     setPurchaseStep("processing");
-    const result: any = await servicesService.confirmElectricityPurchase({
-      amount: Number(purchaseQuote.amount),
-      meter_id: purchaseQuote.meter?.meter_id || undefined,
-      account_ref: purchaseQuote.meter?.account_ref || undefined,
-      estate_id: estateId || undefined,
-      home_id: activeContext.home_id || undefined,
-      idempotency_key: `${activeContext.contextKey}:electricity:${purchaseQuote.quote_id}`,
-    });
-    if (result?.error) {
-      setPurchaseError("Electricity purchase is temporarily unavailable. Your wallet has not been charged.");
-      setPurchaseStep("review");
-      return;
+    try {
+      const result: any = await servicesService.confirmElectricityPurchase({
+        amount: Number(purchaseQuote.amount),
+        meter_id: purchaseQuote.meter?.meter_id || undefined,
+        account_ref: purchaseQuote.meter?.account_ref || undefined,
+        estate_id: estateId || undefined,
+        home_id: activeContext.home_id || undefined,
+        idempotency_key: `${scopeKey}:electricity:${purchaseQuote.quote_id}`,
+      });
+      if (result?.ok !== true || !result?.receipt) {
+        const detail = result?.error || "We couldn’t verify your electricity receipt. Check wallet activity or contact support before retrying.";
+        const requiresReconciliation = result?.wallet_charged !== false;
+        if (requiresReconciliation) unresolvedElectricityRef.current.set(scopeKey, detail);
+        if (requestSeq !== requestSeqRef.current) return;
+        setPurchaseError(detail);
+        setPurchaseStep(requiresReconciliation ? "reconciliation" : "review");
+        return;
+      }
+      if (requestSeq !== requestSeqRef.current) return;
+      setPurchaseResult(result);
+      setPurchaseStep("success");
+      setMessage(result.message || "Electricity purchase completed.");
+      void servicesService.history({ estate_id: estateId || undefined, home_id: activeContext.home_id || undefined, limit: 40 }).then((rows: any) => {
+        if (requestSeq === requestSeqRef.current && Array.isArray(rows)) setHistory(rows);
+      });
+    } finally {
+      confirmingElectricityRef.current.delete(scopeKey);
     }
-    setPurchaseResult(result);
-    setPurchaseStep("success");
-    setMessage(result?.message || "Electricity purchase completed.");
-    void servicesService.history({ estate_id: estateId || undefined, home_id: activeContext.home_id || undefined, limit: 40 }).then((rows: any) => {
-      if (Array.isArray(rows)) setHistory(rows);
-    });
   }
 
   return (
