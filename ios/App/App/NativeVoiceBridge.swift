@@ -44,8 +44,8 @@ final class NativeVoiceBridge: NSObject, PKPushRegistryDelegate, CXProviderDeleg
         configuration.supportedHandleTypes = [.generic]
         self.provider = CXProvider(configuration: configuration)
         super.init()
-        (transport as? NativeClaimedVoiceTransport)?.remoteEnd = { [weak self] id in
-            self?.remoteEnded(id: id, reason: .remoteEnded)
+        (transport as? NativeClaimedVoiceTransport)?.remoteEnd = { [weak self] id, remoteHangup in
+            self?.remoteEnded(id: id, reason: remoteHangup ? .remoteEnded : .failed)
         }
         provider.setDelegate(self, queue: .main)
         let registry = PKPushRegistry(queue: .main)

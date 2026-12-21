@@ -238,7 +238,7 @@ enum NativeVoiceSeatInbound {
     case accepted([NativeRelayVoiceMedia.Relay], expiresAt: Date)
     case offer(String)
     case candidate(String, String?, Int32)
-    case ended
+    case ended(remoteHangup: Bool)
 }
 protocol NativeVoiceSeatChannel: AnyObject {
     var scope: NativeVoiceSeatScope { get }
@@ -255,7 +255,7 @@ protocol NativeVoiceSeatChannel: AnyObject {
 /// Real CallKit-to-WebRTC orchestration behind a deliberately unconfigured router.
 /// Neither a push nor an accept ack alone can activate audio or report media connected.
 final class NativeClaimedVoiceTransport: NativeVoiceTransport {
-    var remoteEnd: ((UUID) -> Void)?
+    var remoteEnd: ((UUID, Bool) -> Void)?
     private let router: NativeVoiceSeatRouter
     private var activeId: UUID?
     private var pending: ((Bool) -> Void)?
@@ -347,7 +347,7 @@ final class NativeClaimedVoiceTransport: NativeVoiceTransport {
             else { acceptedExpiry = expiresAt }
         case .offer(let sdp): media?.applyOffer(sdp)
         case .candidate(let sdp, let mid, let line): media?.applyCandidate(sdp: sdp, mid: mid, line: line)
-        case .ended: finish(notifyPeer: false)
+        case .ended(let remoteHangup): finish(notifyPeer: false, remoteHangup: remoteHangup)
         }
     }
 
@@ -395,7 +395,7 @@ final class NativeClaimedVoiceTransport: NativeVoiceTransport {
 
     func reset() { finish(notifyPeer: true, report: false) }
 
-    private func finish(notifyPeer: Bool, report: Bool = true) {
+    private func finish(notifyPeer: Bool, report: Bool = true, remoteHangup: Bool = false) {
         let id = activeId
         let done = pending
         let closing = channel
@@ -413,7 +413,7 @@ final class NativeClaimedVoiceTransport: NativeVoiceTransport {
         closingMedia?.reset()
         closing?.close(informPeer: notifyPeer)
         done?(false)
-        if report, done == nil, let id { remoteEnd?(id) }
+        if report, done == nil, let id { remoteEnd?(id, remoteHangup) }
     }
 }
 
@@ -567,7 +567,7 @@ private final class NativeVoiceWireSeat: NativeVoiceSeatChannel {
                     accepted = true
                     expire(expiry)
                     receiveEvent?(scope, .accepted(relays, expiresAt: expiry))
-                case "ended": terminate()
+                case "ended": terminate(remoteHangup: body["reason"] as? String == "hangup")
                 default: return false
                 }
             case "signal":
@@ -638,7 +638,7 @@ private final class NativeVoiceWireSeat: NativeVoiceSeatChannel {
         DispatchQueue.main.asyncAfter(deadline: .now() + max(0, time.timeIntervalSinceNow), execute: next)
     }
 
-    private func terminate() {
+    private func terminate(remoteHangup: Bool = false) {
         guard !closed else { return }
         closed = true
         expiryTask?.cancel()
@@ -652,7 +652,7 @@ private final class NativeVoiceWireSeat: NativeVoiceSeatChannel {
         socket.cancel(with: .goingAway, reason: nil)
         session.invalidateAndCancel()
         reply?(nil)
-        if let scope = boundScope { events?(scope, .ended) }
+        if let scope = boundScope { events?(scope, .ended(remoteHangup: remoteHangup)) }
         callbacks.forEach { $0(false) }
     }
 
