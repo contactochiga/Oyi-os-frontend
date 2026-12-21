@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { maintenanceThreadMode, matchesMaintenanceDestination } from "@/lib/maintenanceCommunication";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
@@ -61,10 +63,16 @@ function wasReadByPeer(message: ChatMessage, peerLastReadAt?: string | null) {
 export default function MessagesPage() {
   const { user } = useAuth();
   const context = useActiveContext();
-  return <MessagesWorkspace key={String(user?.id || "") + ":" + context.contextKey + ":" + String(context.ready)} />;
+  return <Suspense fallback={null}><MessagesWorkspace key={String(user?.id || "") + ":" + context.contextKey + ":" + String(context.ready)} /></Suspense>;
 }
 
 function MessagesWorkspace() {
+  const query = useSearchParams();
+  const requestedThreadId = (query.get("threadId") || "").trim();
+  const requestedJob = query.get("maintenanceRequestId");
+  const requestedEstate = query.get("estateId");
+  const requestedHome = query.get("homeId");
+  const openedDeepLink = useRef("");
   const { user } = useAuth();
   const activeContext = useActiveContext();
   const contextReady = activeContext.ready;
@@ -239,15 +247,19 @@ function MessagesWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const threadId = String(new URLSearchParams(window.location.search).get("threadId") || "").trim();
-    if (!threadId || !threads.length) return;
-    const found = threads.find((thread) => String(thread.id) === threadId);
+    if (!requestedThreadId) { openedDeepLink.current = ""; return; }
+    const linkKey = JSON.stringify([requestedThreadId,requestedJob,requestedEstate,requestedHome,activeContext.contextKey]);
+    if (!contextReady || requestedThreadId.length > 200 || openedDeepLink.current === linkKey) return;
+    const found = threads.find((thread) => String(thread.id) === requestedThreadId);
+    if (requestedJob !== null && (!found || requestedEstate!==activeContext.estate_id ||
+        requestedHome!==activeContext.home_id || !matchesMaintenanceDestination(found,requestedJob))) return;
     if (found) {
+      openedDeepLink.current = linkKey;
       selectThread(found);
       setView("chat");
     }
-  }, [threads]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threads, requestedThreadId, requestedJob, requestedEstate, requestedHome, contextReady, activeContext.contextKey, activeContext.estate_id, activeContext.home_id]);
 
   useEffect(() => {
     if (!activeThread?.id) return;
@@ -348,7 +360,11 @@ function MessagesWorkspace() {
       ? String(latestAwareness.summary)
       : undefined;
 
+  const threadMode = maintenanceThreadMode(threads.find(row=>row.id===activeThread?.id));
+  const canWrite = threadMode==="ordinary" || threadMode==="active";
+
   async function send() {
+    if (!canWrite || (threadMode!=="ordinary" && pendingAttachment)) return;
     if (!contextReady || !alive.current || !activeThread?.id || threadRef.current !== activeThread.id || sendLock.current || uploadLock.current) return;
     const threadId = activeThread.id;
     const text = compose.trim();
@@ -401,6 +417,7 @@ function MessagesWorkspace() {
   }
 
   async function onPickMedia(files: FileList | null) {
+    if (threadMode!=="ordinary") return;
     const file = files?.[0];
     if (!file || !contextReady || !alive.current || !activeThread?.id || threadRef.current !== activeThread.id || uploadLock.current || sendLock.current) return;
     if (!/^image\/(jpeg|png|webp|gif|heic|heif)$|^video\/(mp4|quicktime|webm)$/i.test(file.type)) { setErr("Choose a supported image or video."); if (fileInputRef.current) fileInputRef.current.value = ""; return; }
@@ -433,7 +450,9 @@ function MessagesWorkspace() {
     }
   }
 
-  const composerDock = view === "chat" ? (
+  const composerDock = view === "chat" && !canWrite ? (
+    <p role="status" className="p-3 text-xs">{threadMode==="history_only"?"This maintenance conversation is read-only.":"Messaging isn’t available for this conversation."}</p>
+  ) : view === "chat" ? (
     <div className="shrink-0 pt-2">
         {pendingAttachment ? (
           <div className="mb-2 rounded-2xl border border-[var(--ois-line-100)] bg-black/20 p-3">
@@ -455,7 +474,7 @@ function MessagesWorkspace() {
           className="flex items-end gap-2 rounded-[24px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] px-2.5 py-2 backdrop-blur-xl"
           style={{ paddingBottom: "max(8px, env(safe-area-inset-bottom))" }}
         >
-          <input
+          {threadMode==="ordinary"?<><input
             ref={fileInputRef}
             type="file"
             accept="image/*,video/*"
@@ -470,7 +489,7 @@ function MessagesWorkspace() {
             title="Attach image or video"
           >
             {uploadingMedia ? <FiRefreshCw className="animate-spin" /> : <FiPaperclip />}
-          </button>
+          </button></>:null}
           <textarea
             value={compose}
             onChange={(e) => {

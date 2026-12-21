@@ -2,6 +2,7 @@
 "use client";
 import {createResumeRevalidation,subscribeConsumerResume} from "@/lib/resumeRevalidation";
 
+import { maintenanceMessageAllowed, maintenanceThreadHref } from "@/lib/maintenanceCommunication";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ConsumerShell from "../components/ConsumerShell";
 import {OyiStarRating} from "../components/OyiRefreshControls";
@@ -156,6 +157,31 @@ export default function MaintenancePage() {
   const [detail,setDetail]=useState<MaintenanceDetail|null>(null);
   const [detailError,setDetailError]=useState<string|null>(null);
   const [detailLoading,setDetailLoading]=useState(false);
+  const [communicationBusy,setCommunicationBusy]=useState(false);
+  const [communicationNotice,setCommunicationNotice]=useState("");
+  const communicationFlight=useRef<AbortController|null>(null);
+  useEffect(()=>{
+    setCommunicationBusy(false);
+    setCommunicationNotice("");
+    return ()=>{communicationFlight.current?.abort();communicationFlight.current=null;};
+  },[selectedTicket?.id,activeContext.contextKey]);
+  async function openJobMessage() {
+    const requestId=selectedTicket?.id, homeId=activeContext.home_id, estateId=activeContext.estate_id;
+    if (!contextReady || !requestId || !homeId || !estateId || detail?.request.id!==requestId ||
+        !maintenanceMessageAllowed(detail.request.communication ?? detail.communication) || communicationFlight.current) return;
+    const flight=new AbortController();
+    communicationFlight.current=flight;
+    setCommunicationBusy(true);
+    setCommunicationNotice("");
+    try {
+      const result=await maintenanceService.openCommunicationThread(requestId,{home_id:homeId,estate_id:estateId},flight.signal);
+      if (flight.signal.aborted) return;
+      const href=maintenanceThreadHref(result,{request_id:requestId,home_id:homeId,estate_id:estateId});
+      if (href) window.location.assign(href);
+      else setCommunicationNotice("The job conversation could not be confirmed.");
+    } catch { if (!flight.signal.aborted) setCommunicationNotice("Couldn’t open the job conversation. Try again."); }
+    finally { if (communicationFlight.current===flight) { communicationFlight.current=null; setCommunicationBusy(false); } }
+  }
   const [detailRevision,setDetailRevision]=useState(0);
   const [reviewBusy,setReviewBusy]=useState(false);
   const [reviewRating,setReviewRating]=useState(0);
@@ -539,6 +565,8 @@ export default function MaintenancePage() {
             <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-semibold text-[color:var(--ois-foreground)]">Responsible Facility contact</h3><button type="button" aria-label="Refresh request details" title="Refresh request details" disabled={detailLoading||reviewBusy||appointmentBusy} onClick={()=>{setDetailRevision(v=>v+1);void retrieveEvidence();}} className="rounded-md p-1 text-[color:var(--ois-ink-450)] hover:text-sky-200"><RefreshCw size={14} className={detailLoading?"animate-spin":""}/></button></div>
             {detailLoading?<p className="mt-2 text-xs text-[color:var(--ois-ink-550)]">Loading verified request details…</p>:detailError?<p role="alert" className="mt-2 text-xs text-red-200">{detailError}</p>:detail?<div className="mt-2 space-y-3">
               <section className="text-xs">{detail.request.technician?.verified?<div className="flex items-center gap-3 rounded-xl border border-sky-300/15 bg-sky-400/[0.035] p-3"><span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-[var(--ois-line-150)] bg-sky-950 text-sm font-semibold text-sky-100">{(detail.request.technician.display_name||"Facility technician").trim().split(/\s+/).filter(Boolean).map(part=>part[0]).filter((_,index,all)=>index===0||index===all.length-1).join("").slice(0,2).toUpperCase()}{detail.request.technician.avatar_url?<img src={detail.request.technician.avatar_url} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={e=>{e.currentTarget.style.display="none";}}/>:null}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-[color:var(--ois-foreground)]">{detail.request.technician.display_name||"Facility team member"}</p><p className="text-xs text-[color:var(--ois-ink-550)]">{detail.request.technician.role==="maintenance_operator"?(detail.request.technician.specialization||"Maintenance team member"):"Facility "+nice(detail.request.technician.role)+" · attending technician not confirmed"}</p><p className="mt-1 flex items-center gap-1 text-[10px] text-emerald-200"><FiCheckCircle size={12}/>Verified Facility membership</p></div></div>:<p className="rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-25)] px-3 py-3 text-[color:var(--ois-ink-600)]">{detail.request.assigned?"Assigned · identity not yet verified":"Not assigned yet"}</p>}</section>
+              {contextReady&&detail.request.id===selectedTicket.id&&maintenanceMessageAllowed(detail.request.communication ?? detail.communication)?<button type="button" disabled={communicationBusy} onClick={()=>void openJobMessage()} className="rounded-lg border border-[var(--ois-line-150)] px-3 py-2 text-sm disabled:opacity-40">{communicationBusy?"Opening…":"Message about this request"}</button>:null}
+              {communicationNotice?<p role="status" className="text-xs">{communicationNotice}</p>:null}
               <section className="border-t border-[var(--ois-line-100)] pt-3 space-y-2" aria-label="Maintenance appointment"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Visit appointment</h3>{detail.request.appointment_status?<span className="rounded-full bg-sky-400/10 px-2 py-1 text-[10px] text-sky-200">{nice(detail.request.appointment_status)}</span>:null}</div>
               {detail.request.scheduled_at&&detail.request.scheduled_end_at?<div className="rounded-xl border border-[var(--ois-line-100)] p-3 text-xs space-y-2"><p className="text-[color:var(--ois-ink-850)]">{new Date(detail.request.scheduled_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})} – {new Date(detail.request.scheduled_end_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</p><p className="text-[10px] text-[color:var(--ois-ink-500)]">Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
               {Date.parse(detail.request.scheduled_end_at)>Date.now()&&!["completed","resolved","verified","closed","cancelled","canceled"].includes(detail.request.status)&&["proposed","confirmed"].includes(detail.request.appointment_status||"")?<><textarea aria-label="Optional rescheduling reason" maxLength={1000} value={appointmentReason} onChange={e=>setAppointmentReason(e.target.value)} disabled={appointmentBusy} placeholder="Optional reason for rescheduling" className="w-full rounded-lg border border-[var(--ois-line-100)] bg-black/20 p-2 text-xs"/><div className="flex flex-wrap gap-2"><button type="button" disabled={appointmentBusy||!detail.request.updated_at} onClick={()=>void respondAppointment("reschedule")} className="rounded-lg border border-[var(--ois-line-150)] px-3 py-2 text-xs disabled:opacity-40">Request another time</button>{detail.request.appointment_status==="proposed"?<button type="button" disabled={appointmentBusy||!detail.request.updated_at||!detail.request.technician?.verified} onClick={()=>void respondAppointment("confirm")} className="rounded-lg bg-sky-400/15 px-3 py-2 text-xs text-sky-100 disabled:opacity-40">{appointmentBusy?"Saving…":"Confirm visit"}</button>:null}</div></>:null}</div>:<p className="text-xs text-[color:var(--ois-ink-500)]">{detail.request.appointment_status==="cancelled"?"Previous appointment cancelled.":"Facility will propose a visit window."}</p>}

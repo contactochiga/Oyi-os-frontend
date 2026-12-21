@@ -22,7 +22,8 @@ export type ChatResident = {
 
 export type InboxThread = {
   id: string;
-  kind: "direct" | "group";
+  kind: "direct" | "group" | "maintenance";
+  context?: unknown;
   peer?: ChatResident | null;
   last_message?: {
     id: string;
