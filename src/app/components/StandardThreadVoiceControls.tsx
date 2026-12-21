@@ -296,8 +296,14 @@ function AuthorizedStandardVoice({ actorId, estateId, homeId, threadId, sessionT
       if (routeEpoch.current !== epoch) return;
       setSpeaker(route.speaker === true);
       if (route.speaker === speaker) setRouteNotice("The iPhone kept its current audio output.");
-    } catch {
-      if (routeEpoch.current === epoch) setRouteNotice("Couldn’t switch the audio output.");
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error ? error.code : null;
+      const stage = code === "route_category" ? "audio session" :
+        code === "route_category_write" ? "route settings" : code === "route_override" ? "iPhone output" :
+        code === "route_system_call" ? "system call active" : code === "route_scope" ? "call not ready" :
+        code === "route_background" ? "app not foregrounded" : null;
+      if (routeEpoch.current === epoch) setRouteNotice(stage
+        ? `Couldn’t switch the audio output (${stage}).` : "Couldn’t switch the audio output.");
     } finally {
       if (routeEpoch.current === epoch) setRoutePending(false);
     }
