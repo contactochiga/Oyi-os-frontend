@@ -22,6 +22,7 @@ protocol NativeVoiceInstallationKey {
 }
 SWIFT
 p="$root/ios/App/App/NativeVoiceEnrollment.swift"
+sed -n '/^struct NativeVoiceEnrollmentGeneration/,/^struct NativeVoiceEnrollmentChallenge/{ /^struct NativeVoiceEnrollmentChallenge/d; p; }' "$p" >> "$tmp/main.swift"
 sed -n '/^struct NativeVoiceColdTicket:/,/^struct NativeVoiceColdKeychain/{ /^struct NativeVoiceColdKeychain/d; p; }' "$p" >> "$tmp/main.swift"
 sed -n '/^final class NativeVoiceColdRecovery/,$p' "$p" >> "$tmp/main.swift"
 cat >> "$tmp/main.swift" <<'SWIFT'
@@ -59,6 +60,20 @@ let otherInstallation = NativeVoiceColdRecovery(storage: store, installationId: 
 assert(otherInstallation.recoverForRevalidation(at: now) == nil)
 let otherFingerprint = NativeVoiceColdRecovery(storage: store, installationId: key, keyFingerprint: String(repeating: "a", count: 64))
 assert(otherFingerprint.recoverForRevalidation(at: now) == nil)
+let roundedNow = Date(timeIntervalSince1970: floor(now.timeIntervalSince1970 * 1000)/1000)
+let afterConsume = roundedNow.addingTimeInterval(1)
+let issuedMs = Int64(round(afterConsume.timeIntervalSince1970 * 1000))
+let decodedLease = try JSONSerialization.data(withJSONObject: ["iss":"oyi-native-voice-sandbox","aud":"oyi-sandbox-voice-only",
+    "install":key.uuidString.lowercased(),"iatMs":issuedMs,"expMs":issuedMs+600_000] as [String:Any])
+let assertion = "header." + decodedLease.base64EncodedString().replacingOccurrences(of:"=",with:"")
+    .replacingOccurrences(of:"+",with:"-").replacingOccurrences(of:"/",with:"_") + ".signature"
+let grant = NativeVoiceEnrollmentGeneration(nativeToken:usable.token,nativeActorAssertion:assertion,
+    expiresAt:Date(timeIntervalSince1970:Double(issuedMs+600_000)/1000))
+let arrived = roundedNow.addingTimeInterval(2)
+let issued = NativeVoiceLeaseReceipt.issuedAt(grant,installation:key,requestedAt:roundedNow,receivedAt:arrived)!
+try recovered.installFromEnrollment(pilotToken: grant.nativeToken, nativeActorAssertion: assertion, issuedAt: issued,
+    expiresAt: grant.expiresAt, at: arrived)
+assert(restarted.recoverForRevalidation(at: arrived)?.expiresAt == grant.expiresAt)
 let tooLong = NativeVoiceColdTicket(token: usable.token, nativeActorAssertion: usable.nativeActorAssertion, installationId: key, keyFingerprint: pin,
                                   issuedAt: now, expiresAt: now.addingTimeInterval(601))
 do { try recovered.installFromEnrollment(tooLong, at: now); fatalError("unsafe TTL accepted") } catch {}
