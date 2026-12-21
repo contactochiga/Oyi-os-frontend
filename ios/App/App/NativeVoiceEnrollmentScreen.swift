@@ -3,7 +3,7 @@ import UIKit
 
 /// Private Apple-native screen, not a Capacitor plugin or JS bridge.
 /// The caller must be a Debug-only, explicitly approved sandbox host.
-final class NativeVoiceEnrollmentScreen: UIViewController {
+final class NativeVoiceEnrollmentScreen: UIViewController, UITextFieldDelegate {
     struct Configuration {
         // Only a verified native Consumer session for the exact sandbox is
         // allowed to construct this. Never feed it a WebView JWT.
@@ -22,6 +22,7 @@ final class NativeVoiceEnrollmentScreen: UIViewController {
     private lazy var enrollButton = button("Enroll in private sandbox", action: #selector(submit))
     private lazy var revokeButton = button("Revoke sandbox enrollment", action: #selector(revoke))
     private var pending = false
+    private lazy var keyboardEnroll = UIBarButtonItem(title: "Enroll", style: .done, target: self, action: #selector(submit))
 
     init(configuration: Configuration?) {
         self.configuration = configuration
@@ -57,20 +58,33 @@ final class NativeVoiceEnrollmentScreen: UIViewController {
         voucher.smartInsertDeleteType = .no
         voucher.borderStyle = .roundedRect
         voucher.accessibilityIdentifier = "privateVoiceVoucher"
+        voucher.delegate = self
+        voucher.returnKeyType = .done
+        let keyboardControls = UIToolbar(frame: CGRect(x: 0, y: 0, width: view.bounds.width, height: 44))
+        keyboardControls.items = [
+            UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(dismissKeyboard)),
+            UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
+            keyboardEnroll
+        ]
+        voucher.inputAccessoryView = keyboardControls
 
         let scroll = UIScrollView()
-        let stack = UIStackView(arrangedSubviews: [description, pairButton, summary, copyButton, voucher, enrollButton, revokeButton, status])
+        let stack = UIStackView(arrangedSubviews: [pairButton, voucher, enrollButton, status, revokeButton, description, summary, copyButton])
         stack.axis = .vertical
         stack.spacing = 14
         view.addSubview(scroll)
         scroll.addSubview(stack)
         scroll.translatesAutoresizingMaskIntoConstraints = false
         stack.translatesAutoresizingMaskIntoConstraints = false
+        if #available(iOS 15.0, *) {
+            scroll.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor).isActive = true
+        } else {
+            scroll.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor).isActive = true
+        }
         NSLayoutConstraint.activate([
             scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            scroll.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 20),
             stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -20),
             stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 24),
@@ -103,6 +117,7 @@ final class NativeVoiceEnrollmentScreen: UIViewController {
         revokeButton.isHidden = configuration == nil
         voucher.isEnabled = installation != nil && !pending
         enrollButton.isEnabled = installation != nil && !pending
+        keyboardEnroll.isEnabled = available && installation != nil && !pending
         revokeButton.isEnabled = !pending
     }
 
@@ -180,6 +195,13 @@ final class NativeVoiceEnrollmentScreen: UIViewController {
                 self.refreshControls()
             }
         }
+    }
+
+    @objc private func dismissKeyboard() { voucher.resignFirstResponder() }
+
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        textField.resignFirstResponder()
+        return true
     }
 
     @objc private func close() {

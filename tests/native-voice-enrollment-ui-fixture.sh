@@ -66,7 +66,18 @@ func verify() -> Bool {
     ready.loadViewIfNeeded()
     let permittedUI = visit(ready.view)
     let voucher = permittedUI.compactMap { $0 as? UITextField }.first
-    return failure && shown && copied && voucher?.isSecureTextEntry == true && voucher?.isHidden == false && voucher?.isEnabled == false
+    let form = permittedUI.compactMap { $0 as? UIStackView }.first { $0.arrangedSubviews.contains { $0 is UITextField } }
+    let formOrder = form?.arrangedSubviews.prefix(4).map { view -> String in
+        if view is UITextField { return "voucher" }
+        if let button = view as? UIButton { return button.titleLabel?.text ?? "" }
+        return view is UILabel ? "status" : ""
+    }
+    let keyboardBar = voucher?.inputAccessoryView as? UIToolbar
+    let keyboardSafe = keyboardBar?.bounds.height == 44 && keyboardBar?.items?.last?.title == "Enroll" &&
+        voucher?.delegate != nil && voucher?.returnKeyType == .done
+    return failure && shown && copied && keyboardSafe &&
+        formOrder == ["Generate or show installation", "voucher", "Enroll in private sandbox", "status"] &&
+        voucher?.isSecureTextEntry == true && voucher?.isHidden == false && voucher?.isEnabled == false
 }
 
 final class FixtureDelegate: UIResponder, UIApplicationDelegate {
@@ -90,7 +101,7 @@ xcrun swiftc -D DEBUG -D OYI_PRIVATE_NATIVE_VOICE_SANDBOX -sdk "$sdk" \
     -target "$(uname -m)-apple-ios15.0-simulator" -o "$tmp/Fixture.app/Fixture" \
     "$tmp/main.swift" "$root/ios/App/App/NativeVoiceEnrollmentScreen.swift"
 codesign --force --sign - "$tmp/Fixture.app"
-device="$(xcrun simctl create "Oyi private native UI fixture" "iPhone 17")"
+device="$(xcrun simctl create "Oyi private native UI fixture" "iPhone 16e")"
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl install "$device" "$tmp/Fixture.app"
