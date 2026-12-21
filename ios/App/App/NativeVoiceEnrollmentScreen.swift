@@ -8,7 +8,7 @@ final class NativeVoiceEnrollmentScreen: UIViewController, UITextFieldDelegate {
         // Only a verified native Consumer session for the exact sandbox is
         // allowed to construct this. Never feed it a WebView JWT.
         let canEnroll: () -> Bool
-        let submit: (SecureEnclaveVoiceInstallation, String, @escaping (Bool) -> Void) -> Void
+        let submit: (SecureEnclaveVoiceInstallation, String, @escaping (NativeVoiceEnrollmentPhase) -> Void, @escaping (Bool) -> Void) -> Void
         let revoke: (@escaping (Bool) -> Void) -> Void
     }
 
@@ -22,6 +22,7 @@ final class NativeVoiceEnrollmentScreen: UIViewController, UITextFieldDelegate {
     private lazy var enrollButton = button("Enroll in private sandbox", action: #selector(submit))
     private lazy var revokeButton = button("Revoke sandbox enrollment", action: #selector(revoke))
     private var pending = false
+    private var phase: NativeVoiceEnrollmentPhase = .session
     private lazy var keyboardEnroll = UIBarButtonItem(title: "Enroll", style: .done, target: self, action: #selector(submit))
 
     init(configuration: Configuration?) {
@@ -157,27 +158,44 @@ final class NativeVoiceEnrollmentScreen: UIViewController, UITextFieldDelegate {
 
     @objc private func submit() {
         guard !pending, let installation, let configuration, configuration.canEnroll(),
-              let value = voucher.text, (32...128).contains(value.utf8.count),
+              let value = voucher.text?.trimmingCharacters(in: .whitespacesAndNewlines),
+              value.utf8.count == 43, value.last.map({ "AEIMQUYcgkosw048".contains($0) }) == true,
               value.utf8.allSatisfy({
                   (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95
               }) else {
-            voucher.text = nil
-            status.text = "Enter a valid unused sandbox voucher after confirming the pin and native sign-in."
+            voucher.resignFirstResponder()
+            status.text = "The voucher format didn’t match. Check your entry and tap Enroll again."
+            UIAccessibility.post(notification: .announcement, argument: status.text)
             return
         }
         voucher.text = nil
         voucher.resignFirstResponder()
         pending = true
-        status.text = "Checking private enrollment…"
+        phase = .session
+        status.text = phase.rawValue
         refreshControls()
-        configuration.submit(installation, value) { [weak self] verified in
+        configuration.submit(installation, value, { [weak self] phase in
+            guard let self, self.pending else { return }
+            self.phase = phase
+            self.status.text = phase.rawValue
+        }) { [weak self] verified in
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.pending = false
                 self.status.text = verified ? "This device is enrolled in the private voice sandbox."
-                    : "Enrollment was not verified. No voice readiness is confirmed."
+                    : self.phaseFailureMessage()
+                UIAccessibility.post(notification: .announcement, argument: self.status.text)
                 self.refreshControls()
             }
+        }
+    }
+
+    private func phaseFailureMessage() -> String {
+        switch phase {
+        case .session: return "Couldn’t verify the fresh Oyi sign-in. No enrollment confirmed."
+        case .exchange: return "The pairing or voucher could not be verified. Ask the operator to check readiness."
+        case .push: return "The iPhone’s private VoIP token did not register in time."
+        case .register: return "Oyi did not confirm the device registration."
         }
     }
 

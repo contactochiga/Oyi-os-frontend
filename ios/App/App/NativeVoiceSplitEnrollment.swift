@@ -1,6 +1,7 @@
 #if DEBUG && OYI_PRIVATE_NATIVE_VOICE_SANDBOX
 import Foundation
 import WebKit
+import os.log
 
 /// No entry point constructs this in a public or ordinary debug build.
 /// The approved host is build/operator configuration, not WebView input.
@@ -89,6 +90,10 @@ final class NativeVoiceSplitEdge: NativeVoiceEnrollmentEdge {
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
         guard request.httpBody != nil else { done(nil); return }
         network.dataTask(with: request) { data, response, error in
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let logger = OSLog(subsystem: "com.ochiga.oyios.voice", category: "PrivateEnrollment")
+            // Endpoint class and HTTP status only, never bodies/identifiers/errors.
+            os_log("phase=%{public}@ status=%{public}d", log: logger, type: .default, path, Int32(status))
             guard error == nil, let http = response as? HTTPURLResponse,
                   http.url == endpoint, http.statusCode == 200,
                   let data, data.count <= 8192,
