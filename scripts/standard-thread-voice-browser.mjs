@@ -161,9 +161,22 @@ try {
   assert.equal(await mute.getAttribute("aria-pressed"),"true");
   await mute.click();
   assert.equal(await mute.getAttribute("aria-pressed"),"false");
-  await panel.getByRole("button",{name:"Minimize"}).click();
+  const minimize = panel.getByRole("button",{name:"Minimize",exact:true});
+  const compact = await minimize.evaluate(button => {
+    const hit = button.getBoundingClientRect();
+    const shape = button.firstElementChild.getBoundingClientRect();
+    const title = button.nextElementSibling.getBoundingClientRect();
+    const header = button.parentElement.getBoundingClientRect();
+    return {width:hit.width,height:hit.height,diameter:shape.width,round:getComputedStyle(button.firstElementChild).borderRadius,
+      centerOffset:Math.abs(title.left+title.width/2-header.left-header.width/2),text:button.textContent.trim()};
+  });
+  assert.ok(compact.width>=44&&compact.height>=44&&compact.diameter===30&&compact.round==="50%"&&compact.centerOffset<1&&!compact.text);
+  const beforeMinimize=run.commands.length;
+  await minimize.click();
   await page.getByText(/Ongoing voice call/).waitFor();
   await page.getByRole("button",{name:"Return to call"}).click();
+  await panel.getByText(/^00:\d\d$/).waitFor();
+  assert.ok(!run.commands.slice(beforeMinimize).some(item=>["hangup","unregister","start"].includes(item.name.slice(namespace.length))));
   await panel.getByRole("button",{name:"End call",exact:true}).click();
   await panel.waitFor({state:"detached"});
   assert.equal((await run.waitCommand("hangup")).body.threadId,threadA);

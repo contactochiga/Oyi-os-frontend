@@ -330,7 +330,12 @@ function AuthorizedStandardVoice({ actorId, estateId, homeId, threadId, sessionT
         </div>
       </div>,inline) : null}
     {call && expanded ? <dialog ref={dialog} className={styles.fullScreen} aria-labelledby={heading} onCancel={event => { event.preventDefault(); setExpanded(false); }}>
-      <div className={styles.top}><button type="button" className={styles.minimize} onClick={() => setExpanded(false)}><ChevronDown size={20}/> Minimize</button><span>Oyi · Voice call</span></div>
+      <div className={`${styles.top} ${styles.standardTop}`}>
+        <button type="button" className={styles.minimizeIcon} aria-label="Minimize" onClick={() => setExpanded(false)}>
+          <span aria-hidden="true"><ChevronDown size={17}/></span>
+        </button>
+        <span>Oyi · Voice call</span>
+      </div>
       <div className={styles.person}>
         <CallAvatar peer={peer}/>
         <h2 id={heading}>{name}</h2>
