@@ -21,9 +21,9 @@ const READY_EMPTY: View = { ready:false, call:null };
 const REFRESH_MS = 10_000;
 type AudioRoute = { speaker: boolean };
 const callAudio = registerPlugin<{
-  getRoute(): Promise<AudioRoute>;
-  setSpeaker(options: { enabled: boolean }): Promise<AudioRoute>;
-  reset(): Promise<void>;
+  getRoute(options: { callId: string }): Promise<AudioRoute>;
+  setSpeaker(options: { enabled: boolean; callId: string }): Promise<AudioRoute>;
+  reset(options: { callId: string }): Promise<void>;
   addListener(eventName: "routeChanged", listener: (route: AudioRoute) => void): Promise<PluginListenerHandle>;
 }>("OyiCallAudio");
 
@@ -266,18 +266,19 @@ function AuthorizedStandardVoice({ actorId, estateId, homeId, threadId, sessionT
   const inCall = call?.state === "connected" || call?.state === "reconnecting";
   const nativeSpeaker = Capacitor.getPlatform() === "ios" && Capacitor.isPluginAvailable("OyiCallAudio");
   useEffect(() => {
-    if (!inCall || !nativeSpeaker) return;
+    const callId = call?.callId;
+    if (!inCall || !nativeSpeaker || !callId) return;
     const epoch = ++routeEpoch.current;
     const sync = (route: AudioRoute) => {
       if (routeEpoch.current === epoch) setSpeaker(route.speaker === true);
     };
     const listener = callAudio.addListener("routeChanged", sync);
     void listener.catch(() => {});
-    void callAudio.getRoute().then(sync).catch(() => {});
+    void callAudio.getRoute({ callId }).then(sync).catch(() => {});
     return () => {
       routeEpoch.current++;
       void listener.then(handle => handle.remove()).catch(() => {});
-      void callAudio.reset().catch(() => {});
+      void callAudio.reset({ callId }).catch(() => {});
       setSpeaker(false);
       setRoutePending(false);
       setRouteNotice("");
@@ -285,12 +286,13 @@ function AuthorizedStandardVoice({ actorId, estateId, homeId, threadId, sessionT
   }, [inCall, nativeSpeaker, call?.callId]);
 
   async function toggleSpeaker() {
-    if (!inCall || !nativeSpeaker || routePending) return;
+    const callId = call?.callId;
+    if (call?.state !== "connected" || !nativeSpeaker || routePending || !callId) return;
     const epoch = routeEpoch.current;
     setRoutePending(true);
     setRouteNotice("");
     try {
-      const route = await callAudio.setSpeaker({ enabled: !speaker });
+      const route = await callAudio.setSpeaker({ enabled: !speaker, callId });
       if (routeEpoch.current !== epoch) return;
       setSpeaker(route.speaker === true);
       if (route.speaker === speaker) setRouteNotice("The iPhone kept its current audio output.");
@@ -336,7 +338,7 @@ function AuthorizedStandardVoice({ actorId, estateId, homeId, threadId, sessionT
           <button type="button" className={styles.end} onClick={() => stop("decline")}><PhoneOff size={21}/> Decline</button>
           <button type="button" className={styles.answer} disabled={permissionPending} onClick={() => void askMicrophone("accept")}><Phone size={21}/>{permissionPending ? "Allow microphone…" : "Answer"}</button>
         </div> : inCall ? <div className={styles.activeControls}>
-          {nativeSpeaker ? <button type="button" className={styles.roundAction} aria-pressed={speaker} disabled={routePending}
+          {nativeSpeaker ? <button type="button" className={styles.roundAction} aria-pressed={speaker} disabled={routePending || call.state !== "connected"}
             onClick={() => void toggleSpeaker()}><span className={styles.roundIcon}><Volume2 size={25} aria-hidden="true"/></span><span>Speaker</span></button> : null}
           <button type="button" className={styles.roundAction} onClick={() => stop("hangup")}
             aria-label="End call"><span className={`${styles.roundIcon} ${styles.roundEnd}`}><PhoneOff size={25} aria-hidden="true"/></span><span>End</span></button>
