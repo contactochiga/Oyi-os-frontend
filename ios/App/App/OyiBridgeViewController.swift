@@ -69,7 +69,7 @@ final class OyiCallAudioPlugin: CAPPlugin, CAPBridgedPlugin {
             " output=\(output) defaultSpeaker=\(audioSession.categoryOptions.contains(.defaultToSpeaker))" +
             " foreground=\(UIApplication.shared.applicationState == .active)"
         // No route name/UID, call identity, network details, NSError text, or audio.
-        os_log("%{public}@", log: routeLog, type: .notice, snapshot)
+        os_log("%{public}@", log: routeLog, type: .default, snapshot)
     }
 
     @objc func setSpeaker(_ call: CAPPluginCall) {
