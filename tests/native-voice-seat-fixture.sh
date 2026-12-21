@@ -60,7 +60,8 @@ let router = Router()
 let flow = NativeClaimedVoiceTransport(router: router)
 var answers: [Bool] = []
 var ended: [UUID] = []
-flow.remoteEnd = { ended.append($0) }
+var hangups: [Bool] = []
+flow.remoteEnd = { ended.append($0); hangups.append($1) }
 let relay = NativeRelayVoiceMedia.Relay(urls: ["turn:fixture.invalid"], username: "test", credential: "test")
 let accepted = NativeVoiceSeatInbound.accepted([relay], expiresAt: Date().addingTimeInterval(100))
 flow.prepareAnswer(invite: invite) { answers.append($0) }
@@ -78,10 +79,10 @@ DispatchQueue.main.async {
         flow.activateAudio(AVAudioSession())
         assert(seat.reportedMedia == [true])
         assert(flow.setMuted(true))
-        seat.onReceive?(foreign, .ended)
+        seat.onReceive?(foreign, .ended(remoteHangup: true))
         assert(ended.isEmpty)
-        seat.onReceive?(seat.scope, .ended)
-        assert(ended == [invite.id] && seat.peerOnClose == [false])
+        seat.onReceive?(seat.scope, .ended(remoteHangup: false))
+        assert(ended == [invite.id] && hangups == [false] && seat.peerOnClose == [false])
         assert(NativeRelayVoiceMedia.calls == ["prepare", "offer", "activate", "mute", "reset"])
         let reattempt = VerifiedNativeInvite(id: UUID(), expiresAt: Date().addingTimeInterval(15), handoff: "test")
         let wrong = Seat(scope: .init(callId: UUID(), threadId: UUID(), homeId: UUID()))
