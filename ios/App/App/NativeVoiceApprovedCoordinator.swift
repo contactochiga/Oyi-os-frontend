@@ -54,9 +54,9 @@ final class NativeVoiceApprovedCoordinator {
 
     var screenConfiguration: NativeVoiceEnrollmentScreen.Configuration {
         .init(canEnroll: { [weak self] in self?.permitSource != nil && self?.bridge == nil },
-              submit: { [weak self] key, voucher, done in
+              submit: { [weak self] key, voucher, progress, done in
                   guard let self else { done(false); return }
-                  self.enroll(key: key, voucher: voucher, done: done)
+                  self.enroll(key: key, voucher: voucher, progress: progress, done: done)
               },
               revoke: { [weak self] done in
                   guard let self else { done(false); return }
@@ -64,7 +64,7 @@ final class NativeVoiceApprovedCoordinator {
               })
     }
 
-    private func enroll(key: SecureEnclaveVoiceInstallation, voucher: String, done: @escaping (Bool) -> Void) {
+    private func enroll(key: SecureEnclaveVoiceInstallation, voucher: String, progress: @escaping (NativeVoiceEnrollmentPhase) -> Void, done: @escaping (Bool) -> Void) {
         guard permitSource != nil, bridge == nil, enrollment == nil else { done(false); return }
         self.key = key
         let recovery = makeRecovery(key)
@@ -78,7 +78,7 @@ final class NativeVoiceApprovedCoordinator {
                 source.request(installation: id, done: reply)
             }, endLocalSeat: { [weak self] in self?.stopBridge() }, recovery: recovery)
         self.enrollment = enrollment
-        enrollment.exchange(bootstrap: voucher, onExchangeVerified: { [weak self] in self?.startBridge() }) { [weak self] ok in
+        enrollment.exchange(bootstrap: voucher, onExchangeVerified: { [weak self] in self?.startBridge() }, progress: progress) { [weak self] ok in
             guard let self else { done(false); return }
             if ok, let grant = self.enrollment?.currentGrant() { self.deadline(at: grant.expiry) }
             else if !ok {

@@ -42,6 +42,9 @@ final class SecureEnclaveVoiceInstallation {
     }
 }
 
+enum NativeVoiceEnrollmentPhase: String {
+    case session, exchange, push, register
+}
 func visit(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap(visit) }
 func verify() -> Bool {
     let unconfigured = NativeVoiceEnrollmentScreen(configuration: nil)
@@ -62,7 +65,7 @@ func verify() -> Bool {
     copy?.sendActions(for: .touchUpInside)
     let copied = UIPasteboard.general.string == expected
     let ready = NativeVoiceEnrollmentScreen(configuration: .init(canEnroll: { true },
-        submit: { _, _, _ in preconditionFailure("Fixture must not submit") }, revoke: { _ in }))
+        submit: { _, _, _, _ in preconditionFailure("Fixture must not submit") }, revoke: { _ in }))
     ready.loadViewIfNeeded()
     let permittedUI = visit(ready.view)
     let voucher = permittedUI.compactMap { $0 as? UITextField }.first

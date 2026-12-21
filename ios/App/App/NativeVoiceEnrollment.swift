@@ -107,6 +107,13 @@ protocol NativeVoiceEnrollmentEdge: AnyObject {
                 generation: NativeVoiceEnrollmentGeneration)
 }
 
+enum NativeVoiceEnrollmentPhase: String {
+    case session = "Checking your fresh Oyi sign-in…"
+    case exchange = "Checking the voucher and this iPhone’s approved pairing…"
+    case push = "Voucher accepted. Waiting for the iPhone’s private VoIP registration…"
+    case register = "Verifying device registration with Oyi…"
+}
+
 /// Private flight state machine. Keep all credentials and PushKit tokens in
 /// native memory. No automatic enrollment/reregistration across process death.
 final class NativeVoiceEnrollment {
@@ -127,6 +134,7 @@ final class NativeVoiceEnrollment {
     private var busy = false
     private var expires: DispatchWorkItem?
     private var onExchangeVerified: (() -> Void)?
+    private var progress: ((NativeVoiceEnrollmentPhase) -> Void)?
     private var completion: ((Bool) -> Void)?
     private var enrollmentTimeout: DispatchWorkItem?
 
@@ -145,11 +153,13 @@ final class NativeVoiceEnrollment {
 
     /// An explicit one-use private enrollment voucher, entered natively.
     /// Caller must first confirm the displayed installation ID/SPKI pin was approved.
-    func exchange(bootstrap: String, onExchangeVerified: (() -> Void)? = nil, done: ((Bool) -> Void)? = nil) {
+    func exchange(bootstrap: String, onExchangeVerified: (() -> Void)? = nil, progress: ((NativeVoiceEnrollmentPhase) -> Void)? = nil, done: ((Bool) -> Void)? = nil) {
         dispatchPrecondition(condition: .onQueue(.main))
         guard !busy, generation == nil, coordinatorReady(), let consumer = contextEpoch(),
               Self.identifier(bootstrap) else { done?(false); return }
         self.onExchangeVerified = onExchangeVerified
+        self.progress = progress
+        progress?(.session)
         completion = done
         let attempt = epoch
         busy = true
@@ -169,6 +179,7 @@ final class NativeVoiceEnrollment {
                     self.finishEnrollment(false)
                     return
                 }
+                self.progress?(.exchange)
                 self.sendExchange(installationId: installationId, bootstrap: bootstrap,
                                   permit: reply.permit, proof: proof, owner: consumer, attempt: attempt)
             }
@@ -215,6 +226,7 @@ final class NativeVoiceEnrollment {
                 let deadline = DispatchWorkItem { [weak self] in self?.invalidate() }
                 self.expires = deadline
                 DispatchQueue.main.asyncAfter(deadline: .now() + result.expiresAt.timeIntervalSinceNow, execute: deadline)
+                self.progress?(.push)
                 let verified = self.onExchangeVerified
                 self.onExchangeVerified = nil
                 verified?()
@@ -300,6 +312,7 @@ final class NativeVoiceEnrollment {
               acknowledgedToken != token || registrationExpiry.map({ $0 <= Date() }) != false else { return }
         let attempt = epoch
         busy = true
+        progress?(.register)
         edge.challenge(installationId: key.installationId, generation: generation) { [weak self] response in
             DispatchQueue.main.async {
                 guard let self, self.epoch == attempt else { return }
@@ -342,6 +355,7 @@ final class NativeVoiceEnrollment {
         enrollmentTimeout?.cancel()
         enrollmentTimeout = nil
         onExchangeVerified = nil
+        progress = nil
         let notify = completion
         completion = nil
         notify?(verified)

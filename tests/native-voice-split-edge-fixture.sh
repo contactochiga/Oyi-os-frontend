@@ -3,7 +3,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-echo 'import Foundation' > "$tmp/main.swift"
+printf 'import Foundation\nimport os.log\n' > "$tmp/main.swift"
 sed -n '/^struct NativeVoiceEnrollmentGeneration/,/^\/\/\/ Private flight/{ /^\/\/\/ Private flight/d; p; }' "$root/ios/App/App/NativeVoiceEnrollment.swift" >> "$tmp/main.swift"
 sed -n '/^final class NativeVoiceSplitEdge/,/^\/\/\/ The native caller/{ /^\/\/\/ The native caller/d; p; }' "$root/ios/App/App/NativeVoiceSplitEnrollment.swift" >> "$tmp/main.swift"
 cat >> "$tmp/main.swift" <<'SWIFT'
