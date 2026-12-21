@@ -92,3 +92,7 @@ call-bound source; do not include private numbers or trust arbitrary push
 text. The currently allowed cold-start route is Facility to the enrolled
 Consumer, not the reverse. The responding app and the originating app
 need separate native lifecycle paths; web calling remains in-app only.
+
+### Verified caller display on an already admitted native incoming call
+
+After the native recipient binds the exact live call seat, an optional server-authenticated `callerIdentity.displayName` in its bound response updates the original CallKit UUID. The app does not publish a second call: neither APNs nor WebView supplied names are accepted. Revoked, missing, malformed or unbound identity stays generic. The optional estate role is not displayed until an authoritative role contract exists. This path does not name unanswered calls; it deliberately waits for the authorized native seat. Whether the updated handle appears as desired in Phone → Recents requires a device test. Outgoing native Recents still needs a single authorized native caller reservation and native caller media, as described in the acceptance gate; no synthetic history is created by this change.

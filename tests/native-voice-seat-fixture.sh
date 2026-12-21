@@ -36,6 +36,7 @@ cat >> "$tmp/main.swift" <<'SWIFT'
 
 final class Seat: NativeVoiceSeatChannel {
     let scope: NativeVoiceSeatScope
+    var authenticatedCallerIdentity: NativeVoiceCallerIdentity? = .init(["displayName":"  Ana  Example  "])
     var onReceive: ((NativeVoiceSeatScope, NativeVoiceSeatInbound) -> Void)?
     var onAck: ((Bool) -> Void)?
     var reportedMedia: [Bool] = []
@@ -59,6 +60,14 @@ let foreign = NativeVoiceSeatScope(callId: invite.id, threadId: UUID(), homeId: 
 let router = Router()
 let flow = NativeClaimedVoiceTransport(router: router)
 var answers: [Bool] = []
+var identities: [String] = []
+flow.callerIdentityChanged = { id, value in
+    assert(id == invite.id)
+    identities.append(value.displayName)
+}
+assert(NativeVoiceCallerIdentity(["displayName":"A\u{202E}B"]) == nil)
+assert(NativeVoiceCallerIdentity(["displayName":String(repeating:"X", count:81)]) == nil)
+assert(NativeVoiceCallerIdentity(["estateRoleLabel":"Manager"]) == nil)
 var ended: [UUID] = []
 var hangups: [Bool] = []
 flow.remoteEnd = { ended.append($0); hangups.append($1) }
@@ -67,6 +76,7 @@ let accepted = NativeVoiceSeatInbound.accepted([relay], expiresAt: Date().adding
 flow.prepareAnswer(invite: invite) { answers.append($0) }
 router.onClaim?(seat)
 DispatchQueue.main.async {
+    assert(identities == ["Ana Example"])
     seat.onReceive?(foreign, accepted)
     assert(NativeRelayVoiceMedia.calls.isEmpty)
     seat.onReceive?(seat.scope, accepted)
@@ -89,6 +99,7 @@ DispatchQueue.main.async {
         flow.prepareAnswer(invite: reattempt) { answers.append($0) }
         router.onClaim?(wrong)
         DispatchQueue.main.async {
+            assert(identities == ["Ana Example"])
             assert(answers == [true, false] && wrong.peerOnClose == [false])
             print("Native voice coordinator synthetic seat fixture passed")
             exit(0)
