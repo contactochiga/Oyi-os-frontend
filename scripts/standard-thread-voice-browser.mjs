@@ -17,7 +17,7 @@ const server = http.createServer((req,res) => {
 });
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch({args:["--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream"]});
+const browser = await chromium.launch({executablePath:process.env.CHROME_BINARY,args:["--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream"]});
 const namespace = "thread-voice:v1:";
 const U = n => `11110000-2000-4000-8000-${n.toString().padStart(12,"0")}`;
 const estate = {id:U(1),name:"Fixture Estate"};
@@ -150,9 +150,12 @@ try {
     const icon = await control.evaluate(button => {
       const icon = button.firstElementChild;
       const rect = icon.getBoundingClientRect();
-      return {diameter:rect.width,square:Math.abs(rect.width-rect.height)<1,round:getComputedStyle(icon).borderRadius==="50%"};
+      const bounds = button.getBoundingClientRect();
+      return {diameter:rect.width,square:Math.abs(rect.width-rect.height)<1,round:getComputedStyle(icon).borderRadius==="50%",
+        minTarget:Math.min(bounds.width,bounds.height),surface:getComputedStyle(icon).backgroundImage};
     });
-    assert.ok(icon.diameter >= 44 && icon.square && icon.round,"active-call control must have a circular touch target");
+    assert.ok(icon.minTarget >= 44 && icon.diameter >= 44 && icon.square && icon.round,"active-call control must have a circular touch target");
+    assert.match(icon.surface, /linear-gradient/, "the active controls should retain their layered finish");
   }
   await mute.click();
   assert.equal(await mute.getAttribute("aria-pressed"),"true");
