@@ -20,3 +20,17 @@ export function consumerNotificationDestination(item: AppNotification): string |
   const [path,param] = routes[target.target_type];
   return path + "?" + param + "=" + encodeURIComponent(id);
 }
+
+
+const scopedUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export function consumerMissedVoiceDestination(item: AppNotification, scope: {userId?: string | null; estateId?: string | null; homeId?: string | null}): string | null {
+  const payload = item.payload;
+  const thread = payload?.thread_id;
+  const id = payload?.message_id;
+  if (!scope.userId || !scope.estateId || !scope.homeId || item.user_id !== scope.userId ||
+    typeof thread !== "string" || !scopedUuid.test(thread) || typeof id !== "string" || !scopedUuid.test(id) ||
+    item.notification_key !== `thread-voice:v1:${id}` || payload?.kind !== "chat.dm" ||
+    payload.estate_id !== scope.estateId || payload.home_id !== scope.homeId ||
+    item.routing?.target?.target_type !== "message" || item.routing.target.target_id !== thread) return null;
+  return consumerNotificationDestination(item);
+}

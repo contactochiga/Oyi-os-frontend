@@ -14,7 +14,7 @@ import styles from "./InternalCallPilotBridge.module.css";
 
 type Props = {
   actorId: string; estateId: string; homeId: string; threadId: string; sessionToken: string;
-  header: HTMLElement; inline: HTMLElement; onHistory: () => void;
+  header: HTMLElement; inline: HTMLElement; callbackTarget?: HTMLElement | null; onHistory: () => void;
 };
 type View = { ready: boolean; call: CallView | null; failureThreadId?: string };
 const READY_EMPTY: View = { ready:false, call:null };
@@ -33,7 +33,7 @@ export default function StandardThreadVoiceControls(props: Props) {
   return <AuthorizedStandardVoice key={`${props.actorId}:${props.estateId}:${props.homeId}:${props.threadId}`} {...props}/>;
 }
 
-function AuthorizedStandardVoice({ actorId, estateId, homeId, threadId, sessionToken, header, inline, onHistory }: Props) {
+function AuthorizedStandardVoice({ actorId, estateId, homeId, threadId, sessionToken, header, inline, callbackTarget, onHistory }: Props) {
   const [view, setView] = useState<View>(READY_EMPTY);
   const [peer, setPeer] = useState<CallPeer | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -320,6 +320,9 @@ function AuthorizedStandardVoice({ actorId, estateId, homeId, threadId, sessionT
     {mayDisplay ? createPortal(<button type="button" title="Voice call" aria-label={`Voice call ${name}`}
       className="ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full text-[color:var(--ois-ink-720)] hover:bg-[var(--ois-wash-60)] disabled:opacity-40"
       disabled={!view.ready || !!call || permissionPending} onClick={() => void askMicrophone("start")}><Phone size={21} aria-hidden="true"/></button>,header) : null}
+    {mayDisplay && callbackTarget?.dataset.voiceThread === threadId && view.ready && !call ? createPortal(
+      <button type="button" className="min-h-11 px-1 text-xs font-semibold underline" disabled={permissionPending}
+        onClick={() => void askMicrophone("start")}>Return call</button>,callbackTarget) : null}
     {((status && !expanded) || (activeSession && localNotice && !call)) ? createPortal(
       <div className={`flex ${call?.direction === "incoming" ? "justify-start" : "justify-end"}`}>
         <div role="status" className="my-2 inline-flex items-center gap-2.5 rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-3 py-1.5">

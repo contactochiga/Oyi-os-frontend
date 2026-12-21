@@ -36,9 +36,10 @@ async function fixture(home,thread,peer) {
   const currentThread = {id:thread,estate_id:estate.id,home_id:home,kind:"direct",peer:{id:peer,full_name:"Fixture Facility Operator",avatar_url:portrait}};
   const unrelated = {id:other,estate_id:estate.id,home_id:home,kind:"direct",peer:{id:otherPeer,full_name:"Plain Conversation"}};
   const callRecord = {id:out,thread_id:thread,sender_id:null,body:"Voice call answered",message_type:"system_call",created_at:new Date().toISOString(),metadata:{call:{kind:"voice",callerId:resident,mode:"standard",outcome:"accepted",durationSeconds:65}}};
-  const missedRecord = {id:missedId,thread_id:thread,sender_id:null,body:"Missed voice call",message_type:"system_call",created_at:expires(0),metadata:{call:{kind:"voice",callerId:peer,outcome:"missed"}}};
+  const missedRecord = {id:missedId,thread_id:thread,sender_id:null,body:"Missed voice call",message_type:"system_call",created_at:expires(0),metadata:{call:{kind:"voice",mode:"standard",callerId:peer,outcome:"missed"}}};
   const canonicalNotice = {id:noticeId,user_id:resident,estate_id:estate.id,home_id:home,type:"message",title:"Missed voice call",
     message:"Open the conversation to see the call.",status:"unread",created_at:missedRecord.created_at,
+    notification_key:namespace+missedId,payload:{kind:"chat.dm",thread_id:thread,message_id:missedId,estate_id:estate.id,home_id:home},
     routing:{source_type:"message",source_id:thread,destination:"page",target:{target_type:"message",target_id:thread,open_as:"page"}}};
   await context.addInitScript(({user,token}) => {
     localStorage.setItem("oyi_consumer_token_ls",token);
@@ -187,6 +188,7 @@ try {
   await page.getByLabel("Outgoing voice call history",{exact:true}).waitFor();
   await page.getByLabel("Call duration 1:05",{exact:true}).waitFor();
   assert.equal(await page.getByLabel("Outgoing voice call history",{exact:true}).count(),1);
+  assert.equal(await page.getByRole("button",{name:"Return call",exact:true}).count(),0);
   run.send("incoming",{...run.payload,homeId:homeB,callId:inc,callerId:peerA,expiresAt:expires(30000)});
   run.send("incoming",{...run.payload,callId:inc,callerId:peerB,expiresAt:expires(30000)});
   assert.equal(await panel.count(),0);
@@ -240,13 +242,19 @@ try {
     if (!request.url().includes(`/messages/thread/${threadA}/read`) || request.method() !== "POST") return false;
     return request.postDataJSON()?.through_message_id === miss.missedId;
   });
-  await miss.page.getByRole("button",{name:"Open related item"}).click();
+  await miss.page.getByRole("button",{name:"Open conversation to call back"}).click();
   await miss.page.waitForURL(`**/messages?threadId=${threadA}`);
   await miss.page.getByLabel("Incoming voice call history",{exact:true}).waitFor();
   await cursorPosted;
   assert.ok(miss.cursors.some(x=>x.through_message_id===miss.missedId),"read must bind exact displayed missed record");
   assert.equal(miss.notificationAcks.length,0,"thread cursor and notification receipt remain independent");
   await miss.page.getByLabel("1 unread messages",{exact:true}).first().waitFor({state:"detached"});
+  const returnCall = miss.page.getByRole("button",{name:"Return call",exact:true});
+  await returnCall.waitFor();
+  assert.equal(miss.commands.filter(x=>x.name===namespace+"start").length,0,"notification navigation may not dial");
+  await returnCall.click();
+  assert.deepEqual((await miss.waitCommand("start")).body,{threadId:threadA});
+  assert.equal(miss.commands.filter(x=>x.name===namespace+"start").length,1);
   await miss.context.close();
   console.log("PASS standard Consumer browser: mobile authorized portrait, both signaling roles, consent vs media, mute/decline/end, canonical two-home scope, wrong-home rejection, thread unbind, revocation, no phantom history.");
   }
