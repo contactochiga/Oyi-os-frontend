@@ -17,6 +17,19 @@
 .fullScreen::backdrop { background: #0c1629; }
 .top, .person, .controls { width: min(100%, 29rem); margin-inline: auto; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: #bdcde9; font-size: .86rem; }
+.standardTop { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: .35rem; text-align: center; }
+.minimizeIcon { display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 50%; color: #e6f0ff; }
+.minimizeIcon > span {
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 50%;
+  background: #e7f0ff18;
+  border: 1px solid #c9dcff36;
+}
+.minimizeIcon:hover > span { background: #e7f0ff2b; }
+.minimizeIcon:focus-visible { outline: 2px solid #b9d8ff; outline-offset: 2px; }
 .minimize, .secondary, .end, .answer, .reopen {
   display: inline-flex;
   align-items: center;
