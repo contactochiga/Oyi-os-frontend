@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, Activity, Check, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { consumerNotificationDestination } from "@/lib/consumerNotificationDestination";
+import { consumerMissedVoiceDestination, consumerNotificationDestination } from "@/lib/consumerNotificationDestination";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
@@ -97,7 +97,7 @@ function NotificationCenter() {
         {context.ready && items.filter(visible).map(item=><article key={item.id} className="flex items-start gap-3 rounded-[20px] border border-[var(--ois-line-70)] bg-[var(--ois-wash-25)] p-4">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-sky-300/15 bg-sky-400/10 text-sky-200"><Bell size={16}/></span>
           <div className="min-w-0 flex-1"><div className="text-sm font-semibold text-[color:var(--ois-foreground)]">{item.title}</div><p className="mt-1 whitespace-pre-wrap break-words text-xs text-[color:var(--ois-ink-600)]">{item.message}</p><p className="mt-2 text-[11px] text-[color:var(--ois-ink-400)]">{new Date(item.created_at).toLocaleString()}</p></div>
-          {consumerNotificationDestination(item) ? <button type="button" aria-label="Open related item" onClick={()=>{const href=consumerNotificationDestination(item);if(context.ready&&href)router.push(href);}} className="rounded-full p-2 text-[color:var(--ois-ink-600)]"><ChevronRight size={16}/></button> : null}
+          {consumerNotificationDestination(item) ? <button type="button" aria-label={consumerMissedVoiceDestination(item, scope) ? "Open conversation to call back" : "Open related item"} onClick={()=>{const href=consumerNotificationDestination(item);if(context.ready&&!context.switching&&href)router.push(href);}} className="rounded-full p-2 text-[color:var(--ois-ink-600)]"><ChevronRight size={16}/></button> : null}
           {isUnreadNotification(item) ? <button type="button" disabled={pending!==null} aria-label="Mark as read" onClick={()=>void read(item)} className="rounded-full p-2 text-sky-200 disabled:opacity-40"><Check size={16}/></button> : null}
         </article>)}
       </>}

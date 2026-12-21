@@ -65,7 +65,7 @@ const callOutcomes: Record<string, string> = {
   accepted: "Answered",
   interrupted: "Interrupted",
 };
-function CallHistoryEntry({ message, thread, actorId }: { message: ChatMessage; thread: InboxThread | null; actorId: string }) {
+function CallHistoryEntry({ message, thread, actorId, callbackRef }: { message: ChatMessage; thread: InboxThread | null; actorId: string; callbackRef?: (el: HTMLDivElement | null) => void }) {
   const call = message.metadata?.call;
   const outcome = call?.outcome;
   const known = typeof outcome === "string" && Object.hasOwn(callOutcomes, outcome);
@@ -99,6 +99,7 @@ function CallHistoryEntry({ message, thread, actorId }: { message: ChatMessage; 
           {duration !== null ? <span aria-label={`Call duration ${duration}`}>{duration}</span> : null}
           {clock ? <time dateTime={message.created_at || undefined}>{clock}</time> : null}
         </p>
+        {callbackRef ? <div ref={callbackRef} data-voice-thread={thread?.id}/> : null}
       </div>
     </div>
   </div>;
@@ -152,6 +153,7 @@ function MessagesWorkspace() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const chatFrameRef = useRef<HTMLDivElement | null>(null);
   const [chatViewportHeight, setChatViewportHeight] = useState<number | null>(null);
+  const [voiceCallback, setVoiceCallback] = useState<HTMLDivElement | null>(null);
   const [voiceHeader, setVoiceHeader] = useState<HTMLElement | null>(null);
   const [voiceInline, setVoiceInline] = useState<HTMLElement | null>(null);
   const latestAwareness = useRuntimeIntelligenceStore((state) => state.latestAwareness);
@@ -739,11 +741,18 @@ function MessagesWorkspace() {
             {messages.length === 0 ? (
               <div className="py-8 text-center text-xs text-[color:var(--ois-ink-450)]">No messages yet.</div>
             ) : (
-              messages.map((m) => {
+              messages.map((m, index) => {
                 // Only a system-authored record delivered by the Messages API
                 // can appear as history; live call events are never persisted here.
                 if (m.message_type === "system_call" && m.sender_id === null && (m.metadata?.call?.kind === "voice" || m.metadata?.call?.kind == null)) {
-                  return <CallHistoryEntry key={m.id} message={m} thread={activeThread} actorId={myId}/>;
+                  const eligibleMissed = (row: ChatMessage) => !row.is_hidden && row.thread_id === activeThread?.id &&
+                    row.message_type === "system_call" && row.sender_id === null &&
+                    row.metadata?.call?.mode === "standard" && row.metadata.call.kind === "voice" &&
+                    row.metadata.call.outcome === "missed" && Boolean(activeThread?.peer?.id) &&
+                    row.metadata.call.callerId === activeThread?.peer?.id && row.metadata.call.callerId !== myId;
+                  const callbackRef = activeThread?.kind === "direct" && eligibleMissed(m) &&
+                    !messages.slice(index+1).some(eligibleMissed) ? setVoiceCallback : undefined;
+                  return <CallHistoryEntry key={m.id} message={m} thread={activeThread} actorId={myId} callbackRef={callbackRef}/>;
                 }
                 const mine = String(m.sender_id || "") === myId;
                 const media = pickMessageMedia(m);
@@ -795,7 +804,7 @@ function MessagesWorkspace() {
           {composerDock}
           {process.env.NEXT_PUBLIC_OYI_STANDARD_THREAD_VOICE === "true" && !currentCallTarget && contextReady && !activeContext.switching &&
             callThread?.id === activeThread?.id && callThread?.kind === "direct" && localCallScope && token && voiceHeader && voiceInline
-            ? <StandardThreadVoiceControls {...localCallScope} sessionToken={token} threadId={callThread.id} header={voiceHeader} inline={voiceInline}
+            ? <StandardThreadVoiceControls {...localCallScope} sessionToken={token} threadId={callThread.id} header={voiceHeader} inline={voiceInline} callbackTarget={voiceCallback}
               onHistory={() => { if (activeThread) void loadThreadMessages(activeThread); }}/>
             : null}
         </div>

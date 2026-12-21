@@ -16,6 +16,7 @@ export type NotificationRouting = {
 export type AppNotification = {
   id: string;
   user_id: string;
+  notification_key?: string | null;
   title: string;
   message: string;
   type: string; // invite | device | wallet | maintenance | security | ...
