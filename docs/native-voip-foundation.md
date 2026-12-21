@@ -92,3 +92,15 @@ call-bound source; do not include private numbers or trust arbitrary push
 text. The currently allowed cold-start route is Facility to the enrolled
 Consumer, not the reverse. The responding app and the originating app
 need separate native lifecycle paths; web calling remains in-app only.
+
+### Outgoing system Phone Recents acceptance gate
+
+Build 90 bundles the standard foreground Messages caller and recipient, but that path uses the WKWebView socket and WebRTC, with no `CXStartCallAction`. Enabling `includesCallsInRecents` on the private native provider covers only calls actually handled by that provider, not foreground calls placed or accepted solely in Messages. The current native signaling/relay implementation handles the answering seat only. Adding a standalone CallKit transaction alongside the existing web dial would create unverified or duplicate call records and race for iOS audio activation. Keep outgoing system integration disabled until the caller seat can replace (not accompany) the web dial.
+
+Implementation requirements for the guarded caller seat:
+1. One explicit handset tap and one scoped native backend reservation. The server authorizes the actual current actor, counterpart, estate, home and canonical thread. Reservation generates one call UUID but does not ring; only a one-use, authorized start can ring that UUID. No JS-only UUID, status or promise result may manufacture Phone history.
+2. Submit one `CXStartCallAction` using the server UUID. In its provider callback validate the same still-live reservation, perform the one-use start, report `startedConnectingAt` once, and fulfill the action only if the native operation started. Fail and tear down on rejection, duplicate, timeout or revocation. Do not also call standard web start or retry automatically.
+3. Native caller media must create the audio-only WebRTC offer and apply the callee answer under the same seat and short-lived relay policy. CallKit session activation gates microphone and audio. Only report `connectedAt` after actual media can communicate both ways; signaling accept alone means connecting. Preserve one end action, normal terminal reason, and server-authored history using that call UUID.
+4. Verify on approved physical devices: each direction audibly works, each real call appears exactly once in Phone → Recents and the authorized Messages thread, and cancellation before a reservation, stale scope, duplicate tap, failed signaling, denied mic/right and revoked session do not create fabricated completed entries. Test locked incoming separately. A Facility browser cannot write a Facility operator's iPhone Recents; that requires a signed native Facility app with its own equivalent CallKit lifecycle and entitlements.
+
+Apple references: [CXStartCallAction](https://developer.apple.com/documentation/callkit/cxstartcallaction), [Report outgoing call connected](https://developer.apple.com/documentation/callkit/cxprovider/reportoutgoingcall(with:connectedat:)), [includesCallsInRecents](https://developer.apple.com/documentation/callkit/cxproviderconfiguration/includescallsinrecents).
