@@ -251,8 +251,25 @@ enum NativeVoiceSeatInbound {
     case candidate(String, String?, Int32)
     case ended(remoteHangup: Bool)
 }
+/// Only constructed from the authenticated native seat's validated bound
+/// frame, never from APNs metadata, WebView, contact book, or JWT role claims.
+struct NativeVoiceCallerIdentity: Equatable {
+    let displayName: String
+
+    init?(_ value: Any?) {
+        guard let row = value as? [String: Any], let raw = row["displayName"] as? String,
+              raw.utf8.count <= 320,
+              !raw.unicodeScalars.contains(where: {
+                  [.format, .control, .lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory)
+              }) else { return nil }
+        let name = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !name.isEmpty, name.count <= 80 else { return nil }
+        displayName = name
+    }
+}
 protocol NativeVoiceSeatChannel: AnyObject {
     var scope: NativeVoiceSeatScope { get }
+    var authenticatedCallerIdentity: NativeVoiceCallerIdentity? { get }
     // These callbacks preserve ordered server delivery on main. The implementation
     // subscribes before sending accept and fails/ends on an authenticated disconnect.
     func receive(_ receiver: @escaping (NativeVoiceSeatScope, NativeVoiceSeatInbound) -> Void)
@@ -263,9 +280,14 @@ protocol NativeVoiceSeatChannel: AnyObject {
     func close(informPeer: Bool)
 }
 
+extension NativeVoiceSeatChannel {
+    var authenticatedCallerIdentity: NativeVoiceCallerIdentity? { nil }
+}
+
 /// Real CallKit-to-WebRTC orchestration behind a deliberately unconfigured router.
 /// Neither a push nor an accept ack alone can activate audio or report media connected.
 final class NativeClaimedVoiceTransport: NativeVoiceTransport {
+    var callerIdentityChanged: ((UUID, NativeVoiceCallerIdentity) -> Void)?
     var remoteEnd: ((UUID, Bool) -> Void)?
     private let router: NativeVoiceSeatRouter
     private var activeId: UUID?
@@ -306,6 +328,7 @@ final class NativeClaimedVoiceTransport: NativeVoiceTransport {
                     seat?.close(informPeer: false); self.finish(notifyPeer: false); return
                 }
                 self.channel = seat
+                if let identity = seat.authenticatedCallerIdentity { self.callerIdentityChanged?(id, identity) }
                 seat.receive { [weak self, weak seat] scope, event in
                     guard let self, let seat, self.channel === seat, seat.scope == scope else { return }
                     self.receive(event, seat: seat)
@@ -495,6 +518,7 @@ private final class NativeVoiceWireSeat: NativeVoiceSeatChannel {
     private var pending: [String: (Bool) -> Void] = [:]
     private var bindRequestId: String?
     private var boundScope: NativeVoiceSeatScope?
+    private(set) var authenticatedCallerIdentity: NativeVoiceCallerIdentity?
     private var closed = false
     var scope: NativeVoiceSeatScope { boundScope! } // exposed only after a validated bound frame
 
@@ -550,6 +574,7 @@ private final class NativeVoiceWireSeat: NativeVoiceSeatChannel {
                   expiry > Date(), expiry <= grant.expiry else { return false }
             self.grant = nil
             boundScope = scope
+            authenticatedCallerIdentity = NativeVoiceCallerIdentity(frame["callerIdentity"])
             expire(expiry)
             let completion = binding
             binding = nil

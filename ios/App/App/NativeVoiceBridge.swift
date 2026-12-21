@@ -47,6 +47,13 @@ final class NativeVoiceBridge: NSObject, PKPushRegistryDelegate, CXProviderDeleg
         (transport as? NativeClaimedVoiceTransport)?.remoteEnd = { [weak self] id, remoteHangup in
             self?.remoteEnded(id: id, reason: remoteHangup ? .remoteEnded : .failed)
         }
+        (transport as? NativeClaimedVoiceTransport)?.callerIdentityChanged = { [weak self] id, identity in
+            guard let self, self.active == id else { return }
+            let update = CXCallUpdate()
+            update.remoteHandle = CXHandle(type: .generic, value: identity.displayName)
+            update.localizedCallerName = identity.displayName
+            self.provider.reportCall(with: id, updated: update)
+        }
         provider.setDelegate(self, queue: .main)
         let registry = PKPushRegistry(queue: .main)
         self.registry = registry
