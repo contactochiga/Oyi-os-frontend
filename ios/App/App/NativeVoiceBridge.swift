@@ -200,3 +200,151 @@ final class NativeVoiceBridge: NSObject, PKPushRegistryDelegate, CXProviderDeleg
         transport.deactivateAudio()
     }
 }
+
+// MARK: - Unmounted outgoing caller seat
+
+/// A real native backend adapter must return a scoped reservation before this
+/// can be invoked. No browser call or untrusted identifier can start this seat.
+/// CallKit provider integration is deliberately not mounted in this draft.
+struct NativeOutgoingReservation {
+    let callId: UUID
+    let expiresAt: Date
+}
+
+final class NativeOutgoingLifecycle {
+    enum State: Equatable { case reserved, starting, connecting, connected }
+    private(set) var state: State?
+    private(set) var reservation: NativeOutgoingReservation?
+    private let now: () -> Date
+    init(now: @escaping () -> Date = Date.init) { self.now = now }
+
+    func reserve(_ value: NativeOutgoingReservation) -> Bool {
+        guard reservation == nil, value.expiresAt > now(),
+              value.expiresAt.timeIntervalSince(now()) <= 30 else { return false }
+        reservation = value
+        state = .reserved
+        return true
+    }
+
+    func begin(_ id: UUID) -> Bool {
+        guard let reservation, reservation.callId == id, reservation.expiresAt > now(),
+              state == .reserved else { return false }
+        state = .starting
+        return true
+    }
+
+    func started(_ id: UUID) -> Bool {
+        guard reservation?.callId == id, state == .starting else { return false }
+        state = .connecting
+        return true
+    }
+
+    func mediaReady(_ id: UUID) -> Bool {
+        guard reservation?.callId == id, state == .connecting else { return false }
+        state = .connected
+        return true
+    }
+
+    func finish(_ id: UUID) -> Bool {
+        guard reservation?.callId == id else { return false }
+        reservation = nil
+        state = nil
+        return true
+    }
+}
+
+/// Works with the same CXProvider that will own the actual native caller audio
+/// session. The future authorized coordinator is the only conformer/invoker.
+protocol NativeOutgoingSeatBackend: AnyObject {
+    func startReservedCall(_ id: UUID, completion: @escaping (Bool) -> Void)
+    func cancelReservedOrActiveCall(_ id: UUID)
+}
+
+final class NativeOutgoingCallKitFacade {
+    private let provider: CXProvider
+    private let controller: CXCallController
+    private let backend: NativeOutgoingSeatBackend
+    private let state = NativeOutgoingLifecycle()
+    private var startAction: CXStartCallAction?
+    private var timeout: DispatchWorkItem?
+
+    init(provider: CXProvider, controller: CXCallController = CXCallController(), backend: NativeOutgoingSeatBackend) {
+        self.provider = provider
+        self.controller = controller
+        self.backend = backend
+    }
+
+    /// Called only with an authenticated server reservation for this actual dial.
+    func request(_ value: NativeOutgoingReservation) -> Bool {
+        dispatchPrecondition(condition: .onQueue(.main))
+        guard state.reserve(value) else { return false }
+        let id = value.callId
+        let action = CXStartCallAction(call: id, handle: CXHandle(type: .generic, value: "Oyi voice call"))
+        action.isVideo = false
+        let deadline = DispatchWorkItem { [weak self] in self?.abort(id, report: true) }
+        timeout = deadline
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, value.expiresAt.timeIntervalSinceNow), execute: deadline)
+        controller.request(CXTransaction(action: action)) { [weak self] error in
+            if error != nil { DispatchQueue.main.async { self?.abort(id, report: false) } }
+        }
+        return true
+    }
+
+    /// Route the same CXProvider's actual start callback here; never synthesize.
+    func perform(_ action: CXStartCallAction) {
+        dispatchPrecondition(condition: .onQueue(.main))
+        let id = action.callUUID
+        guard state.begin(id) else { action.fail(); return }
+        startAction = action
+        backend.startReservedCall(id) { [weak self, weak action] accepted in
+            DispatchQueue.main.async {
+                guard let self, let action, self.startAction === action, self.state.reservation?.callId == id else { return }
+                guard accepted, self.state.started(id) else {
+                    self.abort(id, report: true)
+                    return
+                }
+                self.startAction = nil
+                self.timeout?.cancel()
+                let mediaDeadline = DispatchWorkItem { [weak self] in self?.abort(id, report: true) }
+                self.timeout = mediaDeadline
+                DispatchQueue.main.asyncAfter(deadline: .now() + 25, execute: mediaDeadline)
+                self.provider.reportOutgoingCall(with: id, startedConnectingAt: Date())
+                action.fulfill()
+            }
+        }
+    }
+
+    /// Actual native ICE/DTLS, CallKit audio activation, and ready media only.
+    /// Server consent and WebView events cannot call this in the unmounted draft.
+    func actualMediaReady(_ id: UUID) {
+        dispatchPrecondition(condition: .onQueue(.main))
+        guard state.mediaReady(id) else { return }
+        timeout?.cancel()
+        timeout = nil
+        provider.reportOutgoingCall(with: id, connectedAt: Date())
+    }
+
+    func perform(_ action: CXEndCallAction) {
+        dispatchPrecondition(condition: .onQueue(.main))
+        guard state.reservation?.callId == action.callUUID else { action.fail(); return }
+        abort(action.callUUID, report: false)
+        action.fulfill()
+    }
+
+    func providerReset() {
+        dispatchPrecondition(condition: .onQueue(.main))
+        if let id = state.reservation?.callId { abort(id, report: false) }
+    }
+
+    private func abort(_ id: UUID, report: Bool) {
+        guard let previous = state.state, state.finish(id) else { return }
+        timeout?.cancel()
+        timeout = nil
+        startAction?.fail()
+        startAction = nil
+        backend.cancelReservedOrActiveCall(id)
+        if report, previous != .reserved {
+            provider.reportCall(with: id, endedAt: Date(), reason: .failed)
+        }
+    }
+}
