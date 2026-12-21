@@ -111,8 +111,19 @@ final class NativeRelayVoiceMedia: NSObject, RTCPeerConnectionDelegate {
     func activate(_ session: AVAudioSession) {
         dispatchPrecondition(condition: .onQueue(.main))
         guard peer != nil, activation == nil else { return }
-        activation = session
         let audio = RTCAudioSession.sharedInstance()
+        // Configure only inside CallKit's activation callback, not at push,
+        // ring or WebView answer. CallKit owns setActive; do not call it here.
+        audio.lockForConfiguration()
+        do {
+            try audio.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
+        } catch {
+            audio.unlockForConfiguration()
+            fail()
+            return
+        }
+        audio.unlockForConfiguration()
+        activation = session
         audio.audioSessionDidActivate(session)
         audio.isAudioEnabled = true
         publishConnectedIfReady()
