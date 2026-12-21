@@ -134,9 +134,9 @@ final class NativeVoiceBundledPermitSource: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "oyiPrivateVoiceInvalidate", message.frameInfo.isMainFrame,
-              message.frameInfo.securityOrigin.protocol == "https",
-              message.frameInfo.securityOrigin.host == "localhost",
-              [0, 443].contains(message.frameInfo.securityOrigin.port),
+              Self.isBundledOrigin(scheme: message.frameInfo.securityOrigin.protocol,
+                                   host: message.frameInfo.securityOrigin.host,
+                                   port: message.frameInfo.securityOrigin.port),
               message.body is NSNull else { return }
         invalidate()
     }
@@ -159,8 +159,13 @@ final class NativeVoiceBundledPermitSource: NSObject, WKScriptMessageHandler {
 
     private static func isBundled(_ url: URL?) -> Bool {
         guard let url else { return false }
-        return url.scheme == "https" && url.host == "localhost" && (url.port == nil || url.port == 443) &&
+        return isBundledOrigin(scheme: url.scheme, host: url.host, port: url.port ?? 0) &&
             url.user == nil && url.password == nil
+    }
+
+    private static func isBundledOrigin(scheme: String?, host: String?, port: Int) -> Bool {
+        guard host == "localhost" else { return false }
+        return (scheme == "capacitor" && port == 0) || (scheme == "https" && [0, 443].contains(port))
     }
 }
 #endif

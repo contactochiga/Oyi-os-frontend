@@ -7,6 +7,14 @@ type PrivateVoiceWindow = Window & {
 const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const permitPattern = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
 
+// Compare URL components: custom scheme Location.origin can serialize as
+// "null". The exact bundled origin remains capacitor://localhost, not "null".
+export function isBundledPrivateVoiceLocation(location: Pick<Location, "protocol" | "hostname" | "port">) {
+  return location.hostname === "localhost" &&
+    ((location.protocol === "capacitor:" && location.port === "") ||
+     (location.protocol === "https:" && (location.port === "" || location.port === "443")));
+}
+
 export function bindPrivateVoicePermit(currentBearer: () => string | null) {
   if (typeof window === "undefined" || process.env.NEXT_PUBLIC_OYI_NATIVE_VOICE_SANDBOX !== "true") return;
   const app = window as PrivateVoiceWindow;
@@ -16,7 +24,7 @@ export function bindPrivateVoicePermit(currentBearer: () => string | null) {
     endpoint = new URL(privateOrigin);
     if (endpoint.protocol !== "https:" || endpoint.origin !== privateOrigin || endpoint.hostname !== "oyi-os.onrender.com") return;
   } catch { return; }
-  if (app.location.origin !== "https://localhost" || !app.Capacitor?.isNativePlatform?.() ||
+  if (!isBundledPrivateVoiceLocation(app.location) || !app.Capacitor?.isNativePlatform?.() ||
       app.Capacitor.getPlatform?.() !== "ios") return;
 
   let live = true;
@@ -50,6 +58,6 @@ export function bindPrivateVoicePermit(currentBearer: () => string | null) {
 export function invalidatePrivateNativeVoiceOnSignOut() {
   if (typeof window === "undefined" || process.env.NEXT_PUBLIC_OYI_NATIVE_VOICE_SANDBOX !== "true") return;
   const app = window as PrivateVoiceWindow;
-  if (app.location.origin !== "https://localhost") return;
+  if (!isBundledPrivateVoiceLocation(app.location)) return;
   try { app.webkit?.messageHandlers?.oyiPrivateVoiceInvalidate?.postMessage(null); } catch {}
 }
