@@ -70,7 +70,26 @@ let voucher = String(repeating: "B", count: 43)
 let secret = String(repeating: "T", count: 43)
 let tokenA = Data(repeating: 0x10, count: 32)
 let tokenB = Data(repeating: 0x20, count: 32)
-let generation = NativeVoiceEnrollmentGeneration(nativeToken: secret, nativeActorAssertion: String(repeating: "a", count: 43), expiresAt: Date().addingTimeInterval(180))
+func makeGrant(issued: Date, lifespan: Int64, id: UUID = key.installationId, responseOffset: Double = 0) -> NativeVoiceEnrollmentGeneration {
+    let ms = Int64(issued.timeIntervalSince1970 * 1000)
+    let payload = try! JSONSerialization.data(withJSONObject: ["iss":"oyi-native-voice-sandbox","aud":"oyi-sandbox-voice-only",
+       "install":id.uuidString.lowercased(),"iatMs":ms,"expMs":ms+lifespan] as [String:Any])
+    let body = payload.base64EncodedString().replacingOccurrences(of:"=",with:"")
+        .replacingOccurrences(of:"+",with:"-").replacingOccurrences(of:"/",with:"_")
+    return .init(nativeToken:secret,nativeActorAssertion:"header." + body + ".signature",
+        expiresAt: Date(timeIntervalSince1970: Double(ms+lifespan)/1000 + responseOffset))
+}
+let requestTime = Date()
+let receiveTime = requestTime.addingTimeInterval(2)
+let delayed = makeGrant(issued: requestTime.addingTimeInterval(1), lifespan: 600_000)
+assert(delayed.expiresAt > requestTime.addingTimeInterval(600))
+assert(NativeVoiceLeaseReceipt.issuedAt(delayed, installation:key.installationId, requestedAt:requestTime,receivedAt:receiveTime) != nil)
+for invalid in [makeGrant(issued:requestTime,lifespan:600_001),makeGrant(issued:receiveTime.addingTimeInterval(6),lifespan:500_000),
+                makeGrant(issued:requestTime.addingTimeInterval(-6),lifespan:500_000),makeGrant(issued:requestTime,lifespan:500_000,id:UUID()),
+                makeGrant(issued:requestTime,lifespan:500_000,responseOffset:1),makeGrant(issued:requestTime,lifespan:1)] {
+    assert(NativeVoiceLeaseReceipt.issuedAt(invalid,installation:key.installationId,requestedAt:requestTime,receivedAt:receiveTime) == nil)
+}
+let generation = makeGrant(issued: Date(), lifespan: 180_000)
 let challenge = NativeVoiceEnrollmentChallenge(challengeId: UUID(), challenge: Data(repeating: 0, count: 32), expiresAt: Date().addingTimeInterval(20))
 let expiry = Date().addingTimeInterval(100)
 

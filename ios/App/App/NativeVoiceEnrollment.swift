@@ -78,6 +78,37 @@ struct NativeVoiceEnrollmentGeneration {
     let expiresAt: Date
 }
 
+/// Local defense-in-depth for the dedicated assertion returned over trusted
+/// HTTPS. This does not verify the server's signature or create authority.
+enum NativeVoiceLeaseReceipt {
+    static func issuedAt(_ grant: NativeVoiceEnrollmentGeneration, installation: UUID,
+                         requestedAt: Date, receivedAt: Date) -> Date? {
+        let assertion = grant.nativeActorAssertion
+        let skew: TimeInterval = 5
+        guard NativeVoiceColdTicket.assertionIsWellFormed(assertion) else { return nil }
+        let parts = assertion.split(separator: ".")
+        guard parts.count == 3, let payload = decode(parts[1]),
+              let obj = (try? JSONSerialization.jsonObject(with: payload)) as? [String: Any],
+              obj["iss"] as? String == "oyi-native-voice-sandbox",
+              obj["aud"] as? String == "oyi-sandbox-voice-only",
+              obj["install"] as? String == installation.uuidString.lowercased(),
+              let issuedMs = obj["iatMs"] as? Int64, let expiryMs = obj["expMs"] as? Int64,
+              issuedMs > 0, expiryMs > issuedMs, expiryMs - issuedMs <= 600_000 else { return nil }
+        let issued = Date(timeIntervalSince1970: Double(issuedMs) / 1000)
+        let expiry = Date(timeIntervalSince1970: Double(expiryMs) / 1000)
+        guard issued >= requestedAt.addingTimeInterval(-skew), issued <= receivedAt.addingTimeInterval(skew),
+              expiry > receivedAt, expiry <= receivedAt.addingTimeInterval(600 + skew),
+              abs(expiry.timeIntervalSince(grant.expiresAt)) < 0.0005 else { return nil }
+        return issued
+    }
+
+    private static func decode(_ value: Substring) -> Data? {
+        let padded = value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/") +
+            String(repeating: "=", count: (4 - value.utf8.count % 4) % 4)
+        return Data(base64Encoded: padded)
+    }
+}
+
 struct NativeVoiceEnrollmentChallenge {
     let challengeId: UUID
     let challenge: Data
@@ -212,15 +243,15 @@ final class NativeVoiceEnrollment {
                 }
                 self.busy = false
                 guard let result, Self.identifier(result.nativeToken),
-                      NativeVoiceColdTicket.assertionIsWellFormed(result.nativeActorAssertion),
-                      result.expiresAt > Date(), result.expiresAt <= requestedAt.addingTimeInterval(600) else {
+                      let issuedAt = NativeVoiceLeaseReceipt.issuedAt(result, installation: installationId,
+                          requestedAt: requestedAt, receivedAt: Date()) else {
                     if let result, Self.identifier(result.nativeToken) {
                         edge?.revoke(installationId: installationId, generation: result)
                     }
                     self.finishEnrollment(false)
                     return
                 }
-                self.exchangeStarted = requestedAt
+                self.exchangeStarted = issuedAt
                 self.owner = consumer
                 self.generation = result
                 let deadline = DispatchWorkItem { [weak self] in self?.invalidate() }
