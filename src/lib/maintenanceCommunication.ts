@@ -3,7 +3,7 @@ type Scope = {request_id:string; estate_id:string; home_id:string};
 export function maintenanceMessageAllowed(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
   const row = value as Record<string, unknown>;
-  return typeof row.can_accept === "boolean" && row.can_message === true && row.can_call === false;
+  return typeof row.can_accept === "boolean" && row.can_message === true && typeof row.can_call === "boolean";
 }
 export function maintenanceThreadHref(value: unknown, scope: Scope): string | null {
   if (!value || typeof value !== "object") return null;

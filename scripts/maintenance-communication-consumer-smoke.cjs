@@ -6,7 +6,8 @@ const {maintenanceMessageAllowed,maintenanceThreadHref,maintenanceThreadMode,mat
 const id=n=>`1a000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 const scope={request_id:id(1),estate_id:id(2),home_id:id(3)}, receipt={...scope,thread_id:id(4)};
 assert(maintenanceMessageAllowed({can_accept:false,can_message:true,can_call:false}));
-for(const invalid of [null,{can_message:true},{can_accept:true,can_message:true,can_call:true},
+assert(maintenanceMessageAllowed({can_accept:true,can_message:true,can_call:true}));
+for(const invalid of [null,{can_message:true},{can_accept:true,can_message:true,can_call:"true"},
   {can_accept:true,can_message:"true",can_call:false}]) assert(!maintenanceMessageAllowed(invalid));
 const target=new URL(maintenanceThreadHref(receipt,scope),"https://consumer.invalid");
 assert.equal(target.pathname,"/messages"); assert.equal(target.searchParams.get("threadId"),id(4));
