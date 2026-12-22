@@ -1,0 +1,4 @@
+import assert from "node:assert/strict"; import fs from "node:fs"; import ts from "typescript"; import vm from "node:vm";
+const exports={}; vm.runInNewContext(ts.transpileModule(fs.readFileSync("src/lib/maintenanceAvatar.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,URL});
+const test=exports.trustedMaintenanceAvatar, origin="https://fixture.example", avatar=origin+"/storage/v1/object/public/profile-avatars/photo.png";
+assert.equal(test(avatar,origin),avatar); assert.equal(test(avatar,undefined),null); assert.equal(test(avatar.replace("fixture","other"),origin),null); assert.equal(test(avatar+"?token=private",origin),null); assert.equal(test(avatar.replace("profile-avatars","other"),origin),null); assert.equal(test(avatar.replace("https:","http:"),origin),null); console.log("Maintenance avatar uses only the configured public origin and bucket.");

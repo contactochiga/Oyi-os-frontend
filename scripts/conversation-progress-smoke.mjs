@@ -5,8 +5,8 @@ import vm from "node:vm";
 const source = fs.readFileSync("src/services/conversationProgress.ts","utf8");
 const compiled = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2021}}).outputText;
 const exports = {};
-vm.runInNewContext(compiled,{exports,TextDecoder});
-const {readConversationStream,canonicalProgressLabel,conversationProgressLabels}=exports;
+vm.runInNewContext(compiled,{exports,TextDecoder,ReadableStream,fetch});
+const {readConversationStream,canonicalProgressLabel,conversationProgressLabels,canStreamConversation}=exports;
 assert.equal(typeof canonicalProgressLabel,"function");
 for(const [stage,label] of Object.entries(conversationProgressLabels)) assert.equal(canonicalProgressLabel(stage),label);
 for(const stage of [null,undefined,"unknown","constructor","__proto__"]) assert.equal(canonicalProgressLabel(stage),"Working on your request…");
@@ -20,8 +20,43 @@ assert.equal(JSON.stringify(seen),JSON.stringify([{stage:"understanding_request"
 await assert.rejects(readConversationStream(stream([line({type:"stage",stage:"executing_action",sequence:1})]),()=>{}),/without a final response/);
 await assert.rejects(readConversationStream(stream([line({type:"error",ok:false})]),()=>{}),/outcome unavailable/);
 await assert.rejects(readConversationStream(stream([line({type:"response",ok:true,response:{message:"x"}}),line({type:"stage",stage:"response_prepared",sequence:1})]),()=>{}),/Unexpected frame/);
+assert.equal(canStreamConversation(undefined), false);
+assert.equal(canStreamConversation({location:{protocol:"capacitor:"}}), false);
+assert.equal(canStreamConversation({location:{protocol:"file:"}}), false);
+assert.equal(canStreamConversation({location:{protocol:"https:"}, Capacitor:{isNativePlatform:()=>true}}), false);
+assert.equal(canStreamConversation({location:{protocol:"https:"}, Capacitor:{isNativePlatform:()=>false}}), true);
+assert.equal(canStreamConversation({location:{protocol:"https:"}}), true);
 const service=fs.readFileSync("src/services/oyiService.ts","utf8");
 assert.ok(service.includes('adapter: "fetch", responseType: "stream"'));
+const moduleSrc = ts.transpileModule(service,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2021,esModuleInterop:true}}).outputText;
+const loadService = (window, post) => {
+  const exports = {};
+  const require = id => id === "./api" ? {post} : id === "./conversationProgress" ?
+    {canStreamConversation,readConversationStream} : {};
+  vm.runInNewContext(moduleSrc,{exports,require,window,Response});
+  return exports.oyiService;
+};
+const body={ok:true,response:{message:"Fixture reply"}};
+for(const window of [
+  {location:{protocol:"capacitor:"}},
+  {location:{protocol:"https:"},Capacitor:{isNativePlatform:()=>true}},
+]) {
+  const requests=[];
+  const service=loadService(window, (...args)=>{requests.push(args);return Promise.resolve({data:body})});
+  const result=await service.chat({message:"What can you help with?"},()=>{});
+  assert.equal(result.message,"Fixture reply");
+  assert.equal(requests.length,1);
+  assert.equal(requests[0][0],"/oyi/runtime/conversation");
+  assert.equal(requests[0].length,2);
+}
+const browserRequests=[];
+const browser=loadService({location:{protocol:"https:"}},(...args)=>{
+  browserRequests.push(args);
+  return Promise.resolve({data:stream([line({type:"stage",stage:"executing_action",sequence:1})]),headers:{"content-type":"application/x-ndjson"}});
+});
+await assert.rejects(browser.chat({message:"Fixture"},()=>{}),/without a final response/);
+assert.equal(browserRequests.length,1);
+assert.equal(browserRequests[0][2].responseType,"stream");
 assert.ok(service.includes("await new Response(res.data).json()"));
 const workspace=fs.readFileSync("src/app/components/OyiConversationWorkspace.tsx","utf8");
 assert.ok(workspace.includes("item.id === pendingId && item.pending"));
