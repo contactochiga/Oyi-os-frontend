@@ -20,3 +20,10 @@ assert(!matchesMaintenanceDestination({kind:"direct",context:job.context},id(1))
 assert(!matchesMaintenanceDestination(job,id(9)));
 assert(matchesMaintenanceDestination(job,id(1)));
 console.log("Scoped maintenance communication read/write and navigation guard fixture passed");
+const page=fs.readFileSync("src/app/maintenance/page.tsx","utf8");
+assert.match(page,/router\.push\(href\)/,"navigate through the packaged Next runtime rather than reload the Capacitor document");
+assert.doesNotMatch(page,/window\.location\.assign\(href\)/);
+assert.match(page,/createPortal\(/);
+assert.match(page,/aria-label="Message about this request"/);
+assert.match(page,/aria-label="Call assigned contact \(unavailable\)"[^>]* disabled /);
+assert.doesNotMatch(page,/Ask Oyi about this request/);
