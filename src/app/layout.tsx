@@ -1,5 +1,6 @@
 import "./globals.css";
 import ReactQueryProvider from "@/services/queryClient";
+import ProductionVoiceContextBridge from "./components/ProductionVoiceContextBridge";
 import { AuthProvider } from "@/hooks/useAuth";
 import CapacitorBoot from "@/app/components/CapacitorBoot";
 import ViewportKeyboardFix from "@/app/components/ViewportKeyboardFix";
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <CapacitorBoot />
         <ReactQueryProvider>
           <AuthProvider>
+            <ProductionVoiceContextBridge />
             <AppearanceBridge />
             <PushNotificationsBridge />
             <NotificationsBridge />

@@ -6,7 +6,7 @@ import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
 import WalletServiceWorkflows from "./WalletServiceWorkflows";
-import { LayoutDashboard, ArrowLeftRight, Receipt, Zap, FileText, ChartNoAxesCombined } from "lucide-react";
+import { LayoutDashboard, ArrowLeftRight, Receipt, Zap, FileText, ChartNoAxesCombined, ChevronRight } from "lucide-react";
 import useAuth from "@/hooks/useAuth";
 import useActiveContext from "@/hooks/useActiveContext";
 import { walletService, type WalletDTO, type WalletReceipt, type WalletLedgerEntry } from "@/services/walletService";
@@ -68,10 +68,13 @@ export default function WalletPage() {
   const [wallet, setWallet] = useState<WalletDTO | null>(null);
   const [loading, setLoading] = useState(false);
   const [funding, setFunding] = useState(false);
+  const [fundError, setFundError] = useState<string|null>(null);
+  const fundingRequest = useRef(false);
   const [err, setErr] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
   const [amount, setAmount] = useState<string>("");
+  useEffect(()=>{setAmount("");setFundError(null);},[activeContext.contextKey]);
   const [servicePayments, setServicePayments] = useState<ServicePayment[]>([]);
   const [selectedPayment, setSelectedPayment] = useState<ServicePayment | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<WalletReceipt | null>(null);
@@ -190,14 +193,17 @@ export default function WalletPage() {
   useEffect(()=>{void loadLedger();},[contextReady,activeContext.contextKey,user?.id]);
 
   async function fund() {
-    setErr(null);
+    if (fundingRequest.current) return;
+    setFundError(null);
     setInfo(null);
 
     const n = safeNum(amount);
-	    if (!email) return setErr("No email found for this account.");
-	    if (!contextReady || !activeContext.home_id) return setErr("Select a home before funding this wallet.");
-    if (!n || n < 100) return setErr("Enter an amount of at least ₦100.");
+	    if (!email) return setFundError("No email found for this account.");
+	    if (!contextReady || !activeContext.home_id) return setFundError("Select a home before funding this wallet.");
+    if (!n || n < 100) return setFundError("Enter an amount of at least ₦100.");
 
+    const key = contextKeyRef.current;
+    fundingRequest.current = true;
     setFunding(true);
     try {
       const callbackUrl =
@@ -213,12 +219,13 @@ export default function WalletPage() {
 	        home_id: activeContext.home_id || null,
 	      });
 
+      if (key !== contextKeyRef.current) return;
       if (res?.error) {
         const text = String(res.error || "");
         if (text.toLowerCase().includes("disabled")) {
-          setErr("Wallet funding is temporarily unavailable.");
+          setFundError("Wallet funding is temporarily unavailable.");
         } else {
-          setErr(text);
+          setFundError(text);
         }
         return;
       }
@@ -229,16 +236,17 @@ export default function WalletPage() {
         res?.data?.data?.authorization_url;
 
       if (!url) {
-        setErr(
-          "Payment initialized but Paystack URL missing (check backend response)."
+        setFundError(
+          "Checkout could not be opened. Check Transactions before retrying."
         );
         return;
       }
 
       window.location.href = String(url);
     } catch (e: any) {
-      setErr(e?.message || "Failed to start funding");
+      if (key === contextKeyRef.current) setFundError(e?.message || "Failed to start funding");
     } finally {
+      fundingRequest.current = false;
       setFunding(false);
     }
   }
@@ -309,9 +317,25 @@ export default function WalletPage() {
           )}
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <button type="button" onClick={()=>setView("bills")} className="rounded-xl border border-[var(--ois-line-100)] p-3 text-left"><span className="block text-xs text-[color:var(--ois-ink-500)]">Estate obligations</span><span className="mt-1 block text-lg">{registry?.estate_fees?.enabled&&registry.estate_fees.outstanding!=null?formatMoney(registry.estate_fees.outstanding,currency):"Not reported"}</span></button>
-          <button type="button" onClick={()=>setView("transactions")} className="rounded-xl border border-[var(--ois-line-100)] p-3 text-left"><span className="block text-xs text-[color:var(--ois-ink-500)]">Wallet activity</span><span className="mt-1 block text-lg">{ledgerError?"Unavailable":ledgerLoading?"Loading…":activityLedger.length+(ledgerMore?"+":"")+" loaded"}</span></button>
+        <div id="wallet-mobile-funding" className="oyi-wallet-mobile-funding">
+          <form aria-label="Fund wallet" onSubmit={e=>{e.preventDefault();void fund();}}>
+            <div className="oyi-wallet-funding-presets" role="group" aria-label="Quick amounts">
+              {quickAmounts.map(q=><button key={q} type="button" aria-pressed={safeNum(amount)===q} disabled={funding}
+                onClick={()=>{setAmount(String(q));setFundError(null);}}>₦{q.toLocaleString("en-NG")}</button>)}
+            </div>
+            <div className="oyi-wallet-funding-entry">
+              <label htmlFor="wallet-mobile-amount" className="oyi-visually-hidden">Funding amount in naira</label>
+              <span aria-hidden="true">₦</span>
+              <input id="wallet-mobile-amount" value={amount} placeholder="Amount" inputMode="decimal" disabled={funding}
+                onChange={e=>{setAmount(e.target.value);setFundError(null);}}/>
+              <button type="submit" disabled={funding || !amount.trim()}>{funding?"Starting…":"Fund"}</button>
+            </div>
+            {fundError ? <p role="alert" className="oyi-wallet-fund-error">{fundError}</p> : null}
+          </form>
+        </div>
+        <div className="oyi-wallet-overview-summary mt-4 grid gap-3 sm:grid-cols-2">
+          <button type="button" onClick={()=>setView("bills")} className="oyi-wallet-summary-row rounded-xl border border-[var(--ois-line-100)] p-3 text-left"><span className="oyi-wallet-summary-label block text-xs text-[color:var(--ois-ink-500)]">Estate obligations</span><span className="oyi-wallet-summary-value mt-1 block text-lg">{registry?.estate_fees?.enabled&&registry.estate_fees.outstanding!=null?formatMoney(registry.estate_fees.outstanding,currency):"Not reported"}</span><ChevronRight aria-hidden="true" className="oyi-wallet-summary-chevron" size={15}/></button>
+          <button type="button" onClick={()=>setView("transactions")} className="oyi-wallet-summary-row rounded-xl border border-[var(--ois-line-100)] p-3 text-left"><span className="oyi-wallet-summary-label block text-xs text-[color:var(--ois-ink-500)]">Wallet activity</span><span className="oyi-wallet-summary-value mt-1 block text-lg">{ledgerError?"Unavailable":ledgerLoading?"Loading…":activityLedger.length+(ledgerMore?"+":"")+" loaded"}</span><ChevronRight aria-hidden="true" className="oyi-wallet-summary-chevron" size={15}/></button>
         </div>
       </section>
 
@@ -327,7 +351,7 @@ export default function WalletPage() {
         </div>
       )}
 
-      <section className="rounded-[24px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-4">
+      <section className="oyi-wallet-desktop-funding rounded-[24px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-4">
         <div>
           <div className="text-sm font-medium text-[color:var(--ois-foreground)]">Fund wallet</div>
           <div className="mt-1 text-xs text-[color:var(--ois-ink-400)]">
@@ -372,6 +396,7 @@ export default function WalletPage() {
             </button>
           </div>
 
+          {fundError ? <p role="alert" className="oyi-wallet-fund-error mt-2 text-xs">{fundError}</p> : null}
           <div className="mt-3 text-[11px] text-[color:var(--ois-ink-350)]">
             Balance updates after secure provider confirmation and return to the wallet flow.
           </div>
@@ -379,7 +404,7 @@ export default function WalletPage() {
       </section>
 
       </>:null}
-      {view==="overview"||view==="transactions"?<section className={sectionClass}>
+      {view==="overview"||view==="transactions"?<section className={sectionClass+(view==="overview"?" oyi-wallet-overview-activity":"")}>
         <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-medium">Wallet activity</h2><p className="text-xs text-[color:var(--ois-ink-450)]">Recorded financial activity. Unfinished funding is managed separately.</p></div><button onClick={()=>void loadLedger()} disabled={ledgerLoading} className="text-xs text-sky-200">Refresh</button></div>
         {view==="transactions"?<input aria-label="Search wallet transactions" placeholder="Search loaded transactions" value={query} onChange={e=>setQuery(e.target.value)} className="mt-3 w-full rounded-xl border border-[var(--ois-line-100)] bg-black/20 p-2 text-sm"/>:null}
         {view==="transactions"?<div className="mt-3 flex flex-wrap gap-2">{["all","credit","debit"].map(d=><button key={d} type="button" aria-pressed={direction===d} onClick={()=>setDirection(d)} className={"rounded-full border border-[var(--ois-line-100)] px-3 py-2 text-xs "+(direction===d?"bg-sky-900/50 text-sky-200":"text-[color:var(--ois-ink-600)]")}>{d==="all"?"All":d==="credit"?"Credits":"Debits"}</button>)}</div>:null}
@@ -387,7 +412,7 @@ export default function WalletPage() {
         {view==="transactions"&&!ledgerError&&!ledgerLoading&&activityLedger.length>0&&!visibleLedger.length?<p className="mt-3 text-xs text-[color:var(--ois-ink-500)]">No matching loaded transactions.</p>:null}
         {view==="transactions"&&ledgerMore&&!ledgerError?<button disabled={ledgerLoading} onClick={()=>void loadLedger(true)} className="mt-3 rounded-xl border border-[var(--ois-line-100)] px-3 py-2 text-xs">{ledgerLoading?"Loading…":"Load more"}</button>:null}
         {attempts.length?<div className="mt-4 border-t border-[var(--ois-line-100)] pt-3"><button type="button" aria-expanded={showAttempts} onClick={()=>{setShowAttempts(v=>!v);if(showAttempts&&selectedLedger&&isFundingAttempt(selectedLedger)){setSelectedLedger(null);setAskTarget(null);}}} className="flex w-full items-center justify-between rounded-xl border border-[var(--ois-line-100)] px-3 py-2 text-left text-xs"><span>Funding attempts{openAttempts.length?` · ${openAttempts.length} awaiting confirmation`:""}</span><span className="text-sky-200">{showAttempts?"Hide":"View history"}</span></button>{showAttempts?<div className="mt-2 space-y-2"><p className="text-xs text-[color:var(--ois-ink-500)]">These attempts are not wallet credits. Closed attempts are retained for payment reconciliation only.</p>{attempts.map(p=><button key={p.id} type="button" onClick={()=>{setSelectedLedger(p);setPaymentNotice(null);setAskTarget(null);}} className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--ois-line-100)] p-3 text-left text-xs"><span><span className="block">Wallet funding</span><span className="text-[color:var(--ois-ink-500)]">{p.status} · {p.created_at?new Date(p.created_at).toLocaleDateString():"Date unavailable"}</span></span><span className="text-[color:var(--ois-ink-600)]">{formatMoney(p.amount,p.currency)}</span></button>)}</div>:null}</div>:null}
-        {selectedLedger?<div className="mt-3 rounded-xl border border-sky-300/20 p-3 text-xs space-y-2"><div className="flex justify-between"><b>{selectedLedger.description}</b><button onClick={()=>{setSelectedLedger(null);setAskTarget(null);}}>Close</button></div><p>{formatMoney(selectedLedger.amount,selectedLedger.currency)} · {selectedLedger.status}</p><p className="break-all text-[color:var(--ois-ink-550)]">Reference: {selectedLedger.reference||"Not reported"}</p>{selectedLedger.direction==="credit"&&/fund|top.?up/i.test(selectedLedger.type)?<div className="space-y-2">{settled(selectedLedger.status)?<button type="button" onClick={()=>void openReceipt(selectedLedger.reference)} disabled={receiptLoading} className="rounded-lg border border-[var(--ois-line-100)] px-3 py-2 text-sky-200">View verified receipt</button>:<><p className="text-[color:var(--ois-ink-550)]">{isClosedAttempt(selectedLedger)?"This attempt is closed and is not included in your wallet balance. You can start a new payment if you still wish to fund your wallet.":"Payment is not confirmed. Check its status before attempting another payment."}</p><button type="button" disabled={Boolean(checkingReference)} onClick={()=>void checkPayment(selectedLedger)} className="rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">{checkingReference?"Checking…":"Check payment status"}</button>{isClosedAttempt(selectedLedger)?<div className="flex flex-wrap gap-2"><button type="button" disabled={Boolean(checkingReference)} onClick={()=>{setSelectedLedger(null);setAskTarget(null);setShowAttempts(false);setPaymentNotice(null);}} className="rounded-lg border border-[var(--ois-line-100)] px-3 py-2">Dismiss attempt</button><button type="button" disabled={Boolean(checkingReference)} onClick={()=>{setAmount(String(selectedLedger.amount));setSelectedLedger(null);setAskTarget(null);setShowAttempts(false);setView("overview");setInfo("Amount selected. Confirm Fund to start a new secure checkout.");}} className="rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">Start new payment</button></div>:null}</>}</div>:null}{paymentNotice?<p role="status" className="text-[color:var(--ois-ink-700)]">{paymentNotice}</p>:null}{askTarget?<p className="text-sky-200">Selected for Oyi</p>:null}</div>:null}
+        {selectedLedger?<div className="mt-3 rounded-xl border border-sky-300/20 p-3 text-xs space-y-2"><div className="flex justify-between"><b>{selectedLedger.description}</b><button onClick={()=>{setSelectedLedger(null);setAskTarget(null);}}>Close</button></div><p>{formatMoney(selectedLedger.amount,selectedLedger.currency)} · {selectedLedger.status}</p><p className="break-all text-[color:var(--ois-ink-550)]">Reference: {selectedLedger.reference||"Not reported"}</p>{selectedLedger.direction==="credit"&&/fund|top.?up/i.test(selectedLedger.type)?<div className="space-y-2">{settled(selectedLedger.status)?<button type="button" onClick={()=>void openReceipt(selectedLedger.reference)} disabled={receiptLoading} className="rounded-lg border border-[var(--ois-line-100)] px-3 py-2 text-sky-200">View verified receipt</button>:<><p className="text-[color:var(--ois-ink-550)]">{isClosedAttempt(selectedLedger)?"This attempt is closed and is not included in your wallet balance. You can start a new payment if you still wish to fund your wallet.":"Payment is not confirmed. Check its status before attempting another payment."}</p><button type="button" disabled={Boolean(checkingReference)} onClick={()=>void checkPayment(selectedLedger)} className="rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">{checkingReference?"Checking…":"Check payment status"}</button>{isClosedAttempt(selectedLedger)?<div className="flex flex-wrap gap-2"><button type="button" disabled={Boolean(checkingReference)} onClick={()=>{setSelectedLedger(null);setAskTarget(null);setShowAttempts(false);setPaymentNotice(null);}} className="rounded-lg border border-[var(--ois-line-100)] px-3 py-2">Dismiss attempt</button><button type="button" disabled={Boolean(checkingReference)} onClick={()=>{setAmount(String(selectedLedger.amount));setFundError(null);setSelectedLedger(null);setAskTarget(null);setShowAttempts(false);setView("overview");setInfo("Amount selected. Confirm Fund to start a new secure checkout.");}} className="rounded-lg border border-sky-300/20 px-3 py-2 text-sky-200">Start new payment</button></div>:null}</>}</div>:null}{paymentNotice?<p role="status" className="text-[color:var(--ois-ink-700)]">{paymentNotice}</p>:null}{askTarget?<p className="text-sky-200">Selected for Oyi</p>:null}</div>:null}
       </section>:null}
       {view==="utilities"||view==="bills"?<WalletServiceWorkflows key={view} section={view} selectedAccountId={selectedServiceId} onSelect={id=>{setSelectedServiceId(id);setAskTarget(null);}}/>:null}
       {view==="receipts"?<section className={sectionClass}>

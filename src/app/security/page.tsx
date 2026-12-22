@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import VisitorsWorkspace from "@/app/components/VisitorsWorkspace";
 import DoorPanel from "@/app/components/remotes/DoorPanel";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
+import CompactModuleSections from "@/app/components/CompactModuleSections";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import useActiveContext from "@/hooks/useActiveContext";
@@ -103,6 +104,16 @@ export default function SecurityPage() {
     <div className="oyi-security-shell">
       <ConsumerShell title="Access & Security" backHref="/home" wide>
         <div className="space-y-4 pb-8">
+          <CompactModuleSections label="Security sections" current={section}>
+            {links.map(({label,Icon})=>{
+              const target=label==="Overview"?"overview":label==="Visitors"?"visitors":label==="Cameras"?"cameras":label==="Activity"?"activity":"access";
+              return <button type="button" key={label} aria-current={section===target?"page":undefined}
+                className="oyi-mobile-module-tab"
+                onClick={()=>{setSelection(null);setVisitorSelection(null);setCameraSelection(null);setSection(target);}}>
+                <Icon size={16} aria-hidden="true"/>{label}
+              </button>;
+            })}
+          </CompactModuleSections>
           <div className="hidden items-center justify-between lg:flex"><div><h1 className="text-[25px] font-semibold tracking-tight">{section==="overview"?"Security overview":section==="visitors"?"Visitors":section==="members"?"Home members":section==="cameras"?"Cameras":section==="activity"?"Security activity":"Access points"}</h1><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">{section==="visitors"?"Manage temporary access to your home.":section==="members"?"Manage the people who have access to your home.":section==="cameras"?"Live surveillance and authorized camera activity.":section==="activity"?"Authorized security and visitor events for this home.":"Access, cameras and people in your selected home."}</p></div>{section!=="cameras" && <button type="button" disabled={!ready || loading} onClick={()=>setRefresh(v=>v+1)} className="flex items-center gap-2 rounded-lg border border-[var(--ois-line-100)] px-3 py-2 text-xs disabled:opacity-40"><RefreshCw size={14}/>Refresh</button>}</div>
           {section==="overview" && !selectedAccess ? <><div className="oyi-security-summary grid grid-cols-2 gap-2">{cards.map(({label,value,href,Icon})=><Link href={label==="Access points"?"/security":href} onClick={label==="Access points"||label==="Active visitor passes"||label==="Cameras"?e=>{e.preventDefault();setSelection(null);setSection(label==="Access points"?"access":label==="Cameras"?"cameras":"visitors");}:undefined} key={label} className="flex min-h-[68px] flex-col gap-1 rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-module-card)] p-3 hover:bg-[var(--ois-module-card-raised)]"><Icon size={19} className="text-sky-200"/><div className="text-lg font-semibold">{value ?? "—"}</div><span className="text-xs text-[color:var(--ois-ink-600)]">{label}</span></Link>)}</div>
           <section aria-live="polite" className="rounded-xl border border-[var(--ois-line-100)] p-3"><div className="flex items-center gap-2">{attention || unavailable ? <ShieldAlert size={18} className="text-amber-200"/> : <ShieldCheck size={18} className="text-sky-200"/>}<h2 className="text-sm font-medium">{status}</h2></div>{unavailable ? <p className="mt-2 text-xs text-amber-200">Some sources could not be loaded.</p> : null}{attention ? <div className="mt-3 space-y-2">{deviceOffline.map((d,i)=><Link key={String(d.device_id||i)} href="/devices?category=security" className="flex justify-between rounded-lg bg-[var(--ois-wash-35)] p-3 text-sm"><span>{d.name || "Security device"}</span><span className="text-amber-200">Offline</span></Link>)}{batteryAlerts.map(({device:d,value},i)=><Link key={"battery-"+String(d.device_id||i)} href={"/devices?deviceId="+encodeURIComponent(String(d.device_id||d.deviceId))} className="flex justify-between rounded-lg bg-[var(--ois-wash-35)] p-3 text-sm"><span>{d.name || "Access device"}</span><span className="text-amber-200">Last reported battery {value}%</span></Link>)}{cameraOffline.map(c=><Link key={c.id} href={"/cameras?cameraId="+encodeURIComponent(c.id)} className="flex justify-between rounded-lg bg-[var(--ois-wash-35)] p-3 text-sm"><span>{c.name}</span><span className="text-amber-200">Unavailable</span></Link>)}</div> : <p className="mt-2 text-xs text-[color:var(--ois-ink-550)]">{loading || !data || unavailable ? "Attention status is incomplete." : "No attention conditions reported by loaded sources. This does not establish that the property is secure."}</p>}</section>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { deleteCookie } from "@/lib/auth";
 import { useSessionStore, type SessionUser } from "@/store/useSessionStore";
@@ -8,6 +8,8 @@ import { useSystemPreferences } from "@/store/useSystemPreferences";
 import API, { setApiAuthToken } from "@/services/api";
 import { clearOyiWatchSession, syncOyiWatchSession } from "@/services/watchSyncService";
 import { clearOnboardingTourTemporaryState } from "@/services/onboardingTour";
+
+import {invalidateProductionVoicePermit, revokeProductionVoiceBeforeLogout} from "@/services/nativeProductionVoicePermit";
 
 type AuthContextType = {
   user: SessionUser | null;
@@ -34,6 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { token, user, setSession, hydrate, clear } = useSessionStore();
   const [ready, setReady] = useState(false);
+  const revoking = useRef(false);
 
   // hydrate once
   useEffect(() => {
@@ -121,6 +124,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [token]);
 
   function logout() {
+    if (process.env.NEXT_PUBLIC_OYI_PRODUCTION_VOICE_PERMIT !== "true") { clearLoggedOutSession(); return; }
+    if (revoking.current) return;
+    invalidateProductionVoicePermit(true);
+    const current = useSessionStore.getState().token;
+    const revocation = current ? revokeProductionVoiceBeforeLogout(current) : null;
+    if (!revocation) { clearLoggedOutSession(); return; }
+    revoking.current = true;
+    void revocation.finally(() => {
+      revoking.current = false;
+      if (useSessionStore.getState().token === current) clearLoggedOutSession();
+    });
+  }
+  function clearLoggedOutSession() {
     void clearOyiWatchSession().catch(() => {
       // Watch session clearing is best-effort; local logout must still complete.
     });
