@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BatteryCharging, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Film, Home, Lock, Moon, Pencil, Plane, Plus, ShieldCheck, Sparkles, SunMedium, Trash2, X, Zap } from "lucide-react";
 
+import CompactModuleSections from "@/app/components/CompactModuleSections";
 import ConsumerShell from "@/app/components/ConsumerShell";
 import { PhysicalWorkspaceChrome } from "@/app/components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "@/app/components/OyiConversationWorkspace";
@@ -439,9 +440,12 @@ export default function ScenesPage() {
   const configuredSceneNames = useMemo(() => new Set(scenes.map((scene) => scene.name.trim().toLowerCase())), [scenes]);
   const sceneBlueprints = useMemo(() => SCENE_TEMPLATES.filter((template) => !configuredSceneNames.has(template.name.toLowerCase())), [configuredSceneNames]);
 
-  const automationNav=(mobile=false)=><nav aria-label="Automation sections" className={mobile?"flex flex-wrap gap-2 md:hidden":""}>{([["overview","Overview"],["rules","My automations"],["approvals","Approvals"],["history","Execution history"]] as const).map(([key,label])=><button key={key} type="button" aria-current={automationView===key?"page":undefined} onClick={()=>setAutomationView(key)} className="oyi-security-section-link">{label}</button>)}</nav>;
+  const automationSectionButtons = (compact = false) => ([["overview","Overview"],["rules","My automations"],["approvals","Approvals"],["history","Execution history"]] as const).map(([key,label])=>(
+    <button key={key} type="button" aria-current={automationView===key?"page":undefined}
+      onClick={()=>setAutomationView(key)} className={compact?"oyi-mobile-module-tab":"oyi-security-section-link"}>{label}</button>
+  ));
   return (
-    <PhysicalWorkspaceChrome view={tab === "scenes" ? "Scenes" : "Automation"} switchDisabled={surfaceActive || loading} sidebar={tab === "automations" ? automationNav() : null}>
+    <PhysicalWorkspaceChrome view={tab === "scenes" ? "Scenes" : "Automation"} switchDisabled={surfaceActive || loading} sidebar={tab === "automations" ? <nav aria-label="Automation sections">{automationSectionButtons()}</nav> : null}>
       <div className="oyi-security-shell">
         <ConsumerShell title={tab === "scenes" ? "Scenes" : "Automation"} hideStrip onRefresh={refresh} refreshDisabled={loading || surfaceActive || !contextReady}>
           {presentation.mode==="result"?<SceneResultSurface result={presentation.result} onClose={returnToList} onRunAgain={presentation.canRunAgain?()=>void runScene(presentation.canRunAgain!):undefined} kind={presentation.resultKind}/>:presentation.mode==="history"?<AutomationHistorySurface automation={presentation.automation} runs={presentation.runs} onClose={returnToList}/>:presentation.mode === "editor" || presentation.mode === "saving" ? (
@@ -484,7 +488,7 @@ export default function ScenesPage() {
             }}
           />
           ) : (          <div className="oyi-living-page mx-auto w-full max-w-[1100px] space-y-4 pb-24">
-            {tab === "automations" ? automationNav(true) : <div className="md:hidden flex gap-3 text-xs"><a href="/spaces">Spaces</a><a href="/devices">Devices</a><a href="/automation">Automation</a></div>}
+            {tab === "automations" ? <CompactModuleSections label="Automation sections" current={automationView}>{automationSectionButtons(true)}</CompactModuleSections> : <div className="md:hidden flex gap-3 text-xs"><a href="/spaces">Spaces</a><a href="/devices">Devices</a><a href="/automation">Automation</a></div>}
             <header><h1 className="text-[25px] font-semibold tracking-tight">{tab === "scenes" ? "Scenes" : "Automation"}</h1><p className="mt-1 text-xs text-[color:var(--ois-ink-550)]">{tab === "scenes" ? "Create experiences across your home." : "Manage scheduled and event-driven routines for your home."}</p></header>
             {tab === "automations" && automationView === "overview" ? <section className="grid grid-cols-3 gap-3">{[["Active",automations.filter(a=>a.enabled).length],["Paused",automations.filter(a=>!a.enabled).length],["Saved",automations.length]].map(([label,count])=><div key={label} className="rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] p-3"><p className="text-xs text-[color:var(--ois-ink-550)]">{label}</p><p className="mt-1 text-xl">{loading||error?"—":count}</p></div>)}</section>:null}
             {error ? <p role="alert" className="rounded-xl border border-amber-300/20 p-3 text-xs text-[color:var(--ois-semantic-warning)]">{error}</p> : null}

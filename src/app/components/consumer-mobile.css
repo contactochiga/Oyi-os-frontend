@@ -14,7 +14,7 @@
  .oyi-mobile-drawer nav a,.oyi-mobile-drawer nav button{display:flex;align-items:center;gap:12px;min-height:46px;width:100%;padding:9px 12px;border-radius:10px;color:inherit;text-decoration:none;font-size:14px;text-align:left}
  .oyi-mobile-drawer nav a[aria-current=page]{background:var(--ois-workspace-selection-rail);color:var(--ois-workspace-selection-rail-text)}
  .oyi-mobile-drawer nav button>span{flex:1}
- .oyi-mobile-drawer #oyi-mobile-more-modules{padding-left:12px}
+ .oyi-mobile-drawer nav :is(a,button)>svg{flex-shrink:0}
  .oyi-mobile-drawer #oyi-mobile-more-modules[hidden]{display:none}
  .oyi-mobile-conversation-heading{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ois-line-100);margin-top:12px;padding:14px 10px 6px}
  .oyi-mobile-conversation-heading h2{font-size:14px;font-weight:600}
@@ -34,7 +34,7 @@
  .oyi-mobile-physical-header{position:fixed;inset:calc(4px + var(--sat,0px)) 0 auto;z-index:81;padding-inline:16px;background:var(--ois-module-canvas)}
  .oyi-physical-workspace .oyi-physical-legacy-header{display:none}
  .oyi-physical-workspace .oyi-physical-main,.oyi-security-shell main,.oyi-consumer-shell{left:0!important}
- .oyi-physical-workspace .oyi-physical-scroll{bottom:calc(96px + var(--sab,0px) + var(--kb,0px))!important}
+ .oyi-physical-workspace .oyi-physical-scroll{bottom:var(--oyi-module-dock-inset,calc(96px + var(--sab,0px) + var(--kb,0px)))!important}
  .oyi-physical-workspace .oyi-spaces-scroll{padding-bottom:calc(112px + var(--sab,0px) + var(--kb,0px))!important}
  .oyi-reference .oyi-shell-rail{grid-template-columns:minmax(0,1fr) auto!important}
  .oyi-reference .oyi-shell-rail-center{display:none}
@@ -45,7 +45,7 @@
 @media(max-width:1023px){
  .oyi-shell-desktop-header{display:none}
  .oyi-physical-workspace:has(.oyi-consumer-shell) .oyi-mobile-physical-header{display:none}
- .oyi-consumer-shell > .relative.z-10{padding-bottom:calc(112px + var(--sab,0px) + var(--kb,0px))!important}
+ .oyi-consumer-shell > .relative.z-10{margin-bottom:var(--oyi-module-dock-inset,0px);padding-bottom:var(--oyi-module-content-padding,calc(112px + var(--sab,0px) + var(--kb,0px)))!important}
  .oyi-mobile-header-actions .oyi-header-unread{top:1px;right:0}
 }
 
@@ -92,13 +92,60 @@
  }
 
  /* One quiet surface: the active appearance owns the input and icon contrast. */
- .oyi-embedded-conversation {
+ .oyi-embedded-conversation[data-expanded] {
   bottom:var(--kb,0px)!important;
-  padding:4px 14px calc(8px + var(--sab,0px));
-  background:var(--ois-workspace-canvas);
+  padding:4px 14px calc(20px + max(var(--sab,0px), env(safe-area-inset-bottom,0px)));
+  --oyi-module-dock-canvas:var(--ois-module-canvas, var(--ois-workspace-canvas));
   color:var(--ois-workspace-text);
-  border-top:1px solid var(--ois-workspace-border);
+  border:0;
+  box-shadow:none;
+  pointer-events:none;
+  /* Soften the top edge without showing device rows directly under the reply. */
+  background:linear-gradient(to bottom, transparent 0, var(--oyi-module-dock-canvas) 16px);
  }
+ .oyi-embedded-conversation > :not(.oyi-embedded-toggle-row,.oyi-latest-dock),
+ .oyi-embedded-conversation :is(.oyi-composer,.oyi-embedded-toggle,.oyi-jump-latest) {
+  pointer-events:auto;
+ }
+ .oyi-embedded-conversation .oyi-embedded-thread {
+  display:grid; grid-template-columns:minmax(0,1fr) 44px;
+  align-items:start; width:100%; margin:0 0 4px;
+  background:color-mix(in srgb, var(--ois-composer-canvas) 58%, var(--oyi-module-dock-canvas));
+  border:1px solid color-mix(in srgb, var(--ois-workspace-border) 55%, transparent);
+  border-radius:16px;
+ }
+ .oyi-embedded-conversation .oyi-embedded-thread[data-expanded="false"] {
+  grid-template-columns:0 44px; width:fit-content; margin-inline-start:auto;
+  border-color:transparent; background:transparent;
+ }
+ .oyi-embedded-conversation .oyi-embedded-toggle-row {
+  grid-column:2; grid-row:1; justify-self:end; padding:0;
+ }
+ .oyi-embedded-conversation .oyi-embedded-toggle {
+  display:grid; place-items:center; width:44px; height:44px; padding:0;
+  background:transparent; border:0; color:var(--ois-workspace-text);
+ }
+ .oyi-embedded-conversation .oyi-embedded-replies {
+  min-height:0;
+  max-height:min(27dvh, 196px, max(72px, calc(var(--vvh,100dvh) - 200px)));
+  grid-column:1; grid-row:1; max-width:none; min-width:0;
+  margin:0; padding:6px 0 6px 10px;
+  overflow-y:auto; overscroll-behavior:contain;
+  background:transparent; border:0; box-shadow:none;
+ }
+ .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message { margin-bottom:6px; }
+ .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message:last-of-type { margin-bottom:0; }
+ /* Only surfaces soften. Conversation ink stays solid in both appearances. */
+ .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message[data-role="assistant"] .oyi-caption {
+  color:var(--ois-workspace-text); opacity:1;
+ }
+ .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message[data-role="user"] .oyi-caption {
+  color:var(--ois-workspace-muted); opacity:1;
+ }
+ .oyi-embedded-conversation .oyi-embedded-replies .oyi-reference-message .oyi-caption .oyi-caption-line {
+  color:inherit; opacity:1;
+ }
+ .oyi-embedded-conversation .oyi-embedded-notice { margin-bottom:6px; }
  .oyi-embedded-conversation .oyi-composer {
   background:var(--ois-composer-canvas);
   color:var(--ois-workspace-text);
@@ -121,4 +168,149 @@
  .oyi-embedded-conversation .oyi-composer :is(.oyi-icon-button,.oyi-send-button):focus-visible {
   outline:2px solid var(--ois-semantic-info); outline-offset:1px;
  }
+}
+
+/* Keep all composer controls on one baseline on mobile. The shared textarea
+   still grows for a multiline draft, and the blank field resets after Send. */
+@media (max-width:1023px) {
+ :is(.oyi-reference[data-consumer-desktop="false"],.oyi-embedded-conversation) .oyi-latest-dock .oyi-composer {
+  align-items:center; flex-wrap:nowrap; min-height:52px; gap:2px;
+  padding:3px 5px; border-radius:22px;
+  box-shadow:none;
+ }
+ :is(.oyi-reference[data-consumer-desktop="false"],.oyi-embedded-conversation) .oyi-latest-dock .oyi-composer:focus-within {
+  border-color:var(--ois-workspace-muted); box-shadow:none;
+ }
+ :is(.oyi-reference[data-consumer-desktop="false"],.oyi-embedded-conversation) .oyi-latest-dock .oyi-composer > span {
+  display:flex; flex:none; align-items:center;
+ }
+ :is(.oyi-reference[data-consumer-desktop="false"],.oyi-embedded-conversation) .oyi-latest-dock .oyi-composer-input {
+  min-height:44px; max-height:116px; line-height:24px; padding:10px 3px;
+  font-size:16px; overflow-y:auto;
+ }
+ :is(.oyi-reference[data-consumer-desktop="false"],.oyi-embedded-conversation) .oyi-latest-dock .oyi-composer-input:placeholder-shown {
+  height:44px!important;
+ }
+ :is(.oyi-reference[data-consumer-desktop="false"],.oyi-embedded-conversation) .oyi-latest-dock .oyi-composer > button,
+ :is(.oyi-reference[data-consumer-desktop="false"],.oyi-embedded-conversation) .oyi-latest-dock .oyi-composer > span > .oyi-icon-button {
+  flex:none; width:44px; height:44px;
+ }
+ :root[data-oyi-appearance] :is(.oyi-reference[data-consumer-desktop="false"],.oyi-embedded-conversation) .oyi-latest-dock .oyi-composer .oyi-icon-button:not(.is-active) {
+  border-color:transparent; background:transparent;
+ }
+}
+
+.oyi-embedded-replies[hidden] { display:none; }
+
+/* Keep reply actions off the mobile thread until someone presses a reply. */
+@media (max-width:1023px) {
+ .oyi-reference[data-consumer-desktop="false"] .oyi-reference-message[data-role="assistant"] .oyi-mobile-reply-text {
+  width:fit-content; max-width:100%; padding:10px 13px;
+  color:var(--ois-workspace-text); background:var(--ois-composer-canvas);
+  border-radius:16px 16px 16px 5px;
+ }
+ .oyi-mobile-reply-text[data-selecting="false"],
+ .oyi-mobile-reply-text[data-selecting="false"] .oyi-caption-line {
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
+ }
+ .oyi-mobile-reply-status { display:flex; align-items:center; gap:5px; margin:3px 0 0 4px; }
+ .oyi-mobile-reply-helpful,.oyi-mobile-reply-stop {
+  display:inline-grid; place-items:center; border:1px solid var(--ois-workspace-border);
+  border-radius:999px; color:var(--ois-workspace-text); background:var(--ois-composer-canvas);
+ }
+ .oyi-mobile-reply-helpful { width:27px; height:24px; }
+ .oyi-mobile-reply-stop { width:44px; height:44px; }
+ .oyi-mobile-reply-stop:focus-visible { outline:2px solid var(--ois-semantic-info,var(--ois-workspace-text)); outline-offset:2px; }
+ .oyi-mobile-reply-trigger:focus-visible { color:var(--ois-workspace-text); outline:2px solid var(--ois-semantic-info); border-radius:8px; padding:8px; }
+ .oyi-mobile-reply-menu {
+  position:fixed; inset:auto; margin:0; overflow:auto;
+  width:min(240px,calc(100% - 24px));
+  border:1px solid var(--ois-workspace-border); border-radius:18px;
+  color:var(--ois-workspace-text); background:var(--ois-composer-canvas);
+  box-shadow:0 12px 48px #0003;
+ }
+ .oyi-mobile-reply-menu::backdrop { background:#0002; }
+ .oyi-mobile-reply-menu-content { padding:5px; outline:none; }
+ .oyi-mobile-reply-text[data-actions-open="true"] {
+  outline:1px solid var(--ois-workspace-border);
+  outline-offset:2px; border-radius:9px;
+ }
+ .oyi-mobile-reply-menu button {
+  display:flex; align-items:center; gap:11px; min-height:44px;
+  width:100%; padding:8px 12px; border-radius:9px; text-align:left; font-size:15px;
+ }
+ .oyi-mobile-reply-menu button:focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:-2px; }
+ .oyi-mobile-reply-menu button[aria-pressed="true"] { color:var(--ois-semantic-info,var(--ois-workspace-text)); }
+}
+
+/* Accepted Build68 mobile workflow controls: Devices, Wallet, Security, Automation. */
+/* Wallet's flat rail also guides the longer Devices category list. */
+.oyi-mobile-device-add,.oyi-wallet-summary-chevron { display:none; }
+@media (max-width:1023px) {
+ .oyi-device-categories .oyi-device-category-tabs { gap:12px; }
+ :root .oyi-device-categories .oyi-device-category-tabs > .oyi-mobile-module-tab[aria-pressed] {
+  padding-inline:8px; background:transparent; color:var(--ois-workspace-muted);
+  border-color:transparent; transition:color 150ms ease, border-color 150ms ease;
+ }
+ :root .oyi-device-categories .oyi-device-category-tabs > .oyi-mobile-module-tab[aria-pressed="true"] {
+  color:var(--ois-semantic-info); border-bottom-color:currentColor;
+ }
+ .oyi-device-categories > .oyi-device-desktop-add { display:none; }
+ .oyi-device-catalogue-actions {
+  display:flex; flex:none; align-items:center; justify-content:flex-end; gap:8px;
+ }
+ .oyi-device-catalogue-actions > button { min-height:44px; }
+ .oyi-mobile-device-add {
+  display:inline-flex; align-items:center; gap:4px;
+  color:var(--ois-semantic-info); font-size:13px; font-weight:600;
+  white-space:nowrap; padding-inline:3px;
+ }
+ .oyi-mobile-device-add:focus-visible,.oyi-wallet-overview-summary > button:focus-visible {
+  outline:2px solid var(--ois-semantic-info); outline-offset:2px; border-radius:4px;
+ }
+ .oyi-wallet-overview-summary {
+  display:block; margin-top:12px; border-top:1px solid var(--ois-workspace-border);
+ }
+ .oyi-wallet-overview-summary > .oyi-wallet-summary-row {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto) 15px;
+  align-items:center; gap:8px; width:100%; min-height:44px; padding:8px 0;
+  border:0; border-radius:0; background:transparent;
+ }
+ .oyi-wallet-overview-summary > .oyi-wallet-summary-row + .oyi-wallet-summary-row {
+  border-top:1px solid var(--ois-workspace-border);
+ }
+ .oyi-wallet-summary-row > .oyi-wallet-summary-label {
+  color:var(--ois-workspace-muted); font-size:13px;
+ }
+ .oyi-wallet-summary-row > .oyi-wallet-summary-value {
+  margin:0; text-align:right; color:var(--ois-workspace-text);
+  font-size:14px; line-height:1.35; font-weight:600;
+  max-inline-size:42vw; overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+ }
+ .oyi-wallet-summary-chevron { display:block; color:var(--ois-workspace-muted); }
+}
+
+/* Keep funding visible inside the mobile balance card. */
+.oyi-wallet-mobile-funding { display:none; }
+.oyi-wallet-fund-error { color:var(--ois-semantic-danger); }
+@media (max-width:1023px) {
+ .oyi-wallet-desktop-funding,.oyi-wallet-overview-activity { display:none; }
+ .oyi-wallet-mobile-funding { display:block; margin-top:12px; padding-top:8px; border-top:1px solid var(--ois-workspace-border); }
+ .oyi-wallet-funding-presets { display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px; }
+ .oyi-wallet-funding-presets button { min-height:44px; border-radius:10px; padding-inline:7px; font-size:13px; color:var(--ois-workspace-muted); }
+ .oyi-wallet-funding-presets button[aria-pressed="true"] { background:var(--ois-workspace-selection-rail); color:var(--ois-workspace-selection-rail-text); }
+ .oyi-wallet-funding-entry { display:flex; gap:6px; align-items:center; margin-top:6px; padding:3px 4px 3px 10px; border:1px solid var(--ois-workspace-border); border-radius:14px; background:var(--ois-composer-canvas); }
+ .oyi-wallet-funding-entry > span { flex:none; color:var(--ois-workspace-muted); }
+ .oyi-wallet-funding-entry input { min-width:0; width:100%; flex:1; min-height:44px; font-size:16px; color:var(--ois-workspace-text); background:transparent; }
+ .oyi-wallet-funding-entry input::placeholder { color:var(--ois-workspace-muted); }
+ .oyi-wallet-funding-entry button { flex:none; min-height:44px; padding-inline:13px; border-radius:10px; background:#245a96; color:#fff; font-size:14px; font-weight:600; }
+ .oyi-wallet-funding-entry button:disabled { opacity:.48; }
+ .oyi-wallet-mobile-funding :is(input,button):focus-visible { outline:2px solid var(--ois-semantic-info); outline-offset:2px; }
+ .oyi-wallet-mobile-funding .oyi-wallet-fund-error { margin:6px 0 0; font-size:13px; }
+}
+
+/* Section rails bridge mobile and tablet until the desktop sidebar takes over. */
+.oyi-compact-module-sections { display:none; }
+@media (max-width:1023px) {
+ .oyi-mobile-module-tabs.oyi-compact-module-sections { display:flex; width:100%; }
 }
