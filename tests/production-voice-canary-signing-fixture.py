@@ -50,6 +50,17 @@ proj=(root/"ios/App/App.xcodeproj/project.pbxproj").read_text()
 app_settings=re.findall(r"CODE_SIGN_ENTITLEMENTS = ([^;]+);",proj)
 assert app_settings.count("App/App.entitlements")==2 and app_settings.count("App/App.ProductionVoiceCanary.entitlements")==1
 assert proj.count("defaultConfigurationName = Release;")==3
+
+# The canary archives just App.app; its companion remains an embedded product.
+configs=re.findall(r"(?ms)^\t\t[0-9A-F]+ /\* (Debug|Release|ProductionVoiceCanary) \*/ = \{\n\t\t\tisa = XCBuildConfiguration;(.*?)^\t\t\};",proj)
+watch_configs={name:settings for name,settings in configs if f"PRODUCT_BUNDLE_IDENTIFIER = {module.WATCH};" in settings}
+assert set(watch_configs)=={"Debug","Release","ProductionVoiceCanary"}
+assert "SKIP_INSTALL = YES;" in watch_configs["ProductionVoiceCanary"]
+assert all("SKIP_INSTALL" not in watch_configs[name] for name in ("Debug","Release"))
+assert not any("SKIP_INSTALL = YES;" in settings for _,settings in configs if f"PRODUCT_BUNDLE_IDENTIFIER = {module.APP};" in settings)
+embed=re.search(r"(?ms)/\* Embed Watch Content \*/ = \{(.*?)^\t\t\};",proj).group(1)
+assert 'dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";' in embed
+assert "OyiWatch.app in Embed Watch Content" in embed
 schemes=root/"ios/App/App.xcodeproj/xcshareddata/xcschemes"
 assert ET.parse(schemes/"App.xcscheme").find("ArchiveAction").attrib["buildConfiguration"]=="Release"
 assert ET.parse(schemes/"ProductionVoiceCanary.xcscheme").find("ArchiveAction").attrib["buildConfiguration"]=="ProductionVoiceCanary"
