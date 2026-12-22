@@ -1,24 +1,28 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
-import {OyiMaintenanceCard,type MaintenanceCardV1,type MaintenanceCardAction} from "oyi-interaction";
+import {OyiMaintenanceCard,OyiMaintenanceRequestLink,type MaintenanceCardV1,type MaintenanceCardAction} from "oyi-interaction";
 import {maintenanceService} from "@/services/maintenanceService";
 import {maintenanceMessageAllowed,maintenanceThreadHref} from "@/lib/maintenanceCommunication";
 import {useSessionStore} from "@/store/useSessionStore";
 import { trustedMaintenanceAvatar } from "@/lib/maintenanceAvatar";
-export default function ConversationMaintenanceCard({card,estateId,homeId,live,ready}:{card:MaintenanceCardV1;estateId:string|null;homeId:string|null;live:boolean;ready:boolean}){
+import {useLiveMaintenanceCard} from "./useLiveMaintenanceCard";
+export default function ConversationMaintenanceCard({card:snapshot,estateId,homeId,live,ready}:{card:MaintenanceCardV1;estateId:string|null;homeId:string|null;live:boolean;ready:boolean}){
  const router=useRouter();const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");const flight=useRef<AbortController|null>(null);
- const current=useRef({estateId,homeId,live,ready});current.current={estateId,homeId,live,ready};
- const scope={estate_id:card.estate_id,home_id:card.home_id};const visible=ready&&card.estate_id===estateId&&card.home_id===homeId;
+ const actor=useSessionStore(s=>s.user?.id);const token=useSessionStore(s=>s.token);
+ const visible=!!actor&&!!token&&ready&&snapshot.estate_id===estateId&&snapshot.home_id===homeId;
+ const hydration=useLiveMaintenanceCard(snapshot,visible,actor,token);const card=hydration.card;
+ const current=useRef({estateId,homeId,live,ready,fresh:hydration.fresh,contactId:card.contact?.id});current.current={estateId,homeId,live,ready,fresh:hydration.fresh,contactId:card.contact?.id};
+ const scope={estate_id:card.estate_id,home_id:card.home_id};
  useEffect(()=>()=>{flight.current?.abort();flight.current=null},[estateId,homeId,card.request_id]);
- const canMessage=visible&&live&&card.communication.message&&!!card.contact;
+ const canMessage=visible&&hydration.fresh&&card.communication.message&&!!card.contact;
  const canCall=false; // Public text release does not include the private native voice pilot.
  async function action(kind:MaintenanceCardAction){
-  if(!visible||flight.current)return;
+  if(!visible||hydration.denied||flight.current)return;
   if(kind==="view"){router.push("/maintenance?"+new URLSearchParams({requestId:card.request_id,estateId:card.estate_id,homeId:card.home_id}));return;}
   if(!canMessage||(kind==="call"&&!canCall))return;
   const {token,user}=useSessionStore.getState();if(!token||!user?.id)return;const controller=new AbortController();flight.current=controller;setBusy(true);setNotice("");
-  const valid=()=>!controller.signal.aborted&&current.current.ready&&current.current.live&&current.current.estateId===card.estate_id&&current.current.homeId===card.home_id&&useSessionStore.getState().token===token&&useSessionStore.getState().user?.id===user.id;
+  const valid=()=>!controller.signal.aborted&&current.current.ready&&current.current.fresh&&current.current.contactId===card.contact?.id&&current.current.estateId===card.estate_id&&current.current.homeId===card.home_id&&useSessionStore.getState().token===token&&useSessionStore.getState().user?.id===user.id;
   try{
    const detail=await maintenanceService.detail(card.request_id,scope);if(!valid())return;
    if("error" in detail||detail.request.id!==card.request_id||detail.request.technician?.verified!==true||detail.request.technician.id!==card.contact?.id||!maintenanceMessageAllowed(detail.request.communication??detail.communication)){setNotice("The assignment or communication availability has changed. Ask Oyi again.");return;}
@@ -28,5 +32,5 @@ export default function ConversationMaintenanceCard({card,estateId,homeId,live,r
   }catch{if(valid())setNotice("Couldn’t open the work-order conversation.")}finally{if(flight.current===controller){flight.current=null;setBusy(false);}}
  }
  if(!visible)return null;
- return <OyiMaintenanceCard card={card} canView={visible} canMessage={canMessage} canCall={canCall} busy={busy} notice={notice} avatarSrc={trustedMaintenanceAvatar(card.contact?.avatar_url, process.env.NEXT_PUBLIC_OYI_AVATAR_ORIGIN || process.env.NEXT_PUBLIC_SUPABASE_URL)} onAction={kind=>void action(kind)}/>;
+ return <div ref={hydration.ref}>{hydration.denied?<p role="status">Request unavailable in this home.</p>:<><OyiMaintenanceRequestLink available={visible} busy={busy} onAction={()=>void action("view")}/><OyiMaintenanceCard card={card} canView={visible} canMessage={canMessage} canCall={canCall} busy={busy} notice={notice||(hydration.stale?"Status may have changed. Reconnect to refresh.":hydration.loading?"Checking latest request status…":undefined)} avatarSrc={trustedMaintenanceAvatar(card.contact?.avatar_url, process.env.NEXT_PUBLIC_OYI_AVATAR_ORIGIN || process.env.NEXT_PUBLIC_SUPABASE_URL)} onAction={kind=>void action(kind)}/></>}</div>;
 }
