@@ -5,7 +5,7 @@ import {OyiMaintenanceCard,type MaintenanceCardV1,type MaintenanceCardAction} fr
 import {maintenanceService} from "@/services/maintenanceService";
 import {maintenanceMessageAllowed,maintenanceThreadHref} from "@/lib/maintenanceCommunication";
 import {useSessionStore} from "@/store/useSessionStore";
-function safeAvatar(raw:string|null|undefined){try{const u=new URL(raw||""),o=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL||"");return u.origin===o.origin&&u.pathname.startsWith("/storage/v1/object/public/profile-avatars/")?u.href:null}catch{return null}}
+import { trustedMaintenanceAvatar } from "@/lib/maintenanceAvatar";
 export default function ConversationMaintenanceCard({card,estateId,homeId,live,ready}:{card:MaintenanceCardV1;estateId:string|null;homeId:string|null;live:boolean;ready:boolean}){
  const router=useRouter();const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");const flight=useRef<AbortController|null>(null);
  const current=useRef({estateId,homeId,live,ready});current.current={estateId,homeId,live,ready};
@@ -28,5 +28,5 @@ export default function ConversationMaintenanceCard({card,estateId,homeId,live,r
   }catch{if(valid())setNotice("Couldn’t open the work-order conversation.")}finally{if(flight.current===controller){flight.current=null;setBusy(false);}}
  }
  if(!visible)return null;
- return <OyiMaintenanceCard card={card} canView={visible} canMessage={canMessage} canCall={canCall} busy={busy} notice={notice} avatarSrc={safeAvatar(card.contact?.avatar_url)} onAction={kind=>void action(kind)}/>;
+ return <OyiMaintenanceCard card={card} canView={visible} canMessage={canMessage} canCall={canCall} busy={busy} notice={notice} avatarSrc={trustedMaintenanceAvatar(card.contact?.avatar_url, process.env.NEXT_PUBLIC_OYI_AVATAR_ORIGIN || process.env.NEXT_PUBLIC_SUPABASE_URL)} onAction={kind=>void action(kind)}/>;
 }
