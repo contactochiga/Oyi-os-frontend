@@ -6,9 +6,18 @@ import UserNotifications
 class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
 
     var window: UIWindow?
+    #if OYI_PRODUCTION_RELEASE_CANARY && OYI_PRODUCTION_VOICE_ENROLLMENT && OYI_PRODUCTION_NATIVE_VOICE_RECEIVE && !DEBUG && !OYI_PRIVATE_NATIVE_VOICE_SANDBOX && !OYI_PRIVATE_NATIVE_VOICE_ACCEPTANCE
+    private var productionVoiceCanary: AnyObject?
+    #endif
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        #if OYI_PRODUCTION_RELEASE_CANARY && OYI_PRODUCTION_VOICE_ENROLLMENT && OYI_PRODUCTION_NATIVE_VOICE_RECEIVE && !DEBUG && !OYI_PRIVATE_NATIVE_VOICE_SANDBOX && !OYI_PRIVATE_NATIVE_VOICE_ACCEPTANCE
+        if #available(iOS 15.0, *) {
+            productionVoiceCanary=NativeProductionVoiceCanaryHost.configure(
+                approvedCanaryBuildEnrollment:{true},privatePilotRunning:false)
+        }
+        #endif
         return true
     }
 
@@ -27,6 +36,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
+        #if OYI_PRODUCTION_RELEASE_CANARY && OYI_PRODUCTION_VOICE_ENROLLMENT && OYI_PRODUCTION_NATIVE_VOICE_RECEIVE && !DEBUG && !OYI_PRIVATE_NATIVE_VOICE_SANDBOX && !OYI_PRIVATE_NATIVE_VOICE_ACCEPTANCE
+        if #available(iOS 15.0, *),let host=productionVoiceCanary as? NativeProductionVoiceCanaryHost,
+           let view=(window?.rootViewController as? OyiBridgeViewController)?.bridge?.webView {
+            host.attachBundledWebView(view)
+            host.refreshCallPresentation()
+            host.becameAvailableOnline()
+        }
+        #endif
         // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
     }
 
