@@ -1,7 +1,7 @@
-const assert=require("node:assert/strict");
-const fs=require("node:fs");
-const ts=require("typescript");
-const {createContext,runInContext}=require("node:vm");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import ts from "typescript";
+import {createContext,runInContext} from "node:vm";
 const paths=["nativeProductionVoicePermit"];
 const appId="71234567-0000-4000-8000-000000000001";
 const permitId="71234567-0000-4000-8000-000000000002";
@@ -14,9 +14,9 @@ function load(window,env,fetch,navigator={onLine:true}){
   const ctx=createContext({window,navigator,process:{env},fetch,AbortController,Event,setTimeout,clearTimeout});
   for(const name of paths){
     const script=ts.transpileModule(fs.readFileSync(`src/services/${name}.ts`,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-    const module={exports:{}};
-    runInContext(`(function(module,exports,require){${script}})`,ctx)(module,module.exports,key=>modules[key]);
-    modules["./"+name]=module.exports;
+    const evaluated={exports:{}};
+    runInContext(`(function(module,exports,require){${script}})`,ctx)(evaluated,evaluated.exports,key=>modules[key]);
+    modules["./"+name]=evaluated.exports;
   }
   return modules["./nativeProductionVoicePermit"];
 }
