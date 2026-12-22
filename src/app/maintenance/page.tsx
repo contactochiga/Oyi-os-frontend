@@ -2,17 +2,20 @@
 "use client";
 import {createResumeRevalidation,subscribeConsumerResume} from "@/lib/resumeRevalidation";
 
+import { maintenanceMessageAllowed, maintenanceThreadHref } from "@/lib/maintenanceCommunication";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import ConsumerShell from "../components/ConsumerShell";
 import {OyiStarRating} from "../components/OyiRefreshControls";
 import { PhysicalWorkspaceChrome } from "../components/ConsumerDesktopRail";
 import OyiConversationWorkspace from "../components/OyiConversationWorkspace";
-import { LayoutDashboard, ClipboardList, History, Paperclip, Camera, Image as ImageIcon, X, RefreshCw, ChevronDown } from "lucide-react";
+import { LayoutDashboard, ClipboardList, History, Paperclip, Camera, Image as ImageIcon, X, RefreshCw, ChevronDown, MessageCircle, Phone, Check } from "lucide-react";
 import useActiveContext from "@/hooks/useActiveContext";
 import { getSocket } from "@/services/socket";
 import {roomsService,type RoomDTO} from "@/services/roomsService";
 import { maintenanceService, type MaintenanceTicket, type MaintenanceDetail } from "@/services/maintenanceService";
-import { FiCheckCircle, FiChevronRight, FiDroplet, FiTool, FiWind, FiZap } from "react-icons/fi";
+import { FiChevronRight, FiDroplet, FiTool, FiWind, FiZap } from "react-icons/fi";
 
 function nice(s?: string) {
   const x = String(s || "open").replaceAll("_", " ");
@@ -146,6 +149,7 @@ function RequestFeatureCard({ticket,onOpen}:{ticket:MaintenanceTicket;onOpen:()=
 function RecentRequestCard(props:{ticket:MaintenanceTicket;onOpen:()=>void}){return <RequestFeatureCard {...props}/>}
 
 export default function MaintenancePage() {
+  const router = useRouter();
   const activeContext = useActiveContext();
   const contextReady = activeContext.ready;
   const requestRef = useRef(0);
@@ -153,9 +157,36 @@ export default function MaintenancePage() {
   const [err, setErr] = useState<string | null>(null);
   const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<MaintenanceTicket | null>(null);
+  const openedFromChat=useRef("");
+  useEffect(()=>{if(!contextReady||activeContext.switching||!tickets.length)return;const q=new URLSearchParams(window.location.search),id=q.get("requestId"),estate=q.get("estateId"),home=q.get("homeId");if(!id||estate!==activeContext.estate_id||home!==activeContext.home_id||openedFromChat.current===id)return;const match=tickets.find(t=>t.id===id&&(!t.home_id||t.home_id===home)&&(!t.estate_id||t.estate_id===estate));if(match){openedFromChat.current=id;setSelectedTicket(match);}},[tickets,contextReady,activeContext.contextKey,activeContext.switching,activeContext.estate_id,activeContext.home_id]);
   const [detail,setDetail]=useState<MaintenanceDetail|null>(null);
   const [detailError,setDetailError]=useState<string|null>(null);
   const [detailLoading,setDetailLoading]=useState(false);
+  const [communicationBusy,setCommunicationBusy]=useState(false);
+  const [communicationNotice,setCommunicationNotice]=useState("");
+  const communicationFlight=useRef<AbortController|null>(null);
+  useEffect(()=>{
+    setCommunicationBusy(false);
+    setCommunicationNotice("");
+    return ()=>{communicationFlight.current?.abort();communicationFlight.current=null;};
+  },[selectedTicket?.id,activeContext.contextKey]);
+  async function openJobMessage() {
+    const requestId=selectedTicket?.id, homeId=activeContext.home_id, estateId=activeContext.estate_id;
+    if (!contextReady || !requestId || !homeId || !estateId || detail?.request.id!==requestId ||
+        !maintenanceMessageAllowed(detail.request.communication ?? detail.communication) || communicationFlight.current) return;
+    const flight=new AbortController();
+    communicationFlight.current=flight;
+    setCommunicationBusy(true);
+    setCommunicationNotice("");
+    try {
+      const result=await maintenanceService.openCommunicationThread(requestId,{home_id:homeId,estate_id:estateId},flight.signal);
+      if (flight.signal.aborted) return;
+      const href=maintenanceThreadHref(result,{request_id:requestId,home_id:homeId,estate_id:estateId});
+      if (href) { setSelectedTicket(null); router.push(href); }
+      else setCommunicationNotice("The job conversation could not be confirmed.");
+    } catch { if (!flight.signal.aborted) setCommunicationNotice("Couldn’t open the job conversation. Try again."); }
+    finally { if (communicationFlight.current===flight) { communicationFlight.current=null; setCommunicationBusy(false); } }
+  }
   const [detailRevision,setDetailRevision]=useState(0);
   const [reviewBusy,setReviewBusy]=useState(false);
   const [reviewRating,setReviewRating]=useState(0);
@@ -182,7 +213,6 @@ export default function MaintenancePage() {
     if(result.ok)setAppointmentReason("");
     setDetailRevision(v=>v+1);await load();
   }
-  const [askTarget,setAskTarget]=useState<string|null>(null);
   const [view,setView]=useState<"overview"|"requests"|"history">("overview");
   const [query,setQuery]=useState("");
 
@@ -273,7 +303,7 @@ export default function MaintenancePage() {
   const ongoingTickets = useMemo(() => tickets.filter((ticket) => !isTerminal(ticket.status)), [tickets]);
   const recentTickets = useMemo(() => tickets.filter((ticket) => isTerminal(ticket.status)), [tickets]);
   const sections = [{key:"overview",label:"Overview",Icon:LayoutDashboard},{key:"requests",label:"Requests",Icon:ClipboardList},{key:"history",label:"History",Icon:History}] as const;
-  const nav=(mobile=false)=><nav aria-label="Maintenance sections" className={mobile?"oyi-mobile-module-tabs lg:hidden":undefined}>{sections.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setQuery("");setSelectedTicket(null);setAskTarget(null);}} className={mobile?"oyi-mobile-module-tab":"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
+  const nav=(mobile=false)=><nav aria-label="Maintenance sections" className={mobile?"oyi-mobile-module-tabs lg:hidden":undefined}>{sections.map(({key,label,Icon})=><button key={key} type="button" aria-current={view===key?"page":undefined} onClick={()=>{setView(key);setQuery("");setSelectedTicket(null);}} className={mobile?"oyi-mobile-module-tab":"oyi-security-section-link flex items-center gap-2"}><Icon size={16}/>{label}</button>)}</nav>;
   const matches=(ticket:MaintenanceTicket)=>[ticket.title,ticket.description,ticket.category,ticket.status].join(" ").toLowerCase().includes(query.toLowerCase());
   async function load(silent=false) {
     if(createLock.current)return;
@@ -352,7 +382,7 @@ export default function MaintenancePage() {
   useEffect(() => {
     requestRef.current += 1;
     setTickets([]);
-    setSelectedTicket(null);setAskTarget(null);setQuery("");
+    setSelectedTicket(null);setQuery("");
     setShowNew(false);
     setAttachments([]);setAttachmentError("");setUploadTicketId(null);
     setForm({ description: "", category: "general", priority: "medium" });
@@ -520,25 +550,47 @@ export default function MaintenancePage() {
           </div>
         </div>
       )}
-      {selectedTicket ? (
-        <div className="fixed inset-0 z-[125]">
+      {selectedTicket && typeof document !== "undefined" ? createPortal(
+        <div className="fixed inset-0 z-[1000] flex items-end justify-center sm:items-center">
           <button type="button" aria-label="Close request details" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => !reviewBusy&&!appointmentBusy&&setSelectedTicket(null)} />
-          <section role="dialog" aria-modal="true" aria-label="Maintenance request details" className="absolute inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-h-[min(85dvh,calc(100dvh-32px))] flex flex-col overflow-hidden max-w-lg rounded-2xl border border-sky-100/15 bg-[var(--ois-maintenance-canvas)] shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--ois-line-100)] bg-[var(--ois-maintenance-canvas)] px-5 py-4">
+          <section role="dialog" aria-modal="true" aria-label="Maintenance request details" className="relative mx-2 mb-2 flex w-full max-w-lg max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-24px)] flex-col overflow-hidden rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-maintenance-canvas)] shadow-xl sm:mx-4 sm:mb-0 sm:max-h-[85dvh]" style={{paddingBottom:"env(safe-area-inset-bottom)"}}>
+            <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[var(--ois-line-100)] bg-[var(--ois-maintenance-canvas)] px-4 py-3">
               <div className="min-w-0">
-                <div className="text-[10px] uppercase tracking-[0.22em] text-sky-100/54">Maintenance request</div>
-                <h2 className="mt-1 truncate text-lg font-semibold tracking-[-0.04em] text-[color:var(--ois-foreground)]">{requestSubject(selectedTicket)}</h2>
+
+                <h2 className="break-words text-base font-semibold tracking-tight text-[color:var(--ois-foreground)]">{requestSubject(selectedTicket)}</h2>
                 <div className="mt-1 text-xs text-[color:var(--ois-ink-420)]">{when(selectedTicket.created_at)} · {selectedTicket.category ? String(selectedTicket.category).toUpperCase() : "GENERAL"}</div>
               </div>
               <div className="flex items-center gap-2"><StatusPill status={detail?.request.status||selectedTicket.status}/><button type="button" aria-label="Close details" disabled={reviewBusy||appointmentBusy} onClick={()=>setSelectedTicket(null)} className="rounded-lg p-1.5 text-[color:var(--ois-ink-600)] hover:bg-[var(--ois-wash-100)]"><X size={18}/></button></div>
             </div>
-            <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-5 pt-1">
+            <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 pt-1">
             {selectedTicket.description&&selectedTicket.description.trim().toLowerCase()!==selectedTicket.title.trim().toLowerCase()?<p className="mt-3 whitespace-pre-line text-sm leading-5 text-[color:var(--ois-ink-700)]">{selectedTicket.description}</p>:null}
-            <div className="mt-4"><MaintenanceProgress status={detail?.request.status||selectedTicket.status}/></div>
-            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-[var(--ois-line-100)] py-3 text-xs"><div><dt className="text-[color:var(--ois-ink-450)]">Priority</dt><dd className="mt-1 text-[color:var(--ois-ink-850)]">{nice(selectedTicket.priority||"medium")}</dd></div><div><dt className="text-[color:var(--ois-ink-450)]">Location</dt><dd className="mt-1 text-[color:var(--ois-ink-850)]">{detail?.request.room?.name || ((selectedTicket.description || selectedTicket.title || "").match(/\b(kitchen|bathroom|living room|master bedroom|bedroom\s*\d*|laundry room|garage)\b/i)?.[0] ? nice((selectedTicket.description || selectedTicket.title || "").match(/\b(kitchen|bathroom|living room|master bedroom|bedroom\s*\d*|laundry room|garage)\b/i)![0])+" (reported, not registered)" : "No specific room recorded")}</dd></div></dl>
-            <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-semibold text-[color:var(--ois-foreground)]">Responsible Facility contact</h3><button type="button" aria-label="Refresh request details" title="Refresh request details" disabled={detailLoading||reviewBusy||appointmentBusy} onClick={()=>{setDetailRevision(v=>v+1);void retrieveEvidence();}} className="rounded-md p-1 text-[color:var(--ois-ink-450)] hover:text-sky-200"><RefreshCw size={14} className={detailLoading?"animate-spin":""}/></button></div>
+            <div className="mt-3"><MaintenanceProgress status={detail?.request.status||selectedTicket.status}/></div>
+            <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-y border-[var(--ois-line-100)] py-2.5 text-xs"><div><dt className="text-[color:var(--ois-ink-450)]">Priority</dt><dd className="mt-1 text-[color:var(--ois-ink-850)]">{nice(selectedTicket.priority||"medium")}</dd></div><div><dt className="text-[color:var(--ois-ink-450)]">Location</dt><dd className="mt-1 text-[color:var(--ois-ink-850)]">{detail?.request.room?.name || ((selectedTicket.description || selectedTicket.title || "").match(/\b(kitchen|bathroom|living room|master bedroom|bedroom\s*\d*|laundry room|garage)\b/i)?.[0] ? nice((selectedTicket.description || selectedTicket.title || "").match(/\b(kitchen|bathroom|living room|master bedroom|bedroom\s*\d*|laundry room|garage)\b/i)![0])+" (reported, not registered)" : "No specific room recorded")}</dd></div></dl>
+            <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-semibold text-[color:var(--ois-foreground)]">Assigned contact</h3><button type="button" aria-label="Refresh request details" title="Refresh request details" disabled={detailLoading||reviewBusy||appointmentBusy} onClick={()=>{setDetailRevision(v=>v+1);void retrieveEvidence();}} className="rounded-md p-1 text-[color:var(--ois-ink-450)] hover:text-sky-200"><RefreshCw size={14} className={detailLoading?"animate-spin":""}/></button></div>
             {detailLoading?<p className="mt-2 text-xs text-[color:var(--ois-ink-550)]">Loading verified request details…</p>:detailError?<p role="alert" className="mt-2 text-xs text-red-200">{detailError}</p>:detail?<div className="mt-2 space-y-3">
-              <section className="text-xs">{detail.request.technician?.verified?<div className="flex items-center gap-3 rounded-xl border border-sky-300/15 bg-sky-400/[0.035] p-3"><span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-[var(--ois-line-150)] bg-sky-950 text-sm font-semibold text-sky-100">{(detail.request.technician.display_name||"Facility technician").trim().split(/\s+/).filter(Boolean).map(part=>part[0]).filter((_,index,all)=>index===0||index===all.length-1).join("").slice(0,2).toUpperCase()}{detail.request.technician.avatar_url?<img src={detail.request.technician.avatar_url} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={e=>{e.currentTarget.style.display="none";}}/>:null}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-[color:var(--ois-foreground)]">{detail.request.technician.display_name||"Facility team member"}</p><p className="text-xs text-[color:var(--ois-ink-550)]">{detail.request.technician.role==="maintenance_operator"?(detail.request.technician.specialization||"Maintenance team member"):"Facility "+nice(detail.request.technician.role)+" · attending technician not confirmed"}</p><p className="mt-1 flex items-center gap-1 text-[10px] text-emerald-200"><FiCheckCircle size={12}/>Verified Facility membership</p></div></div>:<p className="rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-25)] px-3 py-3 text-[color:var(--ois-ink-600)]">{detail.request.assigned?"Assigned · identity not yet verified":"Not assigned yet"}</p>}</section>
+              <section aria-label="Assigned Facility contact" className="text-xs">
+                {detail.request.technician?.verified ? (
+                  <div className="flex items-center gap-2.5 rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-25)] p-3">
+                    <span className="relative shrink-0" aria-label="Verified Facility membership" title="Verified Facility membership">
+                      <span className="relative grid h-12 w-12 place-items-center overflow-hidden rounded-full border border-sky-500/70 bg-[var(--ois-wash-100)] text-sm font-semibold text-[color:var(--ois-foreground)]">
+                        {(detail.request.technician.display_name||"Facility contact").trim().split(/\s+/).filter(Boolean).map(part=>part[0]).filter((_,index,all)=>index===0||index===all.length-1).join("").slice(0,2).toUpperCase()}
+                        {detail.request.technician.avatar_url?<img src={detail.request.technician.avatar_url} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display="none";}}/>:null}
+                      </span>
+                      <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-blue-600 ring-2 ring-[var(--ois-maintenance-canvas)] text-white"><Check size={11} strokeWidth={3}/></span>
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-sm font-semibold text-[color:var(--ois-foreground)]">{detail.request.technician.display_name||"Facility team member"}</p>
+                      <p className="mt-0.5 text-[11px] leading-tight text-[color:var(--ois-ink-550)]">{detail.request.technician.role==="maintenance_operator"?(detail.request.technician.specialization||"Maintenance team member"):"Facility "+nice(detail.request.technician.role)}</p>
+                      {detail.request.technician.role!=="maintenance_operator"?<p className="mt-0.5 text-[10px] leading-tight text-[color:var(--ois-ink-500)]">Attending technician not confirmed</p>:null}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button type="button" aria-label="Message about this request" title="Message assigned contact" disabled={communicationBusy||!contextReady||detail.request.id!==selectedTicket.id||!maintenanceMessageAllowed(detail.request.communication ?? detail.communication)} onClick={()=>void openJobMessage()} className="grid h-10 w-10 place-items-center rounded-full border border-[var(--ois-line-100)] text-[color:var(--ois-foreground)] disabled:opacity-40"><MessageCircle size={18}/></button>
+                      <button type="button" aria-label="Call assigned contact (unavailable)" title="Maintenance calling is not available yet" disabled className="grid h-10 w-10 place-items-center rounded-full border border-[var(--ois-line-100)] text-[color:var(--ois-foreground)] opacity-40"><Phone size={17}/></button>
+                    </div>
+                  </div>
+                ) : <p className="rounded-xl border border-[var(--ois-line-100)] bg-[var(--ois-wash-25)] px-3 py-3 text-[color:var(--ois-ink-600)]">{detail.request.assigned?"Assigned · identity not yet verified":"Not assigned yet"}</p>}
+              </section>
+              {communicationNotice?<p role="status" className="text-xs">{communicationNotice}</p>:null}
               <section className="border-t border-[var(--ois-line-100)] pt-3 space-y-2" aria-label="Maintenance appointment"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Visit appointment</h3>{detail.request.appointment_status?<span className="rounded-full bg-sky-400/10 px-2 py-1 text-[10px] text-sky-200">{nice(detail.request.appointment_status)}</span>:null}</div>
               {detail.request.scheduled_at&&detail.request.scheduled_end_at?<div className="rounded-xl border border-[var(--ois-line-100)] p-3 text-xs space-y-2"><p className="text-[color:var(--ois-ink-850)]">{new Date(detail.request.scheduled_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})} – {new Date(detail.request.scheduled_end_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</p><p className="text-[10px] text-[color:var(--ois-ink-500)]">Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
               {Date.parse(detail.request.scheduled_end_at)>Date.now()&&!["completed","resolved","verified","closed","cancelled","canceled"].includes(detail.request.status)&&["proposed","confirmed"].includes(detail.request.appointment_status||"")?<><textarea aria-label="Optional rescheduling reason" maxLength={1000} value={appointmentReason} onChange={e=>setAppointmentReason(e.target.value)} disabled={appointmentBusy} placeholder="Optional reason for rescheduling" className="w-full rounded-lg border border-[var(--ois-line-100)] bg-black/20 p-2 text-xs"/><div className="flex flex-wrap gap-2"><button type="button" disabled={appointmentBusy||!detail.request.updated_at} onClick={()=>void respondAppointment("reschedule")} className="rounded-lg border border-[var(--ois-line-150)] px-3 py-2 text-xs disabled:opacity-40">Request another time</button>{detail.request.appointment_status==="proposed"?<button type="button" disabled={appointmentBusy||!detail.request.updated_at||!detail.request.technician?.verified} onClick={()=>void respondAppointment("confirm")} className="rounded-lg bg-sky-400/15 px-3 py-2 text-xs text-sky-100 disabled:opacity-40">{appointmentBusy?"Saving…":"Confirm visit"}</button>:null}</div></>:null}</div>:<p className="text-xs text-[color:var(--ois-ink-500)]">{detail.request.appointment_status==="cancelled"?"Previous appointment cancelled.":"Facility will propose a visit window."}</p>}
@@ -548,15 +600,14 @@ export default function MaintenancePage() {
             </div>:null}
             {detail&&["completed","resolved"].includes(detail.request.status)?<details open className="mt-3 border-t border-[var(--ois-line-100)] pt-3"><summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">Review completed work<ChevronDown size={16} className="text-[color:var(--ois-ink-500)]"/></summary><div className="mt-3 space-y-3 rounded-xl bg-[var(--ois-wash-35)] p-3"><p className="text-xs text-[color:var(--ois-ink-700)]">The Facility team has marked this work as completed. Has the issue been resolved to your satisfaction?</p><OyiStarRating value={reviewRating} onChange={setReviewRating} disabled={reviewBusy}/><textarea aria-label="Review feedback" value={reviewFeedback} maxLength={2000} disabled={reviewBusy} onChange={e=>setReviewFeedback(e.target.value)} placeholder="Share your experience or remaining issue" className="w-full rounded-xl border border-[var(--ois-line-100)] bg-black/20 p-3 text-xs"/><div className="grid gap-2 sm:grid-cols-2"><button type="button" disabled={reviewBusy||!reviewFeedback.trim()} onClick={()=>void submitReview("unresolved")} className="rounded-xl border border-[var(--ois-line-150)] px-3 py-2 text-xs disabled:opacity-40">Issue still persists</button><button type="button" disabled={reviewBusy} onClick={()=>void submitReview("resolved")} className="rounded-xl border border-sky-300/20 bg-sky-400/15 px-3 py-2 text-xs font-medium text-sky-100 disabled:opacity-40">Confirm issue resolved</button></div></div></details>:null}
             {reviewNotice?<p role="status" className="mt-3 text-xs text-sky-200">{reviewNotice}</p>:null}
-            <button type="button" disabled={reviewBusy||appointmentBusy} onClick={()=>{setAskTarget(selectedTicket.id);setSelectedTicket(null);}} className="mt-4 w-full rounded-xl border border-sky-300/20 bg-sky-400/10 py-2.5 text-sm text-sky-200">Ask Oyi about this request</button>
             </div>
           </section>
           {expandedPhoto?<div role="dialog" aria-modal="true" aria-label="Attachment preview" className="absolute inset-0 z-10 flex items-center justify-center bg-black/90 p-4" onClick={()=>setExpandedPhoto(null)}><button type="button" aria-label="Close attachment preview" className="absolute right-5 top-5 rounded-full bg-[var(--ois-wash-100)] p-3 text-[color:var(--ois-foreground)]" onClick={()=>setExpandedPhoto(null)}><X size={20}/></button><img src={expandedPhoto.url} alt="Maintenance attachment" referrerPolicy="no-referrer" className="max-h-[80dvh] max-w-full rounded-lg object-contain" onClick={e=>e.stopPropagation()}/></div>:null}
-        </div>
+        </div>, document.body
       ) : null}
       </div>
     </ConsumerShell>
-    {contextReady&&activeContext.home_id?<OyiConversationWorkspace key={activeContext.contextKey+":"+view+":"+(askTarget||"all")} embedded embeddedModule="maintenance" selectedMaintenanceId={askTarget}/>:null}</div>
+    {contextReady&&activeContext.home_id?<OyiConversationWorkspace key={activeContext.contextKey+":"+view} embedded embeddedModule="maintenance"/>:null}</div>
     </PhysicalWorkspaceChrome>
   );
 }

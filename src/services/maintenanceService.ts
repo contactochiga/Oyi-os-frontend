@@ -20,7 +20,7 @@ export type MaintenanceTicket = {
   room_id?: string | null;
 };
 
-export type MaintenanceDetail = { request: MaintenanceTicket & { room?: {id:string;name:string}|null; assigned: boolean; technician?: {id:string;display_name:string|null;avatar_url:string|null;role:string;specialization:string|null;verified:boolean}|null; accepted_at?: string|null; completed_at?: string|null; verified_at?: string|null; closed_at?: string|null; cancelled_at?: string|null; completion_summary?: string|null; evidence_count: number; verified_by_resident: boolean; resident_rating?:number|null; resident_feedback?:string|null }; items: Array<{id:string;action:string;from_status:string|null;to_status:string|null;created_at:string}> };
+export type MaintenanceDetail = { communication?: unknown; request: MaintenanceTicket & { communication?: unknown; room?: {id:string;name:string}|null; assigned: boolean; technician?: {id:string;display_name:string|null;avatar_url:string|null;role:string;specialization:string|null;verified:boolean}|null; accepted_at?: string|null; completed_at?: string|null; verified_at?: string|null; closed_at?: string|null; cancelled_at?: string|null; completion_summary?: string|null; evidence_count: number; verified_by_resident: boolean; resident_rating?:number|null; resident_feedback?:string|null }; items: Array<{id:string;action:string;from_status:string|null;to_status:string|null;created_at:string}> };
 
 function pickError(err: any, fallback: string) {
   const status = Number(err?.response?.status || 0);
@@ -33,6 +33,10 @@ function pickError(err: any, fallback: string) {
 }
 
 export const maintenanceService = {
+  async openCommunicationThread(id:string, scope:{home_id:string;estate_id:string},signal:AbortSignal):Promise<unknown> {
+    const res=await API.post(`/maintenance/${encodeURIComponent(id)}/communication/thread`,undefined,{params:scope,signal});
+    return res.data;
+  },
   async respondAppointment(id:string,scope:{home_id:string;estate_id?:string|null},payload:{decision:"confirm"|"reschedule";scheduled_at:string;scheduled_end_at:string;expected_updated_at:string;reason?:string}):Promise<{ok?:boolean;error?:string;timeline_recorded?:boolean}>{
     try {const res=await API.post(`/maintenance/${encodeURIComponent(id)}/appointment`,payload,{params:scope});return res.data;}
     catch(err:any){return {error:pickError(err,"Unable to save appointment response")};}
