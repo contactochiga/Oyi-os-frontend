@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import datetime as dt
 import importlib.util
+import json
 import pathlib
 import plistlib
 import re
@@ -61,6 +62,30 @@ assert not any("SKIP_INSTALL = YES;" in settings for _,settings in configs if f"
 embed=re.search(r"(?ms)/\* Embed Watch Content \*/ = \{(.*?)^\t\t\};",proj).group(1)
 assert 'dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";' in embed
 assert "OyiWatch.app in Embed Watch Content" in embed
+
+app_configs={name:settings for name,settings in configs if f"PRODUCT_BUNDLE_IDENTIFIER = {module.APP};" in settings}
+assert set(app_configs)=={"Debug","Release","ProductionVoiceCanary"}
+for bundle_configs in (app_configs,watch_configs):
+    assert "MARKETING_VERSION = 1.0.2;" in bundle_configs["ProductionVoiceCanary"]
+    assert all("MARKETING_VERSION = 1.0;" in bundle_configs[name] for name in ("Debug","Release"))
+ordinary_modes=plistlib.loads((apple/"Info.plist").read_bytes())["UIBackgroundModes"]
+canary_modes=plistlib.loads((apple/"Info.ProductionVoiceCanary.plist").read_bytes())["UIBackgroundModes"]
+assert "processing" in ordinary_modes and "processing" not in canary_modes
+assert set(canary_modes)==(set(ordinary_modes)-{"processing"})|{"voip"}
+assert {"voip","remote-notification"} <= set(canary_modes)
+icons=root/"native/watchos/OyiWatch/Assets.xcassets/AppIcon.appiconset"
+icon_names={entry["filename"] for entry in json.loads((icons/"Contents.json").read_text())["images"] if "filename" in entry}
+assert icon_names=={icon.name for icon in icons.glob("*.png")}
+for name in icon_names:
+    png=(icons/name).read_bytes()
+    # IHDR color type 2 is truecolor without an alpha channel; reject tRNS chunks.
+    assert png[:16]==b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" and png[25]==2
+    offset=8
+    while offset<len(png):
+        length=int.from_bytes(png[offset:offset+4],"big")
+        assert png[offset+4:offset+8]!=b"tRNS"
+        offset+=length+12
+    assert offset==len(png)
 schemes=root/"ios/App/App.xcodeproj/xcshareddata/xcschemes"
 assert ET.parse(schemes/"App.xcscheme").find("ArchiveAction").attrib["buildConfiguration"]=="Release"
 assert ET.parse(schemes/"ProductionVoiceCanary.xcscheme").find("ArchiveAction").attrib["buildConfiguration"]=="ProductionVoiceCanary"
