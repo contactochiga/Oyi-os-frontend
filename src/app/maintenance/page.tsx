@@ -157,6 +157,8 @@ export default function MaintenancePage() {
   const [err, setErr] = useState<string | null>(null);
   const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<MaintenanceTicket | null>(null);
+  const openedFromChat=useRef("");
+  useEffect(()=>{if(!contextReady||activeContext.switching||!tickets.length)return;const q=new URLSearchParams(window.location.search),id=q.get("requestId"),estate=q.get("estateId"),home=q.get("homeId");if(!id||estate!==activeContext.estate_id||home!==activeContext.home_id||openedFromChat.current===id)return;const match=tickets.find(t=>t.id===id&&(!t.home_id||t.home_id===home)&&(!t.estate_id||t.estate_id===estate));if(match){openedFromChat.current=id;setSelectedTicket(match);}},[tickets,contextReady,activeContext.contextKey,activeContext.switching,activeContext.estate_id,activeContext.home_id]);
   const [detail,setDetail]=useState<MaintenanceDetail|null>(null);
   const [detailError,setDetailError]=useState<string|null>(null);
   const [detailLoading,setDetailLoading]=useState(false);

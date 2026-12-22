@@ -15,6 +15,8 @@ import UnreadBadge from "./UnreadBadge";
 import OyiUserAvatar from "./OyiUserAvatar";
 import OyiTaskExpression from "./OyiTaskExpression";
 import ContextualDeviceCard, { contextualDeviceId } from "./ContextualDeviceCard";
+import ConversationMaintenanceCard from "./ConversationMaintenanceCard";
+import {readMaintenanceCard,readOperationalBlock,OyiOperationalBlock} from "oyi-interaction";
 import ConversationCommunityPost from "./community/ConversationCommunityPost";
 import { canonicalProgressLabel } from "../../services/conversationProgress";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
@@ -448,12 +450,14 @@ function ConversationTable({ card }: { card: Record<string, any> }) {
   );
 }
 
-function StructuredCards({ cards, onTarget, estateId }: { cards?: Array<Record<string, any>>; onTarget: (target: OyiTarget | null | undefined) => boolean; estateId: string | null }) {
+function StructuredCards({ cards, onTarget, estateId,homeId,live,ready }: { cards?: Array<Record<string, any>>; onTarget: (target: OyiTarget | null | undefined) => boolean; estateId: string | null;homeId:string|null;live:boolean;ready:boolean }) {
   const visibleCards = (cards || []).filter((card) => !["capability", "capability_registry"].includes(String(card?.type || "")));
   if (!visibleCards.length) return null;
   return (
     <div className="mt-3 space-y-2">
       {visibleCards.slice(0, 3).map((card, index) => {
+        if(card.type === "maintenance_request"){const parsed=readMaintenanceCard(card);return parsed?<ConversationMaintenanceCard key={parsed.request_id+":"+index} card={parsed} estateId={estateId} homeId={homeId} live={live} ready={ready}/>:null;}
+        const block=readOperationalBlock(card);if(block)return <OyiOperationalBlock key={card.type+":"+index} block={block}/>;
         if(card.type === "community_post") return <ConversationCommunityPost key={`${estateId}:${card.post_id}:${index}`} card={card} estateId={estateId}/>;
         const items = Array.isArray(card.items) ? card.items : [];
         const isTable = String(card.type || "") === "table";
@@ -1676,7 +1680,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                       {!message.pending && message.role === "assistant" ? (
                         <>
                           {shouldRenderSupport(message.display_mode) ? <>
-                            <StructuredCards cards={message.cards} onTarget={openTarget} estateId={activeContext.estate_id || null} />
+                            <StructuredCards cards={message.cards} onTarget={openTarget} estateId={activeContext.estate_id || null} homeId={activeContext.home_id||null} live={message===messages[messages.length-1]} ready={activeContext.ready&&!activeContext.switching} />
                             <OperatingStatus execution={message.execution} />
                             {!message.confirmations?.length ? <ReviewCard workflow={message.execution?.workflow as Record<string, any> | undefined} /> : null}
                             <ActionLifecycleCard execution={message.execution} hasConfirmationPrompt={Boolean(message.confirmations?.length)} />
