@@ -1,4 +1,8 @@
-const assert=require("node:assert/strict"),fs=require("node:fs"),ts=require("typescript"),vm=require("node:vm");
+void (async () => {
+const { default: assert } = await import("node:assert/strict");
+const { default: fs } = await import("node:fs");
+const { default: ts } = await import("typescript");
+const { default: vm } = await import("node:vm");
 const ctx={exports:{},URLSearchParams};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync("src/lib/maintenanceCommunication.ts","utf8"),
   {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,ctx);
@@ -28,3 +32,4 @@ assert.match(page,/createPortal\(/);
 assert.match(page,/aria-label="Message about this request"/);
 assert.match(page,/aria-label="Call assigned contact \(unavailable\)"[^>]* disabled /);
 assert.doesNotMatch(page,/Ask Oyi about this request/);
+})().catch(error => { console.error(error); process.exitCode = 1; });
