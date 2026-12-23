@@ -1742,25 +1742,30 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                     ? conversationVisitorPresentation(rawDisplayContent,message.cards||[],{estate_id:deviceScope.estateId,home_id:deviceScope.homeId}) : null;
                   const displayContent = visitorPresentation ? `${visitorPresentation.text} ${visitorPresentation.linkText}.` : rawDisplayContent;
                   const visitorCaption = visitorPresentation ? <div className="oyi-caption" aria-live={message===messages[messages.length-1]?"polite":undefined}><div className="oyi-caption-entry" data-kind="oyi_response"><p className="oyi-caption-line" data-kind="oyi_response"><span className="oyi-visually-hidden">Oyi: </span>{visitorPresentation.text} <Link prefetch={false} href={visitorPresentation.href} className="oyi-inline-detail-link"><OyiDetailLinkText>{visitorPresentation.linkText}</OyiDetailLinkText></Link></p></div></div> : null;
+                  const support = shouldRenderSupport(message.display_mode);
+                  const maintenanceCards = support && message.role==="assistant" && !message.pending && !visitorPresentation
+                    ? (message.cards||[]).filter(card=>card.type==="maintenance_request") : [];
+                  const exactMaintenance = maintenanceCards.length===1 ? readMaintenanceCard(maintenanceCards[0]) : null;
+                  const inlineModuleActions = message.role==="assistant" && !message.pending && deviceScope && user?.id && !exactMaintenance && !visitorPresentation && !message.confirmations?.length ? (message.suggested_actions||[]).filter(action=>(action.action_type||action.type)==="navigation" && !action.target && typeof action.label==="string" && action.label.trim() && ["/maintenance","/security","/visitors","/utilities","/wallet","/community","/devices","/messages","/scenes","/automation","/services","/rooms","/notifications"].includes(action.route)) : [];
+                  const moduleLinks = inlineModuleActions.length ? <>{inlineModuleActions.map((action,i)=><span key={action.route+":"+i}>{i?" · ":""}<Link prefetch={false} href={action.route} className="oyi-inline-detail-link"><OyiDetailLinkText>{action.label}</OyiDetailLinkText></Link></span>)}</>:null;
+                  const remainingCards = exactMaintenance ? (message.cards||[]).filter(card=>card!==maintenanceCards[0]) : message.cards;
+                  const renderCaption = (link?: React.ReactNode) => {
+                    const inlineLink=link||moduleLinks;
+                    const caption = inlineLink ? <div className="oyi-caption" aria-live={message===messages[messages.length-1]?"polite":undefined}><div className="oyi-caption-entry" data-kind="oyi_response"><p className="oyi-caption-line" data-kind="oyi_response"><span className="oyi-visually-hidden">Oyi: </span>{displayContent}{" "}{inlineLink}</p></div></div> : visitorCaption || <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{kind:message.role==="user"?"user_final":message.state==="clarification_required"?"clarification":"oyi_response",text:displayContent}]}/>;
+                    return !desktop && message.role==="assistant" ? <OyiMobileReply text={displayContent} helpful={Boolean(helpfulResponses[message.id])} reading={readingReplyId===message.id} onListen={()=>speakResponse(displayContent,false,undefined,message.id)} onStopReading={stopReplyReading} onHelpful={()=>markHelpful(message)}>{caption}</OyiMobileReply>:caption;
+                  };
                   return (
                   <article key={message.id} className="oyi-reference-message" data-role={message.role}>
                     <div className="oyi-reference-message-body">
                       {message.role==="assistant" ? <OyiTaskExpression evidence={message}/> : null}
-                      {!message.pending ? (!desktop && message.role === "assistant" ? (
-                        <OyiMobileReply text={displayContent} helpful={Boolean(helpfulResponses[message.id])}
-                          reading={readingReplyId === message.id}
-                          onListen={() => { speakResponse(displayContent, false, undefined, message.id); }}
-                          onStopReading={stopReplyReading} onHelpful={() => markHelpful(message)}>
-                          {visitorCaption || <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{ kind: message.state === "clarification_required" ? "clarification" : "oyi_response", text: displayContent }]} />}
-                        </OyiMobileReply>
-                      ) : visitorCaption || <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{ kind: message.role === "user" ? "user_final" : message.state === "clarification_required" ? "clarification" : "oyi_response", text: displayContent }]} />) : null}
+                      {!message.pending ? exactMaintenance ? <ConversationMaintenanceCard key={exactMaintenance.request_id} card={exactMaintenance} estateId={activeContext.estate_id||null} homeId={activeContext.home_id||null} live={message===messages[messages.length-1]} ready={activeContext.ready&&!activeContext.switching} renderCaption={renderCaption}/> : renderCaption() : null}
                       {!message.pending && message.role === "assistant" && (message.persistence_saved === false || message.warnings?.some((warning) => /not saved|history/i.test(warning))) ? (
                         <OyiNotice tone="warning">This response could not be saved to History.</OyiNotice>
                       ) : null}
                       {!message.pending && message.role === "assistant" ? (
                         <>
                           {shouldRenderSupport(message.display_mode) ? <>
-                            <StructuredCards cards={message.cards} onTarget={openTarget} estateId={activeContext.estate_id || null} homeId={activeContext.home_id||null} live={message===messages[messages.length-1]} ready={activeContext.ready&&!activeContext.switching} />
+                            <StructuredCards cards={remainingCards} onTarget={openTarget} estateId={activeContext.estate_id || null} homeId={activeContext.home_id||null} live={message===messages[messages.length-1]} ready={activeContext.ready&&!activeContext.switching} />
                             <OperatingStatus execution={message.execution} />
                             {!message.confirmations?.length ? <ReviewCard workflow={message.execution?.workflow as Record<string, any> | undefined} /> : null}
                             <ActionLifecycleCard execution={message.execution} hasConfirmationPrompt={Boolean(message.confirmations?.length)} />
@@ -1778,7 +1783,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                               onContinue={(route) => router.push(route)}
                             />
                             <SourceLabels sources={message.sources} />
-                            <SuggestedActions actions={message.suggested_actions} onOpen={(route) => router.push(route)} onTarget={openTarget} />
+                            <SuggestedActions actions={(message.suggested_actions||[]).filter(action=>!inlineModuleActions.includes(action))} onOpen={(route) => router.push(route)} onTarget={openTarget} />
                           </> : (message.presentation_policy?.primary === "execution" || Boolean(actionResultView({ execution: message.execution })?.terminal)) ? (
                             // An action outcome turn: the canonical action truth is its status.
                             <ActionLifecycleCard execution={message.execution} hasConfirmationPrompt={Boolean(message.confirmations?.length)} />

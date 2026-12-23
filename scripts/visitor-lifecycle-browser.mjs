@@ -13,7 +13,7 @@ const user={id:actor,role:"resident",estate_id,home_id,full_name:"Fixture Reside
 const token=["{}",JSON.stringify(user),"fixture-no-signature"].map(v=>Buffer.from(v).toString("base64url")).join(".");
 const estate={id:estate_id,name:"Fixture Estate"},home={id:home_id,name:"Fixture Home",estate_id};
 const pass={id:visitor_id,estate_id,home_id,created_by:actor,visitor_name:"Fixture John",visitor_phone:"08012345678",purpose:"Test visit",status:"active",access_code:"00000042",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3600000).toISOString()};
-const chatVisitor=id(70); const chatPass={...pass,id:chatVisitor,visitor_name:"Fixture Chat Guest",access_code:"00000073"};
+const restoredThread=id(94),actionId=id(95); const chatVisitor=id(70); const chatPass={...pass,id:chatVisitor,visitor_name:"Fixture Chat Guest",access_code:"00000073"};
 const snapshot={type:"visitor_pass",version:1,visitor_id,estate_id,home_id,visitor_name:pass.visitor_name,status:pass.status,expires_at:pass.expires_at,observed_at:new Date().toISOString(),access_code:"99999999",visitor_phone:"08000000000"};
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BINARY});
 try{
@@ -41,6 +41,14 @@ try{
      const reply=isList?"Two visitor access records are on file.":isCreated?"Visitor pass created and verified for Fixture Chat Guest.":"Fixture John's visitor pass is awaiting approval. Open the pass for current details and sharing if eligible.";
      data={ok:true,response:{id:isList?id(72):isCreated?id(71):id(10),thread_id:thread,reply,message:reply,display_mode:isList?"list":width===390?"conversation":"detail",presentation_policy:{primary:isList?"table":width===390?"execution":"detail"},cards:isList?[{type:"table",title:"Visitor access",columns:[{key:"number",label:"#"},{key:"visitor",label:"Visitor"},{key:"status",label:"Status"}],rows:[{number:1,visitor:"Fixture Chat Guest",status:"Denied"},{number:2,visitor:"Fixture John",status:"Checked out"}]}]:[isCreated?{...snapshot,visitor_id:chatVisitor}:snapshot],persistence_saved:true,execution:{status:isCreated?"confirmed":"read_only"}}};}
    else if(p==="/oyi/threads")data={ok:true,threads:[]};
+   else if(p==="/oyi/threads/"+restoredThread+"/messages")data={ok:true,thread:{id:restoredThread,title:"Fixture restored visitor",surface:"consumer",estate_id,home_id},messages:[
+    {id:id(96),role:"user",content:"Show my visitor pass"},
+    {id:id(97),role:"assistant",content:"Here is the visitor pass. Open the pass for current details.",cards:[snapshot],metadata:{display_mode:"detail",persistence_saved:true}},
+    {id:id(98),role:"user",content:"Create another synthetic visitor pass"},
+    {id:id(99),role:"assistant",content:"Create this visitor pass? Facility approval is required before entry.",metadata:{display_mode:"detail",workflow:{status:"awaiting_approval",operation:"visitor.create"}}},
+    {id:id(100),role:"user",content:"Confirm"},
+    {id:id(101),role:"assistant",content:"Visitor pass created and verified for Fixture Chat Guest. Open the pass for current details.",cards:[{...snapshot,visitor_id:chatVisitor,visitor_name:chatPass.visitor_name}],metadata:{display_mode:"detail",persistence_saved:true,action:{action_id:actionId,status:"confirmed",requested_operation:"visitor.create",target:{label:"Fixture Chat Guest"}},workflow:{status:"completed",operation:"visitor.create"}}}
+   ].map((row,i)=>({...row,created_at:new Date(Date.now()-(60-i)*1000).toISOString()}))};
    else if(p==="/oyi/threads/"+thread+"/messages")data={ok:true,thread:{id:thread,title:"Fixture visitor",surface:"consumer",estate_id,home_id},messages:[]};
    else if(p.endsWith("/users"))data={users:[]};else if(p.endsWith("/rooms"))data={rooms:[],home};
    await route.fulfill({json:data,headers});});
@@ -99,7 +107,13 @@ try{
   assert.equal(await visitorTable.getByText(chatPass.access_code,{exact:true}).count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   assert.equal(requests.filter(x=>x[0]==="POST"&&x[1]==="/visitors").length,2);
-  assert.deepEqual(errors,[]);console.log("Consumer "+width+"px: actual canonical constraints/normalized manual form, selected pass wire, recoverable failure, scope, owner share, verified/entry/exit, terminal expiry, denied detail, live chat detail route passed.");
+  await page.goto(app+"/ai?threadId="+restoredThread);
+  await page.getByText("Visitor action confirmed",{exact:true}).waitFor();
+  await page.getByRole("article",{name:"Visitor access pass"}).filter({hasText:"Fixture Chat Guest"}).getByText("Denied",{exact:true}).waitFor();
+  assert.equal(await page.getByRole("link",{name:"Open the pass for current details",exact:true}).count(),2);
+  assert.equal(await page.getByRole("article",{name:"Visitor access pass"}).count(),2);
+  assert.equal(await page.getByRole("button",{name:"Share invitation",exact:true}).count(),0);
+  assert.deepEqual(errors,[]);console.log("Consumer restored multi-turn visitor history passed at "+width+"px");console.log("Consumer "+width+"px: actual canonical constraints/normalized manual form, selected pass wire, recoverable failure, scope, owner share, verified/entry/exit, terminal expiry, denied detail, live chat detail route passed.");
   await ctx.close();
  }
 }catch(error){console.error(error);throw error;}finally{await browser.close();await new Promise(r=>server.close(r));}

@@ -2,17 +2,41 @@
   "redirects": [
     {
       "source": "/index.txt",
-      "has": [{ "type": "header", "key": "accept", "value": ".*text/html.*" }],
-      "missing": [{ "type": "header", "key": "rsc" }],
+      "has": [
+        {
+          "type": "header",
+          "key": "accept",
+          "value": ".*text/html.*"
+        }
+      ],
+      "missing": [
+        {
+          "type": "header",
+          "key": "rsc"
+        }
+      ],
       "destination": "/",
       "permanent": false
     },
     {
       "source": "/:path*.txt",
-      "has": [{ "type": "header", "key": "accept", "value": ".*text/html.*" }],
-      "missing": [{ "type": "header", "key": "rsc" }],
+      "has": [
+        {
+          "type": "header",
+          "key": "accept",
+          "value": ".*text/html.*"
+        }
+      ],
+      "missing": [
+        {
+          "type": "header",
+          "key": "rsc"
+        }
+      ],
       "destination": "/:path*",
       "permanent": false
     }
-  ]
+  ],
+  "installCommand": "npm ci --prefer-online",
+  "buildCommand": "npm run build"
 }
