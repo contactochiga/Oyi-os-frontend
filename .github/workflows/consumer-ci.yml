@@ -51,7 +51,9 @@ jobs:
         run: node scripts/automation-suggestion-review-regression.mjs
 
       - name: Security workspace authority regression
-        run: node scripts/security-workspace-authority-smoke.mjs
+        run: |
+          node scripts/security-workspace-authority-smoke.mjs
+          node scripts/security-desk-shortcut-smoke.mjs
 
       - name: Consolidated Consumer UI baseline regression
         run: node scripts/settings-integrated-baseline-smoke.mjs

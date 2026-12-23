@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+const {outputText}=ts.transpileModule(fs.readFileSync("src/lib/securityDeskCommunication.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
+const exports={};vm.runInNewContext(outputText,{exports,URLSearchParams});
+const {securityDeskThreadHref}=exports;
+const id=n=>`11111111-1111-4111-8111-${String(n).padStart(12,"0")}`;
+const [actor,deskId,estate_id,home_id,threadId]=[1,2,3,4,5].map(id);
+const expected={actor,deskId,estate_id,home_id};
+const thread={id:threadId,kind:"direct",title:"Oyi security desk",estate_id,home_id,user_a_id:actor,user_b_id:deskId};
+assert.ok(securityDeskThreadHref({thread},expected).includes("securityDesk=1"));
+for(const patch of [{home_id:id(8)},{estate_id:id(8)},{title:"wrong"},{kind:"maintenance"},{user_b_id:id(8)},{id:"bad"}])assert.equal(securityDeskThreadHref({thread:{...thread,...patch}},expected),null);
+assert.equal(securityDeskThreadHref({thread},{...expected,deskId:actor}),null);
+console.log("PASS: visitor card opens only verified exact desk/home conversation; forged or stale targets rejected.");

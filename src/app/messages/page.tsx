@@ -70,6 +70,7 @@ function MessagesWorkspace() {
   const query = useSearchParams();
   const requestedThreadId = (query.get("threadId") || "").trim();
   const requestedJob = query.get("maintenanceRequestId");
+  const requestedSecurity = query.get("securityDesk")==="1";
   const requestedEstate = query.get("estateId");
   const requestedHome = query.get("homeId");
   const openedDeepLink = useRef("");
@@ -248,18 +249,19 @@ function MessagesWorkspace() {
 
   useEffect(() => {
     if (!requestedThreadId) { openedDeepLink.current = ""; return; }
-    const linkKey = JSON.stringify([requestedThreadId,requestedJob,requestedEstate,requestedHome,activeContext.contextKey]);
+    const linkKey = JSON.stringify([requestedThreadId,requestedJob,requestedSecurity,requestedEstate,requestedHome,activeContext.contextKey]);
     if (!contextReady || requestedThreadId.length > 200 || openedDeepLink.current === linkKey) return;
     const found = threads.find((thread) => String(thread.id) === requestedThreadId);
     if (requestedJob !== null && (!found || requestedEstate!==activeContext.estate_id ||
         requestedHome!==activeContext.home_id || !matchesMaintenanceDestination(found,requestedJob))) return;
+    if(requestedSecurity&&(!found||found.kind!=="direct"||(found.context as any)?.kind!=="security"||requestedEstate!==activeContext.estate_id||requestedHome!==activeContext.home_id))return;
     if (found) {
       openedDeepLink.current = linkKey;
       selectThread(found);
       setView("chat");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threads, requestedThreadId, requestedJob, requestedEstate, requestedHome, contextReady, activeContext.contextKey, activeContext.estate_id, activeContext.home_id]);
+  }, [threads, requestedThreadId, requestedJob, requestedSecurity, requestedEstate, requestedHome, contextReady, activeContext.contextKey, activeContext.estate_id, activeContext.home_id]);
 
   useEffect(() => {
     if (!activeThread?.id) return;
@@ -361,10 +363,11 @@ function MessagesWorkspace() {
       : undefined;
 
   const threadMode = maintenanceThreadMode(threads.find(row=>row.id===activeThread?.id));
+  const securityThread=(activeThread?.context as any)?.kind==="security";
   const canWrite = threadMode==="ordinary" || threadMode==="active";
 
   async function send() {
-    if (!canWrite || (threadMode!=="ordinary" && pendingAttachment)) return;
+    if (!canWrite || ((threadMode!=="ordinary"||securityThread) && pendingAttachment)) return;
     if (!contextReady || !alive.current || !activeThread?.id || threadRef.current !== activeThread.id || sendLock.current || uploadLock.current) return;
     const threadId = activeThread.id;
     const text = compose.trim();
@@ -417,7 +420,7 @@ function MessagesWorkspace() {
   }
 
   async function onPickMedia(files: FileList | null) {
-    if (threadMode!=="ordinary") return;
+    if (threadMode!=="ordinary"||securityThread) return;
     const file = files?.[0];
     if (!file || !contextReady || !alive.current || !activeThread?.id || threadRef.current !== activeThread.id || uploadLock.current || sendLock.current) return;
     if (!/^image\/(jpeg|png|webp|gif|heic|heif)$|^video\/(mp4|quicktime|webm)$/i.test(file.type)) { setErr("Choose a supported image or video."); if (fileInputRef.current) fileInputRef.current.value = ""; return; }
@@ -474,7 +477,7 @@ function MessagesWorkspace() {
           className="flex items-end gap-2 rounded-[24px] border border-[var(--ois-line-100)] bg-[var(--ois-wash-35)] px-2.5 py-2 backdrop-blur-xl"
           style={{ paddingBottom: "max(8px, env(safe-area-inset-bottom))" }}
         >
-          {threadMode==="ordinary"?<><input
+          {threadMode==="ordinary"&&!securityThread?<><input
             ref={fileInputRef}
             type="file"
             accept="image/*,video/*"

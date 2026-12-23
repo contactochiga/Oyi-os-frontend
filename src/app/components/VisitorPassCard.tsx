@@ -1,12 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Copy, Share2, UserRound, CheckCircle2, Clock3 } from "lucide-react";
+import { Copy, Share2, UserRound, CheckCircle2, Clock3, MessageSquare, Phone } from "lucide-react";
+import { securityDeskThreadHref } from "@/lib/securityDeskCommunication";
+import { useRouter } from "next/navigation";
 import { useSessionStore } from "@/store/useSessionStore";
-import { visitorService, type VisitorAccess, type VisitorDetail } from "@/services/visitorService";
+import { visitorService, type VisitorAccess, type VisitorDetail, type SecurityDeskContact } from "@/services/visitorService";
 import { canShareVisitorPass, effectiveVisitorStatus, explicitVisitorShareText, formatVisitorTime, sameVisitorScope, verifiedVisitorTimeline, visitorStatusLabel, type VisitorPassReference } from "@/lib/visitorPass";
 
 export default function VisitorPassCard({reference,actor,onOpen,refreshKey=0,onDetail}:{reference:VisitorPassReference;actor:string;onOpen?:()=>void;refreshKey?:number;onDetail?:(visitor:VisitorAccess)=>void}){
   const {estate_id,home_id,visitor_id}=reference;
+  const router=useRouter();
+  const deskFlight=useRef(false);
   const token=useSessionStore(s=>s.token);
   const [state,setState]=useState<{key:string;detail:VisitorDetail|null;status:"loading"|"fresh"|"error";reason?:string;checkedAt?:number}>({key:"",detail:null,status:"loading"});
   const [notice,setNotice]=useState("");
@@ -46,6 +50,18 @@ export default function VisitorPassCard({reference,actor,onOpen,refreshKey=0,onD
   },[key,actor,token,estate_id,home_id,visitor_id,refreshKey]);
   const detail=state.key===key&&state.status==="fresh"?state.detail:null;
   const v=detail?.visitor;
+  const desks=detail?.security_contacts??(detail?.security_contact?[detail.security_contact]:[]);
+  async function messageSecurity(desk:SecurityDeskContact){
+    if(!desk?.can_message||deskFlight.current||current.current!==key||useSessionStore.getState().token!==token||useSessionStore.getState().user?.id!==actor)return;
+    deskFlight.current=true;
+    try{
+      const result=await visitorService.openSecurityThread(visitor_id,desk.id,{estate_id,home_id});
+      if(current.current!==key||useSessionStore.getState().token!==token||useSessionStore.getState().user?.id!==actor)return;
+      const href=securityDeskThreadHref(result,{actor,deskId:desk.id,estate_id,home_id});
+      if(!href)throw new Error("Security conversation could not be verified.");
+      router.push(href);
+    }catch{if(current.current===key)setNotice("Security conversation unavailable. Please refresh and try again.");}finally{deskFlight.current=false;}
+  }
   const status=v?effectiveVisitorStatus(v,now):"";
   const canShare=!!v&&canShareVisitorPass(v,actor,now)&&now-(state.checkedAt||0)<=30000;
   async function share(kind:"copy"|"invite"){
@@ -96,7 +112,7 @@ export default function VisitorPassCard({reference,actor,onOpen,refreshKey=0,onD
         <div className="flex flex-wrap gap-2"><button type="button" className={base+" inline-flex items-center gap-1"} onClick={()=>void share("copy")}><Copy size={15}/> Copy code</button><button type="button" className={base+" inline-flex items-center gap-1 oyi-visitor-selected bg-[#254565] text-white"} onClick={()=>void share("invite")}><Share2 size={15}/> Share invitation</button></div>
       </div>}
       <div className="mt-3 flex flex-wrap gap-2">{onOpen&&<button type="button" className={base} onClick={onOpen}>View pass details</button>}<button type="button" className={base} onClick={()=>refreshAction.current()}>Refresh status</button></div>
-      <p className="mt-2 text-xs text-[color:var(--ois-ink-600)]">Gate directions and direct gate communication are unavailable for this pass.</p>
+      <div className="mt-3 space-y-2 border-t border-[var(--ois-line-100)] pt-3"><p className="text-xs font-medium">Security desk</p>{desks.length===0?<div className="flex items-center justify-between gap-2"><p className="text-xs text-[color:var(--ois-ink-600)]">No verified desk available.</p><div className="flex gap-2"><button type="button" aria-label="Message security (unavailable)" disabled className="grid size-11 place-items-center rounded-full border border-[var(--ois-line-100)] opacity-40"><MessageSquare size={18}/></button><button type="button" aria-label="Call security (unavailable)" disabled className="grid size-11 place-items-center rounded-full border border-[var(--ois-line-100)] opacity-40"><Phone size={18}/></button></div></div>:desks.map(desk=><div key={desk.id} className="flex items-center justify-between gap-2"><p className="min-w-0 truncate text-xs">{desk.name}</p><div className="flex gap-2"><button type="button" aria-label={"Message "+desk.name} disabled={!desk.can_message} onClick={()=>void messageSecurity(desk)} className="grid size-11 place-items-center rounded-full border border-[var(--ois-line-100)] disabled:opacity-40"><MessageSquare size={18}/></button><button type="button" aria-label={"Call "+desk.name+" (not yet available)"} title="Calling is not yet available" disabled className="grid size-11 place-items-center rounded-full border border-[var(--ois-line-100)] opacity-40"><Phone size={18}/></button></div></div>)}</div>
       {notice&&<p role="status" className="mt-2 text-xs">{notice}</p>}
     </>}
   </article>;
