@@ -12,7 +12,7 @@
     "smoke:consumer-p2-experience-foundation": "node scripts/consumer-p2-experience-foundation-smoke.mjs",
     "verify:camera-core-distribution": "node scripts/verify-camera-core-distribution.mjs",
     "dev": "next dev",
-    "build": "node scripts/verify-shared-operational-ui.mjs && next build && node scripts/verify-shared-operational-ui.mjs --bundle",
+    "build": "node scripts/verify-shared-operational-ui.mjs --clean && next build && node scripts/verify-shared-operational-ui.mjs --bundle",
     "build:native-web": "next build",
     "start": "next start",
     "lint": "eslint . --ext .ts,.tsx",
