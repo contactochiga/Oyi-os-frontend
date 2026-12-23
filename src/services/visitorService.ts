@@ -33,7 +33,8 @@ export type VisitorAccess = {
 };
 
 export type VisitorTimelineEvent = {at:string; type:"created"|"approved"|"verified"|"entered"|"exited"|"denied"|"expired"|"expires"; note?:string};
-export type VisitorDetail = {visitor:VisitorAccess;timeline?:VisitorTimelineEvent[];timeline_complete?:boolean;link?:string|null};
+export type SecurityDeskContact={id:string;name:string;can_message:boolean;can_call:boolean};
+export type VisitorDetail = {visitor:VisitorAccess;timeline?:VisitorTimelineEvent[];timeline_complete?:boolean;link?:string|null;security_contact?:SecurityDeskContact|null;security_contacts?:SecurityDeskContact[]};
 
 export type CreateVisitorPayload = {
   estate_id?: string;
@@ -83,6 +84,11 @@ export const visitorService = {
   /**
    * GET /visitors/info/:id
    */
+  async openSecurityThread(id:string,contactId:string,scope:{estate_id:string;home_id:string}) {
+    const res=await API.post(`/visitors/${encodeURIComponent(id)}/security-thread`,{...scope,contact_id:contactId});
+    return res.data;
+  },
+
   async getInfo(id: string, options: {signal?:AbortSignal; strict?:boolean; scope?:{estate_id:string;home_id:string}} = {}) {
     try {
       const res = await API.get(`/visitors/info/${encodeURIComponent(id)}`, {signal:options.signal, timeout:15000, params:options.scope});
