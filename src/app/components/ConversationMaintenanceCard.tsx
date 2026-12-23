@@ -1,13 +1,13 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {useRouter} from "next/navigation";
-import {OyiMaintenanceCard,OyiMaintenanceRequestLink,type MaintenanceCardV1,type MaintenanceCardAction} from "oyi-interaction";
+import {OyiMaintenanceCard,OyiMaintenanceRequestLink,OyiDetailLinkText,type MaintenanceCardV1,type MaintenanceCardAction} from "oyi-interaction";
 import {maintenanceService} from "@/services/maintenanceService";
 import {maintenanceMessageAllowed,maintenanceThreadHref} from "@/lib/maintenanceCommunication";
 import {useSessionStore} from "@/store/useSessionStore";
 import { trustedMaintenanceAvatar } from "@/lib/maintenanceAvatar";
 import {useLiveMaintenanceCard} from "./useLiveMaintenanceCard";
-export default function ConversationMaintenanceCard({card:snapshot,estateId,homeId,live,ready}:{card:MaintenanceCardV1;estateId:string|null;homeId:string|null;live:boolean;ready:boolean}){
+export default function ConversationMaintenanceCard({card:snapshot,estateId,homeId,live,ready,renderCaption}:{card:MaintenanceCardV1;estateId:string|null;homeId:string|null;live:boolean;ready:boolean;renderCaption?:(link:ReactNode)=>ReactNode}){
  const router=useRouter();const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");const flight=useRef<AbortController|null>(null);
  const actor=useSessionStore(s=>s.user?.id);const token=useSessionStore(s=>s.token);
  const visible=!!actor&&!!token&&ready&&snapshot.estate_id===estateId&&snapshot.home_id===homeId;
@@ -31,6 +31,7 @@ export default function ConversationMaintenanceCard({card:snapshot,estateId,home
    router.push(href);
   }catch{if(valid())setNotice("Couldn’t open the work-order conversation.")}finally{if(flight.current===controller){flight.current=null;setBusy(false);}}
  }
- if(!visible)return null;
- return <div ref={hydration.ref}>{hydration.denied?<p role="status">Request unavailable in this home.</p>:<><OyiMaintenanceRequestLink available={visible} busy={busy} onAction={()=>void action("view")}/><OyiMaintenanceCard card={card} canView={visible} canMessage={canMessage} canCall={canCall} busy={busy} notice={notice||(hydration.stale?"Status may have changed. Reconnect to refresh.":hydration.loading?"Checking latest request status…":undefined)} avatarSrc={trustedMaintenanceAvatar(card.contact?.avatar_url, process.env.NEXT_PUBLIC_OYI_AVATAR_ORIGIN || process.env.NEXT_PUBLIC_SUPABASE_URL)} onAction={kind=>void action(kind)}/></>}</div>;
+ if(!visible)return renderCaption?<>{renderCaption(null)}</>:null;
+ const detailLink=hydration.denied?null:<button type="button" className="oyi-inline-detail-link" disabled={busy} onClick={()=>void action("view")}><OyiDetailLinkText>View request</OyiDetailLinkText></button>;
+ return <>{renderCaption?.(detailLink)}<div ref={hydration.ref} className={renderCaption?"mt-3":undefined}>{hydration.denied?<p role="status">Request unavailable in this home.</p>:<>{!renderCaption?<OyiMaintenanceRequestLink available={visible} busy={busy} onAction={()=>void action("view")}/>:null}<OyiMaintenanceCard card={card} canView={visible} canMessage={canMessage} canCall={canCall} busy={busy} notice={notice||(hydration.stale?"Status may have changed. Reconnect to refresh.":hydration.loading?"Checking latest request status…":undefined)} avatarSrc={trustedMaintenanceAvatar(card.contact?.avatar_url, process.env.NEXT_PUBLIC_OYI_AVATAR_ORIGIN || process.env.NEXT_PUBLIC_SUPABASE_URL)} onAction={kind=>void action(kind)}/></>}</div></>;
 }
