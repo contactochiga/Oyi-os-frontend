@@ -1,6 +1,6 @@
 // Fail closed before deployment if the shared UI package or compiled chunk is stale.
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import * as interaction from "oyi-interaction";
@@ -10,6 +10,14 @@ for(const key of ["OyiDetailLinkText","OyiOperationalProgress","OyiMaintenanceRe
 }
 const css=readFileSync(require.resolve("oyi-interaction/styles.css"),"utf8");
 for(const marker of ["oyi-inline-detail-link__arrow","oyi-operational-progress"])assert.ok(css.includes(marker),`Stale interaction CSS: ${marker}`);
+if(process.argv.includes("--clean")){
+  // Next restores a webpack cache keyed before the shared package changed.
+  // A valid node_modules import is not proof that cached client modules are valid.
+  // Only generated Next build artifacts are removed; application data is untouched.
+  assert.ok(existsSync("next.config.ts")||existsSync("next.config.js")||existsSync("next.config.mjs"),"Run from the app checkout");
+  rmSync(".next",{recursive:true,force:true});
+  console.log("Removed stale generated Next.js compilation cache");
+}
 if(process.argv.includes("--bundle")){
   const root=".next/static/chunks";
   assert.ok(existsSync(root),"No generated Next.js client chunks");
