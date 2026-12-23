@@ -85,3 +85,19 @@ export function verifiedVisitorTimeline(value: unknown): VisitorTimelineEvent[] 
   return value.filter((e): e is VisitorTimelineEvent => !!e && ["created","approved","verified","entered","exited","denied","expired","expires"].includes(e.type) &&
     Number.isFinite(Date.parse(e.at || ""))).slice(0, 20);
 }
+
+// A conversation contains references, never a bearer credential or model-supplied URL.
+export const VISITOR_DETAIL_LINK_TEXT = "Open the pass for current details";
+export function conversationVisitorPresentation(text: string, cards: unknown[], scope: VisitorScope | null) {
+  if (!scope) return null;
+  const refs = cards.map(readVisitorPassReference).filter((ref): ref is VisitorPassReference => !!ref && sameVisitorScope(ref,scope));
+  if (refs.length !== 1) return null;
+  // Historic status prose is an observation, not a live status. The independently
+  // hydrated card is authoritative. Only normalize our exact legacy template.
+  const normalized = text.trim();
+  const legacy = /^[^\n]+['’]s visitor pass is [^\n]+\. Open the pass for current details and sharing if eligible\.$/i;
+  const base = legacy.test(normalized) ? "Here is the visitor pass." :
+    normalized.replace(/\s*Open the pass for current details(?: and sharing if eligible)?\.?$/i, "").trim();
+  return { text:base || "Here is the visitor pass.", linkText:VISITOR_DETAIL_LINK_TEXT,
+    href:"/security?"+new URLSearchParams({section:"visitors",visitorId:refs[0].visitor_id}).toString() };
+}
