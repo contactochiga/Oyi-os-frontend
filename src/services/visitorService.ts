@@ -20,7 +20,7 @@ export type VisitorAccess = {
   visitor_phone: string;
   purpose?: string | null;
 
-  access_code: string;
+  access_code: string | null;
   status: VisitorStatus;
 
   navigation_mode?: string | null;
@@ -31,7 +31,12 @@ export type VisitorAccess = {
   qr_s3_url?: string | null;
 };
 
+export type VisitorTimelineEvent = {at:string; type:"created"|"approved"|"verified"|"entered"|"exited"|"denied"|"expired"|"expires"; note?:string};
+export type VisitorDetail = {visitor:VisitorAccess;timeline?:VisitorTimelineEvent[];timeline_complete?:boolean;link?:string|null};
+
 export type CreateVisitorPayload = {
+  estate_id?: string;
+  home_id?: string;
   name: string;
   phone: string;
   purpose?: string;
@@ -75,11 +80,12 @@ export const visitorService = {
   /**
    * GET /visitors/info/:id
    */
-  async getInfo(id: string) {
+  async getInfo(id: string, options: {signal?:AbortSignal; strict?:boolean; scope?:{estate_id:string;home_id:string}} = {}) {
     try {
-      const res = await API.get(`/visitors/info/${id}`);
-      return res.data as { visitor: VisitorAccess };
+      const res = await API.get(`/visitors/info/${encodeURIComponent(id)}`, {signal:options.signal, timeout:15000, params:options.scope});
+      return res.data as VisitorDetail;
     } catch (err: any) {
+      if(options.strict) throw Object.assign(new Error(pickError(err,"Failed to load visitor info")), {status:err?.response?.status});
       return { error: pickError(err, "Failed to load visitor info") } as any;
     }
   },
@@ -88,9 +94,9 @@ export const visitorService = {
    * OPTIONAL (only if you add backend route later)
    * GET /visitors/mine
    */
-  async listMine(options: { strict?: boolean } = {}) {
+  async listMine(options: { strict?: boolean; scope?:{estate_id:string;home_id:string} } = {}) {
     try {
-      const res = await API.get("/visitors/mine");
+      const res = await API.get("/visitors/mine",{params:options.scope});
       // accept either { items: [] } or raw []
       const rows = res.data?.items || res.data;
       if (!Array.isArray(rows)) { if (options.strict) throw new Error("Visitor records unavailable."); return []; }

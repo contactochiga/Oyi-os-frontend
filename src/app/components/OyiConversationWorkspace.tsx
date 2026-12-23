@@ -17,6 +17,8 @@ import OyiTaskExpression from "./OyiTaskExpression";
 import OyiMobileReply from "./OyiMobileReply";
 import ContextualDeviceCard, { contextualDeviceId } from "./ContextualDeviceCard";
 import ConversationMaintenanceCard from "./ConversationMaintenanceCard";
+import ConversationVisitorCard from "./ConversationVisitorCard";
+import {readVisitorPassReference} from "@/lib/visitorPass";
 import {readMaintenanceCard,readOperationalBlock,OyiOperationalBlock} from "oyi-interaction";
 import ConversationCommunityPost from "./community/ConversationCommunityPost";
 import { canonicalProgressLabel } from "../../services/conversationProgress";
@@ -293,12 +295,22 @@ function containsInternalConversationText(value: unknown) {
   return /\b(?:proximity\.(?:awareness\.checked|awareness_evaluated)|audit\.recorded|ai\.[a-z0-9_.-]+|oyi\.[a-z0-9_.-]+|tool\.(?:requested|executed)|response\.generated|command\.received)\b/i.test(String(value ?? ""));
 }
 
+function sanitizeVisitorReferenceCards(cards: Array<Record<string, any>>) {
+  return cards.flatMap(card=>{
+    if(card?.type!=="visitor_pass")return [card];
+    const reference=readVisitorPassReference(card);
+    // Keep only the opaque pass identity and selected scope, never a code or phone
+    // in the local/restored conversation card state.
+    return reference?[{type:"visitor_pass",version:1,...reference}]:[];
+  });
+}
 function awarenessCards(resp: AiChatResponse) {
-  if (!["list", "detail", "audit", "report", "awareness"].includes(String(resp.display_mode || "conversation"))) return [];
+  const referenceOnly = sanitizeVisitorReferenceCards((Array.isArray(resp.cards) ? resp.cards : []).filter(card=>card?.type==="visitor_pass"));
+  if (!["list", "detail", "audit", "report", "awareness"].includes(String(resp.display_mode || "conversation"))) return referenceOnly;
   const policy = (resp as any).presentation_policy && typeof (resp as any).presentation_policy === "object" ? (resp as any).presentation_policy : {};
   const suppressAwareness = Boolean(policy.suppress_equivalent_awareness) && String(policy.primary || "") === "table";
   const answerText = normalizedUiCopy(resp.message || resp.reply || "");
-  const cards = (Array.isArray(resp.cards) ? resp.cards : []).filter((card) => {
+  const cards = sanitizeVisitorReferenceCards(Array.isArray(resp.cards) ? resp.cards : []).filter((card) => {
     if (containsInternalConversationText(JSON.stringify(card))) return false;
     const cardText = normalizedUiCopy(`${card?.title || ""} ${card?.summary || ""}`);
     return !cardText || !answerText || cardText !== answerText;
@@ -356,7 +368,7 @@ function restoredExecution(row: OyiThreadMessage): Record<string, any> | undefin
 function messageFromThread(row: OyiThreadMessage): AiMessage {
   const metadata = row.metadata || {};
   const execution = restoredExecution(row);
-  const cards = (row.cards || []).filter((card) => !containsInternalConversationText(JSON.stringify(card)));
+  const cards = sanitizeVisitorReferenceCards(row.cards || []).filter((card) => !containsInternalConversationText(JSON.stringify(card)));
   const sources = (row.sources || []).filter((source) => !containsInternalConversationText(JSON.stringify(source)));
   return {
     id: row.id,
@@ -457,6 +469,7 @@ function StructuredCards({ cards, onTarget, estateId,homeId,live,ready }: { card
   return (
     <div className="mt-3 space-y-2">
       {visibleCards.slice(0, 3).map((card, index) => {
+        if(card.type === "visitor_pass"){const reference=readVisitorPassReference(card);return reference?<ConversationVisitorCard key={reference.visitor_id+":"+index} reference={reference} estateId={estateId} homeId={homeId} ready={ready}/>:null;}
         if(card.type === "maintenance_request"){const parsed=readMaintenanceCard(card);return parsed?<ConversationMaintenanceCard key={parsed.request_id+":"+index} card={parsed} estateId={estateId} homeId={homeId} live={live} ready={ready}/>:null;}
         const block=readOperationalBlock(card);if(block)return <OyiOperationalBlock key={card.type+":"+index} block={block}/>;
         if(card.type === "community_post") return <ConversationCommunityPost key={`${estateId}:${card.post_id}:${index}`} card={card} estateId={estateId}/>;
@@ -1766,6 +1779,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                             // An action outcome turn: the canonical action truth is its status.
                             <ActionLifecycleCard execution={message.execution} hasConfirmationPrompt={Boolean(message.confirmations?.length)} />
                           ) : null}
+                          {!shouldRenderSupport(message.display_mode) ? <StructuredCards cards={(message.cards||[]).filter(card=>card.type==="visitor_pass")} onTarget={openTarget} estateId={activeContext.estate_id||null} homeId={activeContext.home_id||null} live={message===messages[messages.length-1]} ready={activeContext.ready&&!activeContext.switching}/> : null}
                         </>
                       ) : null}
                       {contextualId&&deviceScope?<ContextualDeviceCard key={String(user?.id||"")+":"+deviceScope.estateId+":"+deviceScope.homeId+":"+contextualId} deviceId={contextualId} {...deviceScope} disabled={controlsBusy||!interaction.online} onOpen={()=>openTarget({target_type:"device",target_id:contextualId,home_id:deviceScope.homeId,open_as:"page"})} onRequest={text=>void handleSend(text)}/>:null}

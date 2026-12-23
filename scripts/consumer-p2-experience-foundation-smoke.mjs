@@ -209,7 +209,8 @@ assert.match(services, /const statusLabel = actionEnabled/, "service state must 
 // Closure pass: visitor detail must not swallow a real backend failure into
 // a UI-side generic message -- the truthful error text comes from the
 // service layer's mapped/backend message, not a hardcoded fallback.
-assert.match(visitors, /visitorService\.getInfo\(id\)/, "visitor detail must call the real getInfo service");
+assert.match(visitors, /<VisitorPassCard/, "visitor detail uses the shared pass card");
+assert.match(await source("src/app/components/VisitorPassCard.tsx"), /visitorService\.getInfo\(visitor_id/, "visitor detail must call the real getInfo service");
 assert.doesNotMatch(visitors, /catch \{\s*setInfoErr\(["'`]Visitor could not be verified/, "visitor detail open must not hardcode a blanket verification-failure message over every error");
 
 // Closure pass: visitor status pills must never wrap to a second line
