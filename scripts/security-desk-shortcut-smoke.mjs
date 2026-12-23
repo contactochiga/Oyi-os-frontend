@@ -13,3 +13,11 @@ assert.ok(securityDeskThreadHref({thread},expected).includes("securityDesk=1"));
 for(const patch of [{home_id:id(8)},{estate_id:id(8)},{title:"wrong"},{kind:"maintenance"},{user_b_id:id(8)},{id:"bad"}])assert.equal(securityDeskThreadHref({thread:{...thread,...patch}},expected),null);
 assert.equal(securityDeskThreadHref({thread},{...expected,deskId:actor}),null);
 console.log("PASS: visitor card opens only verified exact desk/home conversation; forged or stale targets rejected.");
+
+const visitorId=id(11);
+const shared={...thread,title:null};const receipt={thread:shared,security_context:{kind:"visitor_security",visitor_id:visitorId,recipient_id:deskId}};
+assert.ok(securityDeskThreadHref(receipt,{...expected,visitorId}).includes("securityVisitorId="+visitorId));
+assert.equal(securityDeskThreadHref({...receipt,security_context:{...receipt.security_context,visitor_id:id(99)}},{...expected,visitorId}),null);
+assert.equal(securityDeskThreadHref({...receipt,security_context:{...receipt.security_context,recipient_id:id(99)}},{...expected,visitorId}),null);
+assert.equal(securityDeskThreadHref({thread:shared},{...expected,visitorId}),null);
+console.log("PASS: verified owner receipt can open existing shared conversation; forged pass/recipient rejected.");

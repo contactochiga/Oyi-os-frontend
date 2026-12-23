@@ -128,9 +128,9 @@ export const messagesService = {
     }
   },
 
-  async sendMessage(threadId: string, body: string, scope?: ScopeParams | null) {
+  async sendMessage(threadId: string, body: string, scope?: ScopeParams | null, visitorSecurityId?:string) {
     try {
-      const res = await API.post(`/messages/thread/${encodeURIComponent(threadId)}/messages`, { body, ...scopeParams(scope) });
+      const res = await API.post(`/messages/thread/${encodeURIComponent(threadId)}/messages`, { body, ...scopeParams(scope), ...(visitorSecurityId?{visitor_security_id:visitorSecurityId}:{}) });
       return res.data as { ok?: boolean; message?: ChatMessage };
     } catch (err: any) {
       return { error: pickError(err, "Failed to send message") } as any;
