@@ -57,7 +57,7 @@ export default function VisitorPassCard({reference,actor,onOpen,refreshKey=0,onD
     try{
       const result=await visitorService.openSecurityThread(visitor_id,desk.id,{estate_id,home_id});
       if(current.current!==key||useSessionStore.getState().token!==token||useSessionStore.getState().user?.id!==actor)return;
-      const href=securityDeskThreadHref(result,{actor,deskId:desk.id,estate_id,home_id});
+      const href=securityDeskThreadHref(result,{actor,deskId:desk.id,estate_id,home_id,visitorId:visitor_id});
       if(!href)throw new Error("Security conversation could not be verified.");
       router.push(href);
     }catch{if(current.current===key)setNotice("Security conversation unavailable. Please refresh and try again.");}finally{deskFlight.current=false;}

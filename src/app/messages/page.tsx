@@ -71,6 +71,8 @@ function MessagesWorkspace() {
   const requestedThreadId = (query.get("threadId") || "").trim();
   const requestedJob = query.get("maintenanceRequestId");
   const requestedSecurity = query.get("securityDesk")==="1";
+  const requestedSecurityVisitor=query.get("securityVisitorId");
+  const requestedSecurityRecipient=query.get("securityRecipientId");
   const requestedEstate = query.get("estateId");
   const requestedHome = query.get("homeId");
   const openedDeepLink = useRef("");
@@ -87,6 +89,7 @@ function MessagesWorkspace() {
   const [threads, setThreads] = useState<InboxThread[]>([]);
   const [residents, setResidents] = useState<ChatResident[]>([]);
   const [activeThread, setActiveThread] = useState<InboxThread | null>(null);
+  const [securityVisitorId,setSecurityVisitorId]=useState<string|null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [peerLastReadAt, setPeerLastReadAt] = useState<string | null>(null);
 
@@ -114,6 +117,7 @@ function MessagesWorkspace() {
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   function selectThread(thread: InboxThread | null) {
+    setSecurityVisitorId(null);
     if (thread && threadRef.current === thread.id) return;
     threadRef.current = thread?.id || null;
     if (thread) setActiveThread(thread);
@@ -249,19 +253,21 @@ function MessagesWorkspace() {
 
   useEffect(() => {
     if (!requestedThreadId) { openedDeepLink.current = ""; return; }
-    const linkKey = JSON.stringify([requestedThreadId,requestedJob,requestedSecurity,requestedEstate,requestedHome,activeContext.contextKey]);
+    const linkKey = JSON.stringify([requestedThreadId,requestedJob,requestedSecurity,requestedSecurityVisitor,requestedSecurityRecipient,requestedEstate,requestedHome,activeContext.contextKey]);
     if (!contextReady || requestedThreadId.length > 200 || openedDeepLink.current === linkKey) return;
     const found = threads.find((thread) => String(thread.id) === requestedThreadId);
     if (requestedJob !== null && (!found || requestedEstate!==activeContext.estate_id ||
         requestedHome!==activeContext.home_id || !matchesMaintenanceDestination(found,requestedJob))) return;
-    if(requestedSecurity&&(!found||found.kind!=="direct"||(found.context as any)?.kind!=="security"||requestedEstate!==activeContext.estate_id||requestedHome!==activeContext.home_id))return;
+    const ownerSecurityShortcut=Boolean(requestedSecurityVisitor&&/^[0-9a-f-]{36}$/i.test(requestedSecurityVisitor)&&requestedSecurityRecipient&&found?.peer?.id===requestedSecurityRecipient);
+    if(requestedSecurity&&(!found||found.kind!=="direct"||((found.context as any)?.kind!=="security"&&!ownerSecurityShortcut)||requestedEstate!==activeContext.estate_id||requestedHome!==activeContext.home_id))return;
     if (found) {
       openedDeepLink.current = linkKey;
       selectThread(found);
+      if(requestedSecurity&&ownerSecurityShortcut)setSecurityVisitorId(requestedSecurityVisitor);
       setView("chat");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threads, requestedThreadId, requestedJob, requestedSecurity, requestedEstate, requestedHome, contextReady, activeContext.contextKey, activeContext.estate_id, activeContext.home_id]);
+  }, [threads, requestedThreadId, requestedJob, requestedSecurity, requestedSecurityVisitor, requestedSecurityRecipient, requestedEstate, requestedHome, contextReady, activeContext.contextKey, activeContext.estate_id, activeContext.home_id]);
 
   useEffect(() => {
     if (!activeThread?.id) return;
@@ -363,7 +369,7 @@ function MessagesWorkspace() {
       : undefined;
 
   const threadMode = maintenanceThreadMode(threads.find(row=>row.id===activeThread?.id));
-  const securityThread=(activeThread?.context as any)?.kind==="security";
+  const securityThread=(activeThread?.context as any)?.kind==="security"||Boolean(securityVisitorId);
   const canWrite = threadMode==="ordinary" || threadMode==="active";
 
   async function send() {
@@ -388,7 +394,7 @@ function MessagesWorkspace() {
           },
           ...scope,
         })
-      : await messagesService.sendMessage(activeThread.id, text, scope);
+      : await messagesService.sendMessage(activeThread.id, text, scope, securityVisitorId||undefined);
     } catch {
       if (alive.current && threadRef.current === threadId) setErr("Message delivery could not be confirmed. Check the conversation before retrying.");
       return;
@@ -695,6 +701,7 @@ function MessagesWorkspace() {
                           )}
                         </div>
                       ) : null}
+                      {m.metadata?.oyi_security_route==="visitor_security_v1" ? <div className="mb-1 text-[10px] font-medium opacity-70">Security · Visitor access</div> : null}
                       {m.body ? <div className="text-sm whitespace-pre-wrap break-words">{m.body}</div> : null}
                       <div className={`mt-1.5 flex items-center gap-1 text-[10px] ${mine ? "justify-end text-[color:var(--ois-ink-650)]" : "justify-end text-[color:var(--ois-ink-450)]"}`}>
                         <span>{shortTime(m.created_at)}</span>
