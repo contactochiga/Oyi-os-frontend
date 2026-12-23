@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Copy, Share2, UserRound, CheckCircle2, Clock3, MessageSquare, Phone, RefreshCw } from "lucide-react";
+import { Copy, Share2, UserRound, MessageSquare, Phone, RefreshCw } from "lucide-react";
 import { securityDeskThreadHref } from "@/lib/securityDeskCommunication";
+import { OyiOperationalProgress } from "oyi-interaction";
 import { useRouter } from "next/navigation";
 import { useSessionStore } from "@/store/useSessionStore";
 import { visitorService, type VisitorAccess, type VisitorDetail, type SecurityDeskContact } from "@/services/visitorService";
@@ -96,17 +97,13 @@ export default function VisitorPassCard({reference,actor,compact=false,refreshKe
         </div>
       </div>
       <div className="mt-3 grid gap-2 text-xs"><p><span className="text-[color:var(--ois-ink-600)]">Created </span>{formatVisitorTime(v.created_at)}</p><p><span className="text-[color:var(--ois-ink-600)]">Valid until </span>{formatVisitorTime(v.expires_at)}</p>{!compact&&v.purpose&&<p className="break-words"><span className="text-[color:var(--ois-ink-600)]">Purpose </span>{v.purpose}</p>}</div>
-      <ol aria-label="Visitor progress" className={compact?"mt-2 grid grid-cols-5 gap-1 border-t border-[var(--ois-line-100)] pt-2 text-[10px]":"mt-3 flex flex-wrap gap-2 border-t border-[var(--ois-line-100)] pt-3 text-xs"}>
-        {["Created","Approved","Gate check","Entered","Exited"].map((label,i)=>{
-          const verified=verifiedVisitorTimeline(detail?.timeline).some(e=>e.type==="verified");
-          const approved=status==="approved"||verifiedVisitorTimeline(detail?.timeline).some(e=>e.type==="approved");
-          const entered=status==="entered"||verifiedVisitorTimeline(detail?.timeline).some(e=>e.type==="entered");
-          const completed=[true,approved,verified,entered,status==="exited"][i];
-          return <li key={label} className={(compact?"flex min-w-0 flex-col items-center gap-1 text-center leading-tight ":"flex items-center gap-1 ")+(completed?"text-emerald-600":"text-[color:var(--ois-ink-600)]")}>
-            {completed?<CheckCircle2 size={14}/>:<Clock3 size={14}/>} {label}
-          </li>;
-        })}
-      </ol>
+      <OyiOperationalProgress label="Visitor progress" variant="milestones" steps={[
+        {label:"Created",reached:true,current:["active","pending"].includes(status)},
+        {label:"Approved",reached:status==="approved"||verifiedVisitorTimeline(detail?.timeline).some(e=>e.type==="approved"),current:status==="approved"},
+        {label:"Gate check",reached:verifiedVisitorTimeline(detail?.timeline).some(e=>e.type==="verified")},
+        {label:"Entered",reached:status==="entered"||verifiedVisitorTimeline(detail?.timeline).some(e=>e.type==="entered"),current:status==="entered"},
+        {label:"Exited",reached:status==="exited",current:status==="exited"},
+      ]}/>
       {!compact&&verifiedVisitorTimeline(detail?.timeline).length>0&&<ol aria-label="Recorded visitor events" className="mt-2 space-y-1 text-xs">{verifiedVisitorTimeline(detail?.timeline).filter(event=>event.type!=="expires").map((event,index)=><li key={event.type+event.at+index}><span className="capitalize">{event.type==="verified"?"Code checked at gate":event.type==="expires"?"Scheduled expiry":event.type}</span> · {formatVisitorTime(event.at)}</li>)}</ol>}
       {!compact&&(detail?.timeline_complete===false||(!detail?.timeline_complete&&["approved","entered","exited","denied"].includes(status)&&!verifiedVisitorTimeline(detail?.timeline).some(e=>e.type===status)))&&<p className="mt-2 text-xs text-[color:var(--ois-ink-600)]">Some historical events could not be confirmed.</p>}
       {!compact&&["active","pending"].includes(status)&&<p className="mt-3 text-xs text-[color:var(--ois-ink-600)]">Security approval is still required. This is not confirmation of entry.</p>}

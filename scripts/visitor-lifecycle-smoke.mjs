@@ -57,3 +57,6 @@ assert.doesNotMatch(cardSource,/View pass details/);
 assert.match(cardSource,/!compact&&verifiedVisitorTimeline/);
 assert.match(cardSource,/canShareVisitorPass\(v,actor/);
 assert.match(workspaceSource,/href=\{visitorPresentation.href\}/);
+
+assert.match(cardSource,/OyiOperationalProgress label="Visitor progress" variant="milestones"/);
+assert.match(workspaceSource,/className="oyi-inline-detail-link"><OyiDetailLinkText>/);
