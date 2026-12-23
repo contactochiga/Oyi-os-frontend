@@ -1,5 +1,6 @@
 // src/services/visitorService.ts
 import API from "./api";
+import {validateVisitorCreateDraft} from "@/lib/visitorPass";
 
 export type VisitorStatus =
   | "active"
@@ -69,8 +70,10 @@ export const visitorService = {
    * estate/home context comes from req.user (token)
    */
   async create(payload: CreateVisitorPayload) {
+    const draft=validateVisitorCreateDraft(payload);
+    if(!draft.ok)return {error:draft.error} as any;
     try {
-      const res = await API.post("/visitors", payload);
+      const res = await API.post("/visitors", {estate_id:payload.estate_id,home_id:payload.home_id,...draft.payload});
       return res.data as CreateVisitorResponse;
     } catch (err: any) {
       return { error: pickError(err, "Failed to create visitor") } as any;

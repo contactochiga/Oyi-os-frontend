@@ -5,7 +5,7 @@ import VisitorPassCard from "./VisitorPassCard";
 import {visitorService,type VisitorAccess} from "@/services/visitorService";
 import {useSessionStore} from "@/store/useSessionStore";
 import {hasPermission} from "@/lib/oyiFoundation";
-import {effectiveVisitorStatus,formatVisitorTime,isVisitorActive,isVisitorPending,sameVisitorScope,validVisitorPhone,visitorStatusLabel} from "@/lib/visitorPass";
+import {effectiveVisitorStatus,formatVisitorTime,isVisitorActive,isVisitorPending,sameVisitorScope,validateVisitorCreateDraft,VISITOR_DURATION_HOURS,VISITOR_NAME_MAX,VISITOR_PURPOSE_MAX,visitorStatusLabel} from "@/lib/visitorPass";
 import {UserPlus,RefreshCw,ChevronRight,UserRound} from "lucide-react";
 
 type Props={embedded?:boolean;homeId?:string;estateId?:string;onVisitorSelected?:(id:string|null)=>void;onCreated?:()=>void};
@@ -71,12 +71,14 @@ export default function VisitorsWorkspace({embedded=false,homeId,estateId,onVisi
     const safe={...row,access_code:null};latestDetails.current.set(row.id,{row:safe,checkedAt:Date.now()});
     setState(previous=>previous.key===key?{...previous,items:previous.items.map(item=>item.id===safe.id?safe:item)}:previous);
   }
-  const draftValid=name.trim().length>=2&&name.trim().length<=120&&validVisitorPhone(phone)&&purpose.trim().length<=200&&[1,3,6,12,24].includes(expiry);
+  const draft=validateVisitorCreateDraft({name,phone,purpose,expires_hours:expiry,navigation_mode:"code"});
+  const draftValid=draft.ok;
   async function submit(e:React.FormEvent){
-    e.preventDefault();if(!allowed||!draftValid||inFlight.current||!validScope())return;
+    e.preventDefault();if(!allowed||inFlight.current||!validScope())return;
+    if(!draft.ok){setFormError(draft.error);return;}
     inFlight.current=true;setCreating(true);setFormError("");setNotice("");
     try{
-      const result=await visitorService.create({...scope,name:name.trim(),phone:phone.trim(),purpose:purpose.trim()||undefined,navigation_mode:"code",expires_hours:expiry});
+      const result=await visitorService.create({...scope,...draft.payload});
       if(!validScope())return;
       if(result?.error){setFormError(result.error);return;}
       const v:VisitorAccess|undefined=result?.visitor;
@@ -99,11 +101,12 @@ export default function VisitorsWorkspace({embedded=false,homeId,estateId,onVisi
       </header>
       {formOpen&&allowed&&<form ref={form} onSubmit={submit} aria-label="Create visitor pass" className="min-w-0 scroll-mt-16 space-y-3 rounded-2xl border border-[var(--ois-line-100)] bg-[var(--ois-module-card)] p-3">
         <h3 className="text-sm font-semibold">Create visitor pass</h3>
-        <label className="block text-xs">Visitor name <span aria-hidden="true">*</span><input ref={nameField} required maxLength={120} value={name} onChange={e=>setName(e.target.value)} autoComplete="off" placeholder="Visitor full name" className={control+" mt-1"} disabled={creating}/></label>
-        <label className="block text-xs">Visitor phone <span aria-hidden="true">*</span><input type="tel" required maxLength={30} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="e.g. +234..." className={control+" mt-1"} disabled={creating}/><span className="mt-1 block text-[color:var(--ois-ink-600)]">Enter 7 to 15 digits, including country code where needed.</span></label>
-        <label className="block text-xs">Purpose (optional)<input maxLength={200} value={purpose} onChange={e=>setPurpose(e.target.value)} placeholder="e.g. Personal visit" className={control+" mt-1"} disabled={creating}/></label>
-        <label className="block text-xs">Valid for<select value={expiry} onChange={e=>setExpiry(Number(e.target.value))} className={control+" mt-1"} disabled={creating}>{[1,3,6,12,24].map(n=><option key={n} value={n}>{n} {n===1?"hour":"hours"}</option>)}</select></label>
+        <label className="block text-xs">Visitor name <span aria-hidden="true">*</span><input ref={nameField} required maxLength={VISITOR_NAME_MAX} aria-invalid={!!name&&!draft.ok&&draft.field==="name"} value={name} onChange={e=>setName(e.target.value)} autoComplete="off" placeholder="Visitor full name" className={control+" mt-1"} disabled={creating}/></label>
+        <label className="block text-xs">Visitor phone <span aria-hidden="true">*</span><input type="tel" required aria-invalid={!!phone&&!draft.ok&&draft.field==="phone"} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="e.g. +234..." className={control+" mt-1"} disabled={creating}/><span className="mt-1 block text-[color:var(--ois-ink-600)]">Enter 7 to 15 digits, with optional + country code. Spaces, brackets and hyphens are accepted.</span></label>
+        <label className="block text-xs">Purpose (optional)<input maxLength={VISITOR_PURPOSE_MAX} aria-invalid={!!purpose&&!draft.ok&&draft.field==="purpose"} value={purpose} onChange={e=>setPurpose(e.target.value)} placeholder="e.g. Personal visit" className={control+" mt-1"} disabled={creating}/></label>
+        <label className="block text-xs">Valid for<select value={expiry} onChange={e=>setExpiry(Number(e.target.value))} className={control+" mt-1"} disabled={creating}>{VISITOR_DURATION_HOURS.map(n=><option key={n} value={n}>{n} {n===1?"hour":"hours"}</option>)}</select></label>
         <p className="text-xs text-[color:var(--ois-ink-600)]">You’ll receive a gate code to share. Gate approval is required. A verified navigation link is not available.</p>
+        {!draft.ok&&!formError&&(name||phone||purpose)&&<p aria-live="polite" className="text-xs text-[color:var(--ois-ink-600)]">{draft.error}</p>}
         {formError&&<p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-200">{formError}</p>}
         <div className="flex flex-wrap gap-2"><button type="button" disabled={creating} className={secondary+" flex-1"} onClick={()=>setFormOpen(false)}>Cancel</button><button type="submit" className={primary+" flex-1"} disabled={!draftValid||creating}>{creating?"Creating…":"Create pass"}</button></div>
       </form>}

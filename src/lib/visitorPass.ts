@@ -52,8 +52,33 @@ export function explicitVisitorShareText(v: VisitorAccess) {
     status === "approved" ? "Present this code to the gate for verification." : "This pass is awaiting approval; present the code to security for verification.",
   ].join("\n");
 }
+// Mirror the canonical visitorController.createVisitorRecord boundaries.
+// The backend remains the authority, including membership and duplicate checks.
+export const VISITOR_NAME_MAX = 80;
+export const VISITOR_PURPOSE_MAX = 240;
+export const VISITOR_DURATION_HOURS = Array.from({length:12}, (_, index) => index + 1);
+const invalidVisitorText = /[\p{Cc}\p{Cf}]/u;
+export function normalizeVisitorPhone(phone: unknown) {
+  return typeof phone === "string" ? phone.trim().replace(/[ ()-]/g, "") : "";
+}
 export function validVisitorPhone(phone: string) {
-  return /^\+?[\d\s().-]+$/.test(phone.trim()) && phone.replace(/\D/g, "").length >= 7 && phone.replace(/\D/g, "").length <= 15;
+  return /^\+?\d{7,15}$/.test(normalizeVisitorPhone(phone));
+}
+export function validateVisitorCreateDraft(input: {name:unknown; phone:unknown; purpose?:unknown; navigation_mode?:unknown; expires_hours?:unknown}):
+  {ok:true; payload:{name:string;phone:string;purpose?:string;navigation_mode:"code";expires_hours?:number}}|
+  {ok:false; error:string; field:"name"|"phone"|"purpose"|"expires_hours"|"navigation_mode"} {
+  const name=typeof input.name==="string"?input.name.trim():"";
+  const phone=normalizeVisitorPhone(input.phone);
+  const purpose=typeof input.purpose==="string"?input.purpose.trim():"";
+  if(!name||name.length>VISITOR_NAME_MAX||invalidVisitorText.test(name))return {ok:false,field:"name",error:"Enter a visitor name of 1–80 characters, without control characters."};
+  if(!/^\+?\d{7,15}$/.test(phone))return {ok:false,field:"phone",error:"Enter a valid visitor phone number (7–15 digits)."};
+  if(purpose.length>VISITOR_PURPOSE_MAX||invalidVisitorText.test(purpose))return {ok:false,field:"purpose",error:"Enter a purpose of up to 240 characters, without control characters."};
+  const hours=input.expires_hours;
+  // Optional duration keeps the server's configured default; manual creation
+  // always supplies an explicit bounded numeric option.
+  if(hours!==undefined&&hours!==null&&(typeof hours!=="number"||!Number.isInteger(hours)||!VISITOR_DURATION_HOURS.includes(hours)))return {ok:false,field:"expires_hours",error:"Visitor validity must be 1–12 whole hours."};
+  if(input.navigation_mode&&input.navigation_mode!=="code")return {ok:false,field:"navigation_mode",error:"Only code-based visitor access is currently available."};
+  return {ok:true,payload:{name,phone,purpose:purpose||undefined,navigation_mode:"code",...(typeof hours==="number"?{expires_hours:hours}:{})}};
 }
 export function verifiedVisitorTimeline(value: unknown): VisitorTimelineEvent[] {
   if (!Array.isArray(value)) return [];
