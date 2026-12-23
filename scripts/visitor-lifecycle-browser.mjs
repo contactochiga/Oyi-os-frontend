@@ -1,0 +1,67 @@
+// Actual Consumer static export with synthetic API-only fixtures. All outside requests blocked.
+import assert from "node:assert/strict";
+import fs from "node:fs";import path from "node:path";import http from "node:http";import {pathToFileURL} from "node:url";
+const playwright=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);const chromium=playwright.chromium||playwright.default.chromium;
+const root=path.resolve("out");
+const server=http.createServer((req,res)=>{const pathname=new URL(req.url,"http://localhost").pathname;const file=path.resolve(root,"."+pathname+(path.extname(pathname)?"":".html"));if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return res.writeHead(404).end();
+const types={".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml",".png":"image/png",".json":"application/json",".woff2":"font/woff2",".txt":"text/plain"};res.writeHead(200,{"Content-Type":types[path.extname(file)]||"application/octet-stream"});fs.createReadStream(file).pipe(res);});
+await new Promise(r=>server.listen(0,"127.0.0.1",r));const app="http://127.0.0.1:"+server.address().port,api="http://localhost:5000";
+const id=n=>["fad00000","0000","4000","8000",String(n).padStart(12,"0")].join("-");
+const [estate_id,home_id,actor,visitor_id,thread]=[1,2,3,4,5].map(id);
+const permissions=["estates.read","homes.read","devices.read","devices.control","support.read","cameras.view","visitors.create","wallets.read","community.read","notifications.read"];
+const user={id:actor,role:"resident",estate_id,home_id,full_name:"Fixture Resident",permissions,onboarding_complete:true,exp:2000000000};
+const token=["{}",JSON.stringify(user),"fixture-no-signature"].map(v=>Buffer.from(v).toString("base64url")).join(".");
+const estate={id:estate_id,name:"Fixture Estate"},home={id:home_id,name:"Fixture Home",estate_id};
+const pass={id:visitor_id,estate_id,home_id,created_by:actor,visitor_name:"Fixture John",visitor_phone:"08012345678",purpose:"Test visit",status:"active",access_code:"00000042",created_at:new Date().toISOString(),expires_at:new Date(Date.now()+3600000).toISOString()};
+const snapshot={type:"visitor_pass",version:1,visitor_id,estate_id,home_id,visitor_name:pass.visitor_name,status:pass.status,expires_at:pass.expires_at,observed_at:new Date().toISOString(),access_code:"99999999",visitor_phone:"08000000000"};
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BINARY});
+try{
+ for(const width of [320,390,1440]){
+  const ctx=await browser.newContext({viewport:{width,height:740},isMobile:width!==1440,hasTouch:width!==1440,colorScheme:width===390?"dark":"light",serviceWorkers:"block"});
+  const requests=[];let status="active",created=false,verified=false,wrongScope=false,expire=false,postFailure=true;
+  await ctx.addInitScript(({user,token})=>{localStorage.setItem("oyi_consumer_token_ls",token);localStorage.setItem("oyi_consumer_user_ls",JSON.stringify(user));window.fixtureShares=[];Object.defineProperty(navigator,"share",{value:async x=>window.fixtureShares.push(x),configurable:true});Object.defineProperty(navigator,"clipboard",{value:{writeText:async x=>window.fixtureShares.push(x)},configurable:true});},{user,token});
+  await ctx.routeWebSocket("**/*", socket=>{if(new URL(socket.url()).hostname!==new URL(api).hostname)return socket.close();socket.send('0{"sid":"fixture","upgrades":[],"pingInterval":25000,"pingTimeout":20000}');socket.onMessage(frame=>{if(frame.startsWith("40"))socket.send('40{"sid":"fixture"}');if(frame==="2")socket.send("3");});});
+  function current(){return {...pass,status, ...(wrongScope?{home_id:id(42)}:{}),...(expire?{expires_at:"2020-01-02T08:00:00Z"}:{}),...(["entered","exited","denied","expired"].includes(status)||expire?{access_code:null}:{})};}
+  await ctx.route("**/*",async route=>{const req=route.request(),u=new URL(req.url());if(u.origin===app)return route.continue();if(u.origin!==api)return route.abort();
+   const headers={"access-control-allow-origin":app,"access-control-allow-credentials":"true","access-control-allow-headers":"*","access-control-allow-methods":"GET, POST, OPTIONS"};
+   if(req.method()==="OPTIONS")return route.fulfill({status:204,headers});let data={ok:true,data:[],items:[]};const p=u.pathname;requests.push([req.method(),p]);
+   if(p.startsWith("/me/context")){const context={actor_id:user.id,surface:"consumer",estate_id,home_id,role:user.role,permissions,estate,home,available_homes:[home],available_estates:[estate]};data={context,user,estate,home,estate_id,home_id,available_homes:[home],available_estates:[estate]};}
+   else if(p==="/visitors"&&req.method()==="POST"){
+     const payload=req.postDataJSON();assert.equal(payload.estate_id,estate_id);assert.equal(payload.home_id,home_id);assert.equal(payload.name,"Fixture John");assert.equal(payload.phone,"08012345678");assert.equal(payload.expires_hours,3);assert.equal(payload.navigation_mode,"code");assert.equal(payload.purpose,"Test visit");assert.equal(req.headers()["x-oyi-home-id"],home_id);assert.equal(req.headers()["x-oyi-estate-id"],estate_id);
+     if(postFailure){postFailure=false;return route.fulfill({status:400,json:{error:"Fixture gate service temporarily unavailable"},headers});}
+     created=true;data={ok:true,visitor:current(),code:pass.access_code,link:null,qr:null};}
+   else if(p==="/visitors/mine")data={items:created?[current()]:[]};
+   else if(p==="/visitors/info/"+visitor_id)data={visitor:current(),timeline:[{type:"created",at:pass.created_at},...(verified?[{type:"verified",at:pass.created_at}]:[])],link:null};
+   else if(p==="/oyi/runtime/conversation"&&req.method()==="POST")data={ok:true,response:{id:id(10),thread_id:thread,reply:"Here is the visitor pass.",message:"Here is the visitor pass.",display_mode:width===390?"conversation":"detail",presentation_policy:{primary:width===390?"execution":"detail"},cards:[snapshot],persistence_saved:true,execution:{status:"read_only"}}};
+   else if(p==="/oyi/threads")data={ok:true,threads:[]};
+   else if(p==="/oyi/threads/"+thread+"/messages")data={ok:true,thread:{id:thread,title:"Fixture visitor",surface:"consumer",estate_id,home_id},messages:[]};
+   else if(p.endsWith("/users"))data={users:[]};else if(p.endsWith("/rooms"))data={rooms:[],home};
+   await route.fulfill({json:data,headers});});
+  const page=await ctx.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(20000);
+  await page.goto(app+"/visitors");await page.waitForURL(/\/security\?section=visitors/);
+  await page.getByRole("button",{name:"Add visitor",exact:true}).click();
+  const form=page.getByRole("form",{name:"Create visitor pass"});await form.waitFor();
+  await form.getByLabel("Visitor name").fill("Fixture John");await form.getByLabel("Visitor phone").fill("invalid");
+  assert.equal(await form.getByRole("button",{name:"Create pass",exact:true}).isEnabled(),false);
+  await form.getByLabel("Visitor phone").fill("08012345678");await form.getByLabel("Purpose").fill("Test visit");await form.getByLabel("Valid for").selectOption("3");
+  await form.getByRole("button",{name:"Create pass",exact:true}).click();await form.getByRole("alert").getByText("Fixture gate service temporarily unavailable").waitFor();
+  assert.equal(await form.getByLabel("Visitor name").inputValue(),"Fixture John");await form.getByRole("button",{name:"Create pass",exact:true}).click();
+  const card=page.getByRole("article",{name:"Visitor access pass"});await card.getByText("Fixture John",{exact:true}).waitFor();
+  await card.getByText("Awaiting approval",{exact:true}).waitFor();assert.equal(await card.getByText(pass.access_code,{exact:true}).isVisible(),true);
+  await card.getByRole("button",{name:"Share invitation",exact:true}).click();
+  assert.match((await page.evaluate(()=>window.fixtureShares))[0].text,/00000042/);assert.match((await page.evaluate(()=>window.fixtureShares))[0].text,/awaiting approval/);
+  status="approved";verified=true;await card.getByRole("button",{name:"Refresh status",exact:true}).click();await card.getByText("Approved",{exact:true}).first().waitFor();await card.getByText("Code checked at gate",{exact:false}).waitFor();
+  status="entered";expire=true;await card.getByRole("button",{name:"Refresh status",exact:true}).click();await card.getByText("Checked in",{exact:true}).waitFor();assert.equal(await card.getByText(pass.access_code,{exact:true}).count(),0);assert.equal(await card.getByRole("button",{name:"Share invitation",exact:true}).count(),0);
+  status="exited";await card.getByRole("button",{name:"Refresh status",exact:true}).click();await card.getByText("Checked out",{exact:true}).waitFor();await page.getByRole("button",{name:/Fixture John.*Checked out/}).waitFor();
+  const box=await card.boundingBox();assert.ok(box&&box.x>=0&&box.x+box.width<=width+1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await page.screenshot({path:`/tmp/oyi-visitor-${width}.png`});
+  wrongScope=true;await card.getByRole("button",{name:"Refresh status",exact:true}).click();await card.getByText("This pass is unavailable for your account.").waitFor();
+  assert.equal(await card.getByRole("button",{name:"Share invitation",exact:true}).count(),0);
+  wrongScope=false;await page.goto(app+"/ai");const input=page.getByRole("textbox",{name:"Message Oyi",exact:true});await input.waitFor();await input.fill("Show my visitor pass");await page.getByRole("button",{name:"Send message",exact:true}).click();
+  const chatCard=page.getByRole("article",{name:"Visitor access pass"});await chatCard.getByText("Checked out",{exact:true}).waitFor();assert.equal(await chatCard.getByText(pass.access_code,{exact:true}).count(),0);assert.equal(await page.getByText("99999999").count(),0);assert.equal(await page.evaluate(()=>Object.values(localStorage).some(v=>v.includes("99999999"))),false);
+  await chatCard.getByRole("button",{name:"View pass details",exact:true}).click();await page.waitForURL(/\/security\?section=visitors&visitorId=/);await page.getByRole("article",{name:"Visitor access pass"}).getByText("Checked out",{exact:true}).waitFor();
+  assert.equal(requests.filter(x=>x[0]==="POST"&&x[1]==="/visitors").length,2);
+  assert.deepEqual(errors,[]);console.log("Consumer "+width+"px: actual manual form, recoverable failure, scope, owner share, verified/entry/exit, terminal expiry, denied detail, live chat detail route passed.");
+  await ctx.close();
+ }
+}catch(error){console.error(error);throw error;}finally{await browser.close();await new Promise(r=>server.close(r));}
