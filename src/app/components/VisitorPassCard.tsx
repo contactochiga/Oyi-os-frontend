@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Copy, Share2, UserRound, CheckCircle2, Clock3, MessageSquare, Phone } from "lucide-react";
+import { Copy, Share2, UserRound, CheckCircle2, Clock3, MessageSquare, Phone, RefreshCw } from "lucide-react";
 import { securityDeskThreadHref } from "@/lib/securityDeskCommunication";
 import { useRouter } from "next/navigation";
 import { useSessionStore } from "@/store/useSessionStore";
 import { visitorService, type VisitorAccess, type VisitorDetail, type SecurityDeskContact } from "@/services/visitorService";
 import { canShareVisitorPass, effectiveVisitorStatus, explicitVisitorShareText, formatVisitorTime, sameVisitorScope, verifiedVisitorTimeline, visitorStatusLabel, type VisitorPassReference } from "@/lib/visitorPass";
 
-export default function VisitorPassCard({reference,actor,onOpen,refreshKey=0,onDetail}:{reference:VisitorPassReference;actor:string;onOpen?:()=>void;refreshKey?:number;onDetail?:(visitor:VisitorAccess)=>void}){
+export default function VisitorPassCard({reference,actor,compact=false,refreshKey=0,onDetail}:{reference:VisitorPassReference;actor:string;compact?:boolean;refreshKey?:number;onDetail?:(visitor:VisitorAccess)=>void}){
   const {estate_id,home_id,visitor_id}=reference;
   const router=useRouter();
   const deskFlight=useRef(false);
@@ -90,28 +90,31 @@ export default function VisitorPassCard({reference,actor,onOpen,refreshKey=0,onD
     {!v?<div role="status" className="space-y-2 text-xs text-[color:var(--ois-ink-600)]">{state.key===key&&state.status==="error"?state.reason:"Checking latest visitor pass…"}{state.status==="error"&&<button type="button" className={base+" block"} onClick={()=>refreshAction.current()}>Refresh pass</button>}</div>:<>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--ois-wash-100)]"><UserRound size={18}/></span><div className="min-w-0"><div className="text-xs text-[color:var(--ois-ink-600)]">Visitor access</div><h3 className="break-words text-sm font-semibold">{v.visitor_name}</h3></div></div>
-        <span className="rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-2 py-1 text-xs">{visitorStatusLabel(status)}</span>
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="rounded-full border border-[var(--ois-line-100)] bg-[var(--ois-wash-50)] px-2 py-1 text-xs">{visitorStatusLabel(status)}</span>
+          {compact&&<button type="button" aria-label="Refresh status" title="Refresh status" className="grid size-10 place-items-center rounded-full text-[color:var(--ois-ink-600)]" onClick={()=>refreshAction.current()}><RefreshCw size={15}/></button>}
+        </div>
       </div>
-      <div className="mt-3 grid gap-2 text-xs"><p><span className="text-[color:var(--ois-ink-600)]">Created </span>{formatVisitorTime(v.created_at)}</p><p><span className="text-[color:var(--ois-ink-600)]">Valid until </span>{formatVisitorTime(v.expires_at)}</p>{v.purpose&&<p className="break-words"><span className="text-[color:var(--ois-ink-600)]">Purpose </span>{v.purpose}</p>}</div>
-      <ol aria-label="Visitor progress" className="mt-3 flex flex-wrap gap-2 border-t border-[var(--ois-line-100)] pt-3 text-xs">
+      <div className="mt-3 grid gap-2 text-xs"><p><span className="text-[color:var(--ois-ink-600)]">Created </span>{formatVisitorTime(v.created_at)}</p><p><span className="text-[color:var(--ois-ink-600)]">Valid until </span>{formatVisitorTime(v.expires_at)}</p>{!compact&&v.purpose&&<p className="break-words"><span className="text-[color:var(--ois-ink-600)]">Purpose </span>{v.purpose}</p>}</div>
+      <ol aria-label="Visitor progress" className={compact?"mt-2 grid grid-cols-5 gap-1 border-t border-[var(--ois-line-100)] pt-2 text-[10px]":"mt-3 flex flex-wrap gap-2 border-t border-[var(--ois-line-100)] pt-3 text-xs"}>
         {["Created","Approved","Gate check","Entered","Exited"].map((label,i)=>{
           const verified=verifiedVisitorTimeline(detail?.timeline).some(e=>e.type==="verified");
           const approved=status==="approved"||verifiedVisitorTimeline(detail?.timeline).some(e=>e.type==="approved");
           const entered=status==="entered"||verifiedVisitorTimeline(detail?.timeline).some(e=>e.type==="entered");
           const completed=[true,approved,verified,entered,status==="exited"][i];
-          return <li key={label} className={"flex items-center gap-1 "+(completed?"text-emerald-200":"text-[color:var(--ois-ink-600)]")}>
+          return <li key={label} className={(compact?"flex min-w-0 flex-col items-center gap-1 text-center leading-tight ":"flex items-center gap-1 ")+(completed?"text-emerald-600":"text-[color:var(--ois-ink-600)]")}>
             {completed?<CheckCircle2 size={14}/>:<Clock3 size={14}/>} {label}
           </li>;
         })}
       </ol>
-      {verifiedVisitorTimeline(detail?.timeline).length>0&&<ol aria-label="Recorded visitor events" className="mt-2 space-y-1 text-xs">{verifiedVisitorTimeline(detail?.timeline).filter(event=>event.type!=="expires").map((event,index)=><li key={event.type+event.at+index}><span className="capitalize">{event.type==="verified"?"Code checked at gate":event.type==="expires"?"Scheduled expiry":event.type}</span> · {formatVisitorTime(event.at)}</li>)}</ol>}
-      {(detail?.timeline_complete===false||(!detail?.timeline_complete&&["approved","entered","exited","denied"].includes(status)&&!verifiedVisitorTimeline(detail?.timeline).some(e=>e.type===status)))&&<p className="mt-2 text-xs text-[color:var(--ois-ink-600)]">Some historical events could not be confirmed.</p>}
-      {["active","pending"].includes(status)&&<p className="mt-3 text-xs text-[color:var(--ois-ink-600)]">Security approval is still required. This is not confirmation of entry.</p>}
-      {canShare&&<div className="mt-3 space-y-2 rounded-xl bg-[var(--ois-wash-50)] p-3">
-        <div className="text-xs text-[color:var(--ois-ink-600)]">Gate code</div><div className="select-all break-all font-mono text-lg font-semibold tracking-widest">{v.access_code}</div>
-        <div className="flex flex-wrap gap-2"><button type="button" className={base+" inline-flex items-center gap-1"} onClick={()=>void share("copy")}><Copy size={15}/> Copy code</button><button type="button" className={base+" inline-flex items-center gap-1 oyi-visitor-selected bg-[#254565] text-white"} onClick={()=>void share("invite")}><Share2 size={15}/> Share invitation</button></div>
+      {!compact&&verifiedVisitorTimeline(detail?.timeline).length>0&&<ol aria-label="Recorded visitor events" className="mt-2 space-y-1 text-xs">{verifiedVisitorTimeline(detail?.timeline).filter(event=>event.type!=="expires").map((event,index)=><li key={event.type+event.at+index}><span className="capitalize">{event.type==="verified"?"Code checked at gate":event.type==="expires"?"Scheduled expiry":event.type}</span> · {formatVisitorTime(event.at)}</li>)}</ol>}
+      {!compact&&(detail?.timeline_complete===false||(!detail?.timeline_complete&&["approved","entered","exited","denied"].includes(status)&&!verifiedVisitorTimeline(detail?.timeline).some(e=>e.type===status)))&&<p className="mt-2 text-xs text-[color:var(--ois-ink-600)]">Some historical events could not be confirmed.</p>}
+      {!compact&&["active","pending"].includes(status)&&<p className="mt-3 text-xs text-[color:var(--ois-ink-600)]">Security approval is still required. This is not confirmation of entry.</p>}
+      {canShare&&<div className={compact?"mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--ois-wash-50)] p-2":"mt-3 space-y-2 rounded-xl bg-[var(--ois-wash-50)] p-3"}>
+        <div className="min-w-0"><div className="text-xs text-[color:var(--ois-ink-600)]">Gate code</div><div className="select-all break-all font-mono text-lg font-semibold tracking-widest">{v.access_code}</div></div>
+        <div className="flex flex-wrap gap-2"><button type="button" aria-label="Copy code" className={compact?"grid size-11 place-items-center rounded-full border border-[var(--ois-line-100)]":base+" inline-flex items-center gap-1"} onClick={()=>void share("copy")}><Copy size={15}/>{!compact&&" Copy code"}</button><button type="button" className={base+" inline-flex items-center gap-1 oyi-visitor-selected bg-[#254565] text-white"} onClick={()=>void share("invite")}><Share2 size={15}/> Share invitation</button></div>
       </div>}
-      <div className="mt-3 flex flex-wrap gap-2">{onOpen&&<button type="button" className={base} onClick={onOpen}>View pass details</button>}<button type="button" className={base} onClick={()=>refreshAction.current()}>Refresh status</button></div>
+      {!compact&&<div className="mt-3 flex flex-wrap gap-2"><button type="button" className={base} onClick={()=>refreshAction.current()}>Refresh status</button></div>}
       <div className="mt-3 space-y-2 border-t border-[var(--ois-line-100)] pt-3"><p className="text-xs font-medium">Security desk</p>{desks.length===0?<div className="flex items-center justify-between gap-2"><p className="text-xs text-[color:var(--ois-ink-600)]">No verified desk available.</p><div className="flex gap-2"><button type="button" aria-label="Message security (unavailable)" disabled className="grid size-11 place-items-center rounded-full border border-[var(--ois-line-100)] opacity-40"><MessageSquare size={18}/></button><button type="button" aria-label="Call security (unavailable)" disabled className="grid size-11 place-items-center rounded-full border border-[var(--ois-line-100)] opacity-40"><Phone size={18}/></button></div></div>:desks.map(desk=><div key={desk.id} className="flex items-center justify-between gap-2"><p className="min-w-0 truncate text-xs">{desk.name}</p><div className="flex gap-2"><button type="button" aria-label={"Message "+desk.name} disabled={!desk.can_message} onClick={()=>void messageSecurity(desk)} className="grid size-11 place-items-center rounded-full border border-[var(--ois-line-100)] disabled:opacity-40"><MessageSquare size={18}/></button><button type="button" aria-label={"Call "+desk.name+" (not yet available)"} title="Calling is not yet available" disabled className="grid size-11 place-items-center rounded-full border border-[var(--ois-line-100)] opacity-40"><Phone size={18}/></button></div></div>)}</div>
       {notice&&<p role="status" className="mt-2 text-xs">{notice}</p>}
     </>}

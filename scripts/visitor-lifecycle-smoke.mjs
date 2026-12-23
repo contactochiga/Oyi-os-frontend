@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs"; import vm from "node:vm"; import ts from "typescript";
 const source=fs.readFileSync("src/lib/visitorPass.ts","utf8");
 const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-const exports={};vm.runInNewContext(compiled,{exports,Date});
+const exports={};vm.runInNewContext(compiled,{exports,Date,URLSearchParams});
 const {readVisitorPassReference,effectiveVisitorStatus,isVisitorActive,isVisitorPending,canShareVisitorPass,verifiedVisitorTimeline,validVisitorPhone,validateVisitorCreateDraft,VISITOR_DURATION_HOURS}=exports;
 const ref={type:"visitor_pass",version:1,visitor_id:"11111111-1111-4111-8111-111111111111",home_id:"22222222-2222-4222-8222-222222222222",estate_id:"33333333-3333-4333-8333-333333333333",access_code:"00000042"};
 const parsed=readVisitorPassReference(ref);assert.equal(parsed.visitor_id,ref.visitor_id);assert.equal(parsed.access_code,undefined);assert.equal(readVisitorPassReference({...ref,version:2}),null);
@@ -34,3 +34,26 @@ for(const invalid of [{expires_hours:24},{phone:"080.12345678"},{name:"A\u200dB"
 await svcExports.visitorService.create({...valid,estate_id:ref.estate_id,home_id:ref.home_id});assert.equal(calls.length,1);assert.equal(calls[0].body.phone,"+2348001234567");assert.equal(calls[0].body.expires_hours,12);assert.equal(calls[0].body.home_id,ref.home_id);
 console.log("Canonical visitor inputs: all 1–12 hours, exact boundaries, control-character/phone rejection and no invalid service POST passed");
 console.log("Visitor lifecycle: exact reference, no persisted credential, owner-only share, pending approval, verified gate check, terminal history and expiry passed");
+
+const {conversationVisitorPresentation}=exports;
+const scope={estate_id:ref.estate_id,home_id:ref.home_id};
+const legacy="Fixture John's visitor pass is awaiting approval. Open the pass for current details and sharing if eligible.";
+const linked=conversationVisitorPresentation(legacy,[ref],scope);
+assert.equal(linked.text,"Here is the visitor pass.");
+assert.equal(linked.linkText,"Open the pass for current details");
+assert.equal(linked.href,"/security?section=visitors&visitorId="+ref.visitor_id);
+assert.doesNotMatch(JSON.stringify(linked),/00000042/);
+assert.equal(conversationVisitorPresentation(legacy,[ref],{...scope,home_id:"wrong"}),null);
+assert.equal(conversationVisitorPresentation(legacy,[ref,ref],scope),null);
+assert.equal(conversationVisitorPresentation(legacy,[{...ref,visitor_id:"javascript:alert(1)"}],scope),null);
+assert.equal(conversationVisitorPresentation("Visitor pass created and verified for John.",[ref],scope).text,"Visitor pass created and verified for John.");
+console.log("Compact visitor caption: exact scope, neutral historic status, inline safe route and creation truth preserved.");
+
+const cardSource=fs.readFileSync("src/app/components/VisitorPassCard.tsx","utf8");
+const conversationCardSource=fs.readFileSync("src/app/components/ConversationVisitorCard.tsx","utf8");
+const workspaceSource=fs.readFileSync("src/app/components/OyiConversationWorkspace.tsx","utf8");
+assert.match(conversationCardSource,/actor=\{actor\} compact/);
+assert.doesNotMatch(cardSource,/View pass details/);
+assert.match(cardSource,/!compact&&verifiedVisitorTimeline/);
+assert.match(cardSource,/canShareVisitorPass\(v,actor/);
+assert.match(workspaceSource,/href=\{visitorPresentation.href\}/);

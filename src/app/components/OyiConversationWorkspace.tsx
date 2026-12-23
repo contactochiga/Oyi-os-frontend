@@ -18,7 +18,7 @@ import OyiMobileReply from "./OyiMobileReply";
 import ContextualDeviceCard, { contextualDeviceId } from "./ContextualDeviceCard";
 import ConversationMaintenanceCard from "./ConversationMaintenanceCard";
 import ConversationVisitorCard from "./ConversationVisitorCard";
-import {readVisitorPassReference} from "@/lib/visitorPass";
+import {readVisitorPassReference,conversationVisitorPresentation} from "@/lib/visitorPass";
 import {readMaintenanceCard,readOperationalBlock,OyiOperationalBlock} from "oyi-interaction";
 import ConversationCommunityPost from "./community/ConversationCommunityPost";
 import { canonicalProgressLabel } from "../../services/conversationProgress";
@@ -1737,7 +1737,11 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                       ? (communityCards[0].official ? "Here is the official announcement." : "Here is the community post.")
                       : (communityCards.every(card => card.official) ? "Here are the official announcements." : "Here are the community posts.")
                     : null;
-                  const displayContent = communityIntro ?? (structuredReview ? "Review your automation before activating it." : channelChoices ? "Which channels control your lights? Your schedule is retained." : message.role === "assistant" && desktop && /^I understand the request, but Oyi does not have an enabled governed capability for it on this surface yet\.?$/i.test(message.content.trim()) ? "I can’t help with that request just yet." : message.content);
+                  const rawDisplayContent = communityIntro ?? (structuredReview ? "Review your automation before activating it." : channelChoices ? "Which channels control your lights? Your schedule is retained." : message.role === "assistant" && desktop && /^I understand the request, but Oyi does not have an enabled governed capability for it on this surface yet\.?$/i.test(message.content.trim()) ? "I can’t help with that request just yet." : message.content);
+                  const visitorPresentation = message.role==="assistant" && !message.pending && deviceScope && user?.id
+                    ? conversationVisitorPresentation(rawDisplayContent,message.cards||[],{estate_id:deviceScope.estateId,home_id:deviceScope.homeId}) : null;
+                  const displayContent = visitorPresentation ? `${visitorPresentation.text} ${visitorPresentation.linkText}.` : rawDisplayContent;
+                  const visitorCaption = visitorPresentation ? <div className="oyi-caption" aria-live={message===messages[messages.length-1]?"polite":undefined}><div className="oyi-caption-entry" data-kind="oyi_response"><p className="oyi-caption-line" data-kind="oyi_response"><span className="oyi-visually-hidden">Oyi: </span>{visitorPresentation.text} <Link prefetch={false} href={visitorPresentation.href} className="underline decoration-1 underline-offset-3 text-[color:var(--ois-ink-820)]">{visitorPresentation.linkText}</Link>.</p></div></div> : null;
                   return (
                   <article key={message.id} className="oyi-reference-message" data-role={message.role}>
                     <div className="oyi-reference-message-body">
@@ -1747,9 +1751,9 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                           reading={readingReplyId === message.id}
                           onListen={() => { speakResponse(displayContent, false, undefined, message.id); }}
                           onStopReading={stopReplyReading} onHelpful={() => markHelpful(message)}>
-                          <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{ kind: message.state === "clarification_required" ? "clarification" : "oyi_response", text: displayContent }]} />
+                          {visitorCaption || <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{ kind: message.state === "clarification_required" ? "clarification" : "oyi_response", text: displayContent }]} />}
                         </OyiMobileReply>
-                      ) : <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{ kind: message.role === "user" ? "user_final" : message.state === "clarification_required" ? "clarification" : "oyi_response", text: displayContent }]} />) : null}
+                      ) : visitorCaption || <OyiCaption key={message.id} live={message === messages[messages.length - 1]} collapseAfter={900} entries={[{ kind: message.role === "user" ? "user_final" : message.state === "clarification_required" ? "clarification" : "oyi_response", text: displayContent }]} />) : null}
                       {!message.pending && message.role === "assistant" && (message.persistence_saved === false || message.warnings?.some((warning) => /not saved|history/i.test(warning))) ? (
                         <OyiNotice tone="warning">This response could not be saved to History.</OyiNotice>
                       ) : null}
