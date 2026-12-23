@@ -19,7 +19,7 @@ import ContextualDeviceCard, { contextualDeviceId } from "./ContextualDeviceCard
 import ConversationMaintenanceCard from "./ConversationMaintenanceCard";
 import ConversationVisitorCard from "./ConversationVisitorCard";
 import {readVisitorPassReference,conversationVisitorPresentation} from "@/lib/visitorPass";
-import {readMaintenanceCard,readOperationalBlock,OyiOperationalBlock} from "oyi-interaction";
+import {readMaintenanceCard,readOperationalBlock,OyiOperationalBlock,OyiDetailLinkText} from "oyi-interaction";
 import ConversationCommunityPost from "./community/ConversationCommunityPost";
 import { canonicalProgressLabel } from "../../services/conversationProgress";
 import { contextScopeKey, useNotificationStore } from "@/store/useNotificationStore";
@@ -1741,7 +1741,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
                   const visitorPresentation = message.role==="assistant" && !message.pending && deviceScope && user?.id
                     ? conversationVisitorPresentation(rawDisplayContent,message.cards||[],{estate_id:deviceScope.estateId,home_id:deviceScope.homeId}) : null;
                   const displayContent = visitorPresentation ? `${visitorPresentation.text} ${visitorPresentation.linkText}.` : rawDisplayContent;
-                  const visitorCaption = visitorPresentation ? <div className="oyi-caption" aria-live={message===messages[messages.length-1]?"polite":undefined}><div className="oyi-caption-entry" data-kind="oyi_response"><p className="oyi-caption-line" data-kind="oyi_response"><span className="oyi-visually-hidden">Oyi: </span>{visitorPresentation.text} <Link prefetch={false} href={visitorPresentation.href} className="underline decoration-1 underline-offset-3 text-[color:var(--ois-ink-820)]">{visitorPresentation.linkText}</Link>.</p></div></div> : null;
+                  const visitorCaption = visitorPresentation ? <div className="oyi-caption" aria-live={message===messages[messages.length-1]?"polite":undefined}><div className="oyi-caption-entry" data-kind="oyi_response"><p className="oyi-caption-line" data-kind="oyi_response"><span className="oyi-visually-hidden">Oyi: </span>{visitorPresentation.text} <Link prefetch={false} href={visitorPresentation.href} className="oyi-inline-detail-link"><OyiDetailLinkText>{visitorPresentation.linkText}</OyiDetailLinkText></Link></p></div></div> : null;
                   return (
                   <article key={message.id} className="oyi-reference-message" data-role={message.role}>
                     <div className="oyi-reference-message-body">
