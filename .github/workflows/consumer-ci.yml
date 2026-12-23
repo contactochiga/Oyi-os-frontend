@@ -38,6 +38,9 @@ jobs:
       - name: Live maintenance card scope and refresh regression
         run: npm run smoke:live-maintenance-card
 
+      - name: Approved iOS and web orb branding regression
+        run: node scripts/approved-orb-brand-smoke.mjs
+
       - name: Build
         run: npm run build
 
