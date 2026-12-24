@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import ts from "typescript";
+
+const code = await fs.readFile(new URL("../src/oyi/internalCallReceiver.ts", import.meta.url), "utf8");
+const transpiled = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
+const { InternalCallReceiver } = await import("data:text/javascript;base64," + Buffer.from(transpiled).toString("base64"));
+const scope = "home-test";
+const channel = "internal-call:";
+const events = new Map();
+const sent = [];
+let answerAck;
+const socket = {
+  connected: true,
+  on(name, handler) { events.set(name, handler); },
+  off(name, handler) { if (events.get(name) === handler) events.delete(name); },
+  emit(name, payload, ack) {
+    assert.equal(typeof ack, "function", "backend requires a command acknowledgement");
+    sent.push({ name, payload });
+    ack({ ok: true });
+  },
+  timeout() {
+    return {
+      emit(name, payload, ack) {
+        sent.push({ name, payload });
+        if (name === channel + "signal" && payload.kind === "answer") answerAck = ack;
+        else ack(null, { ok: true });
+      },
+    };
+  },
+};
+
+let paints = [], closed = 0, captureCount = 0, stopped = 0;
+const track = { stop() { stopped++; } };
+const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
+const negotiation = [];
+const peer = {
+  connectionState: "new",
+  addTrack() { negotiation.push("audio_track"); },
+  async setRemoteDescription() { negotiation.push("remote_offer"); },
+  async addIceCandidate() { negotiation.push("remote_ice"); },
+  async createAnswer() { return { type: "answer", sdp: "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n" }; },
+  async setLocalDescription() {
+    negotiation.push("local_answer");
+    this.onicecandidate({ candidate: { toJSON: () => ({ candidate: "candidate:fixture" }) } });
+  },
+  close() { closed++; },
+};
+const receiver = new InternalCallReceiver(socket, scope, s => paints.push(s.phase), () => {}, async () => {
+  captureCount++;
+  return stream;
+}, config => {
+  assert.deepEqual(config, { iceServers: [{ urls: "turn:fixture.invalid" }], iceTransportPolicy: "relay" });
+  return peer;
+});
+const invite = (callId, homeId = scope) => events.get(channel + "incoming")({ callId, homeId, expiresAt: Date.now() + 30_000 });
+const state = (callId, next, homeId = scope) => events.get(channel + "state")({
+  callId, homeId, state: next, ice: { iceServers: [{ urls: "turn:fixture.invalid" }], iceTransportPolicy: "relay" },
+});
+const signal = (callId, kind, data) => events.get(channel + "signal")({ callId, kind, data });
+invite("ignored-before-arm");
+assert.deepEqual(paints, []);
+receiver.arm();
+assert.deepEqual(sent[0], { name: channel + "register", payload: { surface: "consumer", homeId: scope } });
+assert.equal(paints.at(-1), "ready");
+invite("other-scope", "another-home");
+assert.equal(paints.at(-1), "ready");
+invite("pilot-1");
+assert.equal(paints.at(-1), "incoming");
+assert.equal(captureCount, 0, "do not use the microphone before Accept");
+await receiver.accept();
+assert.equal(captureCount, 1);
+assert.equal(sent.at(-1).name, channel + "accept");
+state("pilot-1", "accepted", "another-home");
+assert.equal(paints.at(-1), "answering");
+state("pilot-1", "accepted");
+assert.equal(paints.at(-1), "connecting");
+signal("other-call", "offer", { type: "offer", sdp: "m=audio x" });
+signal("pilot-1", "offer", { type: "offer", sdp: "m=video x" });
+signal("pilot-1", "ice", { candidate: "candidate:remote" });
+signal("pilot-1", "offer", { type: "offer", sdp: "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n" });
+await new Promise(resolve => setImmediate(resolve));
+assert.deepEqual(negotiation, ["audio_track", "remote_offer", "remote_ice", "local_answer"]);
+assert.equal(sent.at(-1).payload.kind, "answer");
+assert.ok(answerAck);
+answerAck(null, { ok: true });
+assert.equal(sent.at(-1).payload.kind, "ice", "only relay local candidates once answer acknowledged");
+peer.connectionState = "connected";
+peer.onconnectionstatechange();
+assert.equal(paints.at(-1), "connected");
+state("pilot-1", "ended");
+assert.equal(paints.at(-1), "ready");
+assert.equal(stopped, 1);
+assert.equal(closed, 1);
+invite("pilot-2");
+receiver.decline();
+assert.equal(sent.at(-1).name, channel + "decline");
+assert.equal(captureCount, 1);
+socket.connected = false;
+events.get("disconnect")();
+assert.equal(paints.at(-1), "off");
+receiver.dispose();
+assert.equal(events.size, 0);
+
+// A microphone result arriving after cancellation must never reach the peer.
+let resolvePending;
+socket.connected = true;
+const late = new InternalCallReceiver(socket, scope, () => {}, () => {}, () => new Promise(resolve => { resolvePending = resolve; }));
+late.arm();
+invite("late");
+const finishing = late.accept();
+late.decline();
+resolvePending(stream);
+await finishing;
+assert.equal(stopped, 2);
+assert.equal(sent.at(-1).name, channel + "decline");
+late.dispose();
+console.log("Foreground call receiver: scope, consent, offer/answer, ICE ordering, cleanup and late microphone result passed.");
