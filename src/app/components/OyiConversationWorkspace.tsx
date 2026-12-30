@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Check, CircleDashed, Clock3, Copy, Menu, Plus, Search, ThumbsUp, Volume2, X, Home, Wallet, Bell, Building2, Activity, Lightbulb, ChevronDown, DoorOpen, Wrench, LayoutGrid, ShieldCheck, Users, Ellipsis, ChevronUp, Minimize2, Maximize2, AirVent, Fan, Tv, Plug, Lock, Cpu } from "lucide-react";
@@ -31,7 +31,9 @@ import { deriveConsumerOperationalObject, deriveConsumerTarget } from "@/service
 import { isTerminalOyiWorkflowStatus, normalizeOyiActiveWorkflow, oyiService, type OyiActiveWorkflow, type OyiThread, type OyiThreadMessage } from "@/services/oyiService";
 import { resolveConsumerOyiTarget } from "@/services/oyiTargetRegistry";
 import { actionResultView, confirmationProposal, emptyResponseText, latestAssistantMessage, normalizeOyiThreads, orbStateForView, OYI_WORKING_TEXT, OyiActionResult, OyiConfirmation, OyiOrb, useOyiConnectivity, useOyiInteraction, useOyiLayout, useOyiReducedMotion, voiceSnapshotEvents, type OyiVoiceAdapter, OyiShell, OyiComposer, OyiCaption, OyiSuggestions, OyiHistory, OyiNotice, normalizeOyiSuggestions, oyiHistoryView } from "oyi-interaction";
+import { OyiSpatialWorkspace, type OyiSpatialModel, type OyiWorkspaceAction } from "oyi-interaction";
 import "oyi-interaction/styles.css";
+import "./spatial-workspace-host.css";
 import "../ai/oyi-reference.css";
 import { createConsumerVoiceAdapter } from "@/oyi/consumerVoiceAdapter";
 import { createConsumerSpeechOutput } from "@/oyi/consumerSpeechOutput";
@@ -745,8 +747,10 @@ function ConfirmationCard({ confirmation, onDecision, disabled }: { confirmation
   );
 }
 
-type WorkspaceProps = { settingsCategory?: string; embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; selectedCameraId?: string | null; selectedPostId?: string | null; selectedTransactionId?: string | null; selectedServiceId?: string | null; selectedMaintenanceId?: string | null; embeddedModule?: "security" | "visitors" | "cameras" | "community" | "wallet" | "maintenance" | "scenes" | "automations" | "integrations" | "messages" | "notifications" | "ai" };
-function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, selectedMaintenanceId = null, embeddedModule = "security", settingsCategory }: WorkspaceProps) {
+// Supplied by a future authenticated model loader only; never from URL or local storage.
+export type ConsumerSpatialSession = { actorId: string; contextKey: string; model: OyiSpatialModel; canvas: ReactNode; plan: ReactNode; header: ReactNode; activeKey?: string; onNavigate: (action: OyiWorkspaceAction) => void };
+type WorkspaceProps = { spatialSession?: ConsumerSpatialSession; settingsCategory?: string; embedded?: boolean; selectedDeviceId?: string | null; selectedVisitorId?: string | null; selectedCameraId?: string | null; selectedPostId?: string | null; selectedTransactionId?: string | null; selectedServiceId?: string | null; selectedMaintenanceId?: string | null; embeddedModule?: "security" | "visitors" | "cameras" | "community" | "wallet" | "maintenance" | "scenes" | "automations" | "integrations" | "messages" | "notifications" | "ai" };
+function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, selectedMaintenanceId = null, embeddedModule = "security", settingsCategory, spatialSession }: WorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
   const routeSearchParams = useSearchParams();
@@ -754,6 +758,8 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
   const { user, token, ready: authReady } = useAuth();
   const voiceAllowed = useSystemPreferences(s => s.owner === String(user?.id || "") && s.status === "ready" && s.preferences?.voice_enabled === true);
   const activeContext = useActiveContext();
+  const [spatialChat,setSpatialChat] = useState(false);
+  useEffect(() => { setSpatialChat(false); }, [activeContext.contextKey, spatialSession?.model.modelId]);
   const resumeScope=activeContext.ready&&user?.id&&token?JSON.stringify([user.id,token,activeContext.contextKey]):"";
   const scopeEpoch=useRef({key:resumeScope,id:0});
   if(scopeEpoch.current.key!==resumeScope)scopeEpoch.current={key:resumeScope,id:scopeEpoch.current.id+1};
@@ -1850,7 +1856,7 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
     {liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={endLiveVoice} onResume={() => { if (navigator.onLine && !controlsBusy) liveSessionRef.current?.resume(); }} /> : null}
     {sharedComposer}
   </section>;
-  return (
+  const conversationOnly = (
     <div className="oyi-reference" data-has-conversation={chatMode} data-consumer-desktop={desktop} data-welcome-layout={welcomeLayout}>
       {desktop ? <ConsumerDesktopRail active="Home" collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} toggleLabel="Toggle conversations"/> : null}
       {!desktop?<MobileDrawer open={sidebarOpen} onClose={() => { closeDrawers(); mobileNavigationTrigger.current?.focus(); }} blocked={controlsBusy} onNew={newConversation} onThread={id=>{void restoreThreadById(id,"history");}}/>:null}
@@ -1898,12 +1904,31 @@ function OyiAiCommandCenterContent({ embedded = false, selectedDeviceId = null, 
       />
     </div>
   );
+  // Match the current authenticated home before mounting the model. The
+  // ordinary conversation and its controller stay unchanged without a grant.
+  const spatial = activeContext.ready && !activeContext.switching && user?.id && token &&
+    spatialSession?.actorId === user.id && spatialSession.contextKey === activeContext.contextKey
+    ? spatialSession : null;
+  if (!spatial) return conversationOnly;
+  return <div style={{ height: "var(--vvh, 100dvh)" }}><OyiSpatialWorkspace adapter={surfaceAdapter} model={spatial.model}
+    conversationOnly={conversationOnly} spatialCanvas={spatial.canvas} header={spatial.header}
+    activeKey={spatial.activeKey} panelKind={spatialChat ? "conversation" : "plan"}
+    onNavigate={action => action.kind === "module" ? router.push(action.module.href) : spatial.onNavigate(action)}
+    contextPanel={<div className="oyi-host-spatial-card">
+      <div hidden={spatialChat}>{spatial.plan}<button className="oyi-host-spatial-ask" type="button" onClick={() => setSpatialChat(true)}>Ask Oyi about your home</button></div>
+      <div className="oyi-host-spatial-chat" hidden={!spatialChat}>
+        <button type="button" className="oyi-host-spatial-ask" onClick={() => setSpatialChat(false)}>‹ Floor plan</button>
+        <div className="oyi-host-spatial-replies" aria-live="polite">{embeddedNotice}{messages.map(renderMessage)}<div ref={bottomRef}/></div>
+        {liveOpen ? <OyiLiveVoiceHub state={liveVoice} onEnd={endLiveVoice} onResume={() => { if (navigator.onLine && !controlsBusy) liveSessionRef.current?.resume(); }} /> : null}
+        {sharedComposer}
+      </div>
+    </div>} /></div>;
 }
 
-export default function OyiAiCommandCenter({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, selectedMaintenanceId = null, embeddedModule = "security", settingsCategory }: WorkspaceProps) {
+export default function OyiAiCommandCenter({ embedded = false, selectedDeviceId = null, selectedVisitorId = null, selectedCameraId = null, selectedPostId = null, selectedTransactionId = null, selectedServiceId = null, selectedMaintenanceId = null, embeddedModule = "security", settingsCategory, spatialSession }: WorkspaceProps) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#02060b]" />}>
-      <OyiAiCommandCenterContent embedded={embedded} selectedDeviceId={selectedDeviceId} selectedVisitorId={selectedVisitorId} selectedCameraId={selectedCameraId} selectedPostId={selectedPostId} selectedTransactionId={selectedTransactionId} selectedServiceId={selectedServiceId} selectedMaintenanceId={selectedMaintenanceId} embeddedModule={embeddedModule} settingsCategory={settingsCategory} />
+      <OyiAiCommandCenterContent embedded={embedded} selectedDeviceId={selectedDeviceId} selectedVisitorId={selectedVisitorId} selectedCameraId={selectedCameraId} selectedPostId={selectedPostId} selectedTransactionId={selectedTransactionId} selectedServiceId={selectedServiceId} selectedMaintenanceId={selectedMaintenanceId} embeddedModule={embeddedModule} settingsCategory={settingsCategory} spatialSession={spatialSession} />
     </Suspense>
   );
 }

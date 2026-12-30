@@ -1,0 +1,6 @@
+
+.oyi-host-spatial-card { padding: 12px; color: var(--oyi-text); min-height: 0; }
+.oyi-host-spatial-chat:not([hidden]) { display:flex; flex-direction:column; min-height: 12rem; max-height: 65vh; }
+.oyi-host-spatial-replies { flex:1; overflow:auto; min-height: 0; padding-block:.5rem; }
+.oyi-host-spatial-card .oyi-host-spatial-ask { font:inherit; width:100%; padding:.65rem; color:inherit; background:var(--oyi-surface); border:1px solid var(--oyi-border); border-radius:12px; text-align:left; }
+.oyi-host-spatial-chat .oyi-latest-dock { position:static; width:100%; }

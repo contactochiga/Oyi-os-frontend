@@ -192,7 +192,7 @@
     "mqtt": "^4.3.7",
     "next": "^15.1.7",
     "next-auth": "^4.24.7",
-    "oyi-interaction": "git+https://github.com/contactochiga/oyi-interaction.git#cdada1618757c6a0c95e0fd81d62eede818faced",
+    "oyi-interaction": "git+https://github.com/contactochiga/oyi-interaction.git#b5d064ec61b06d7ecd1036484110c9f1e48be7f1",
     "qrcode": "^1.5.3",
     "react": "19.1.0",
     "react-dom": "19.1.0",
