@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {projectOyiWorkspace} from "oyi-interaction/core";
+const host=readFileSync("src/app/components/OyiConversationWorkspace.tsx","utf8");
+const preview=readFileSync("src/app/spatial-preview/page.tsx","utf8");
+for(const required of ["activeContext.ready && !activeContext.switching", "spatialSession.contextKey === activeContext.contextKey", "spatialSession?.actorId === user.id", "messages.map(renderMessage)", "{sharedComposer}"]) assert.ok(host.includes(required),required);
+assert.ok(host.includes("if (!spatial) return conversationOnly;"));
+assert.ok(host.includes("conversationOnly={conversationOnly}"));
+assert.ok(host.includes("spatialCanvas={spatial.canvas}"));
+assert.ok(preview.includes('process.env.VERCEL_ENV !== "preview"'));
+assert.ok(preview.includes('notFound()'));
+const adapter={surface:"consumer",context:()=>({scopeKind:"home",scopeLabel:"Example",estateId:"estate",homeId:"home",buildingId:null}),navigation:()=>[{key:"devices",label:"Devices",href:"/devices"}]};
+assert.equal(projectOyiWorkspace(adapter,null).mode,"conversation");
+assert.equal(projectOyiWorkspace(adapter,{modelId:"sample",surface:"facility",estateId:"estate",homeId:"home",buildingId:null,state:"ready"}).mode,"conversation");
+assert.equal(projectOyiWorkspace(adapter,{modelId:"sample",surface:"consumer",estateId:"other",homeId:"home",buildingId:null,state:"ready"}).mode,"conversation");
+console.log("Optional spatial host: existing chat fallback, verified scope and preview-only fixture guarded.");
